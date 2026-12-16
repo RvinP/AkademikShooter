@@ -1,0 +1,13 @@
+Use case: photorealistic-natural
+Asset type: photographic costume casting sheet.
+Reference role: The user-supplied porter image is a reference ONLY for photographic naturalism, camera position and lighting. Do not depict that person or copy his likeness, clothing or background. Create three entirely different fictional people.
+
+Generate one high resolution landscape 3:2 photographic costume casting sheet of THREE different whole fictional people (not the reference person). Equal thirds; centers at 16.7%, 50%, 83.3%. Solid uniform chroma green #00ff00 field everywhere, NO ground shadows, no green spill, no text or guides. Neutral frontal softbox and overhead key. All facing viewer, incredibly lifelike documentary photographs, worn personal clothing, unretouched skin, creepy infected vacant stare at camera, pale clammy faces deep dark under-eyes, slightly open mouth, slumped and traumatised as if sleepwalking. Exactly 3 clearly separated FULL silhouettes with empty green space between people. Life-size proportional adults, long limbs in realistic scale, feet about to shuffle, consistent ground baseline. Show every shoe fully plus margin below and all hair with space above, 92% canvas height.
+
+LEFT: stocky Polish dormitory cleaning lady about 54 with messy grey bun, exhausted, distinctive turquoise blue housekeeping apron with large pockets over dark trousers, vivid pink rubber gloves on both hands hanging loosely, black clogs.
+
+MIDDLE: dishevelled middle aged thin bearded male neighbourhood regular, weathered face, russet knit watch cap, worn dusty dark olive drab parka, brown loose trousers, worn heavy boots, small cheap crinkled white shopping bag dangling in one hand.
+
+RIGHT: unmistakably adult lanky male Polish college student age 24, tousled dark hair, oversize burgundy hoodie, silver headphones around neck, backpack with contrasting beige straps, faded denim and white sneakers.
+
+Vary their collapsed shoulders and head tilt. Restrained real people, not a caricature, no actual likenesses, no wounds, gore or logos. No fourth person, do not depict the reference man, no overlaps.
