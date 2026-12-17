@@ -1,17 +1,20 @@
 extends "res://horde_replay.gd"
 
 var frames := OS.get_cmdline_user_args().has("--frames")
+var saved_frames := 0
 var skip_loot := OS.get_cmdline_user_args().has("--skip-loot")
 var cooldowns: Array[float] = [0.0,0.0,0.0,0.0]
 
 func _frame(label: String) -> void:
-	if frames:
-		RenderingServer.frame_post_draw.connect(_save.bind(label),CONNECT_ONE_SHOT)
-
-func _save(label: String) -> void:
+	if not frames:
+		return
+	RenderingServer.force_draw(false)
 	var image := root.get_texture().get_image()
 	var path := "res://.ai/ocean-%s.png" % label
-	_expect(image != null and not image.is_empty() and image.save_png(path) == OK,"Zapis klatki: " + path)
+	if image == null or image.is_empty() or image.save_png(path) != OK:
+		_expect(false,"Zapis klatki: " + path)
+		return
+	saved_frames += 1
 
 func _run() -> void:
 	if frames and (DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.ai")) != OK):
@@ -48,6 +51,8 @@ func _run() -> void:
 		_press(KEY_ESCAPE)
 		if await _enter(KEY_M):
 			_expect(game.state == "title","Wyjście z oceanu do menu")
+	if frames:
+		_expect(saved_frames == (20 if skip_loot else 28),"Niepełny zapis trasy: %d klatek" % saved_frames)
 	print("OCEAN: failed=",failures)
 	quit(int(failures != 0))
 
