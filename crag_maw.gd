@@ -187,12 +187,18 @@ func _init() -> void:
 		_drool.append(strand)
 	pose(0.0, 0.0, 0.0, 0.0)
 
+func offer(shot, hit: Callable) -> void:
+	shot.offer(_head.to_global(Vector3(0,0,0.46)),0.69,hit)
+	shot.offer(_body.to_global(Vector3(0,0,0.96)),0.94,hit)
+	shot.offer(_body.to_global(Vector3(0,0,-0.12)),0.74,hit)
+	shot.offer(_body.to_global(Vector3(0,0,-1.19)),0.72,hit)
+
 func _span(part: MeshInstance3D, start: Vector3, end: Vector3) -> void:
 	var up := start - end
 	var front := Vector3.RIGHT.cross(up).normalized()
 	part.transform = Transform3D(Basis(up.cross(front).normalized(), up, front), start)
 
-func _step(leg: Leg, cycle: float, run: float, bite: float, recoil: float) -> void:
+func _step(leg: Leg, cycle: float, run: float, bite: float, recoil: float, fall: float) -> void:
 	var rear := leg.rear
 	var s := leg.side
 	var z := -1.17 if rear else 0.97
@@ -204,6 +210,8 @@ func _step(leg: Leg, cycle: float, run: float, bite: float, recoil: float) -> vo
 	var foot := Vector3(s * (0.46 if rear else 0.56), 0.188, z + s * 0.137 + push - pull)
 	foot.z += run * 0.82 * cos(phase)
 	foot.y += run * lift * lift * 0.41 + maxf(0.0, s) * recoil * (0.074 if rear else 0.34)
+	foot.x += 1.33*fall
+	foot.y += (s+1.0)*0.27*fall
 	var delta := foot - anchor
 	var flex := sqrt(maxf(0.031, (0.66 if rear else 0.83) - 0.25 * delta.length_squared()))
 	var knee := anchor.lerp(foot, 0.5) + Vector3(0,delta.z,-delta.y).normalized() * flex * (1.0 if rear else -1.0)
@@ -212,7 +220,7 @@ func _step(leg: Leg, cycle: float, run: float, bite: float, recoil: float) -> vo
 	leg.paw.position = foot
 	leg.paw.rotation = Vector3(run * lift * 0.58 + recoil * 0.14, s * 0.115, 0)
 
-func pose(time: float, speed: float, bite: float, recoil: float) -> void:
+func pose(time: float, speed: float, bite: float, recoil: float, fall := 0.0) -> void:
 	var breath := sin(time * 2.64 + 0.23 * sin(time * 3.2))
 	var cycle := time * 8.3
 	var run := speed * (1.0 - 0.68 * recoil)
@@ -220,6 +228,8 @@ func pose(time: float, speed: float, bite: float, recoil: float) -> void:
 	var bob := cos(2.0 * cycle) * run
 	_body.position = Vector3(0.063 * sway - 0.16 * recoil, 1.69 + 0.035 * breath + 0.074 * bob - 0.05 * bite, 0.348 * bite - 0.52 * recoil)
 	_body.rotation = Vector3(0.123 * bite - 0.109 * recoil + 0.025 * bob, 0.053 * sway, 0.046 * sway + 0.15 * recoil)
+	_body.rotation.z += 1.43*fall
+	_body.position.y -= 0.91*fall
 	_body.scale.x = 1.0 + 0.023 * breath
 	_tail.rotation = Vector3(0.26 * run + 0.12 * sin(time * 2.17) - 0.26 * recoil, sin(time * 2.11) * 0.29 - 0.26 * sway, 0)
 	var scan := (0.147 * sin(time * 1.25) + 0.056 * cos(time * 3.8)) * (1.0 - bite)
@@ -231,4 +241,4 @@ func pose(time: float, speed: float, bite: float, recoil: float) -> void:
 		var z := 0.764 + 0.116 * s
 		_span(_drool[i], Vector3(s * 0.298,-0.124,z), _jaw.transform * Vector3(s * 0.24,-0.042,z - 0.252))
 	for leg in _legs:
-		_step(leg, cycle, run, bite, recoil)
+		_step(leg, cycle, run, bite, recoil, fall)

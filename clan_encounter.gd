@@ -2,6 +2,7 @@ extends Node3D
 
 const Trail = preload("res://pilgrimage.gd")
 const Hunter = preload("res://clan_hunter.gd")
+const Combat = preload("res://clan_combat.gd")
 const ACTIONS := ["Spłosz mamuta", "Przerwij walkę okrzykiem", "Odciągnij bestię od rannego"]
 const ANSWERS := ["Mamut zrywa się do ucieczki", "Oba klany słyszą obcego", "Bestia puszcza trop"]
 var mammoth := preload("res://mammoth.gd").new()
@@ -14,6 +15,9 @@ var _blood := MultiMeshInstance3D.new()
 var _last_hit := -1.0
 var _sound
 var _viewer: Vector3
+var _battles: Dictionary[int,Combat] = {}
+var _battle: Combat
+var _wound: Vector3
 
 func _ready() -> void:
 	visible = false
@@ -42,30 +46,45 @@ func intervene() -> void:
 	called = time
 
 func advance(delta: float, viewer: Vector3, sound) -> void:
-	if site == -1 or absf(position.z-viewer.z) > 100:
+	if site == -1 or absf(global_position.z-viewer.z) > 100:
+		if _battle and _battle.active:
+			for fighter in _battle.fighters:
+				fighter.saved = fighter.body.transform
+		_battle = null
 		site = -1
 		visible = false
 		for i in Trail.TOWNS.size():
 			var town: Vector3 = Trail.TOWNS[i]
 			if absf(town.z-viewer.z) > 99:
 				continue
-			position = town
+			global_position = town
 			site = i
 			visible = true
 			mammoth.visible = i == 0
 			maw.visible = i == 2
 			time = 0
 			_last_hit = -1
+			if not _battles.has(i):
+				_battles[i] = Combat.new(tribe,mammoth,maw)
+			_battle = _battles[i]
 			called = -1
+			if _battle.active:
+				called = 0
+				for fighter in _battle.fighters:
+					fighter.body.transform = fighter.saved
 			break
 	if not visible:
 		return
 	_sound = sound
-	_viewer = viewer-position
-	if time > 0 or _viewer.length_squared() < 32*32:
+	_viewer = to_local(viewer)
+	if _battle.active or time > 0 or _viewer.length_squared() < 32*32:
 		time += delta
-	var response := smoothstep(called,called+0.9,time) if called >= 0 else 0.0
 	_blood.visible = false
+	if _battle.active:
+		if _last_hit >= 0:
+			_impact(_last_hit,_wound,"impact")
+		return
+	var response := smoothstep(called,called+0.9,time) if called >= 0 else 0.0
 	match site:
 		0: _hunt(response)
 		1: _fight(response)
@@ -74,7 +93,45 @@ func advance(delta: float, viewer: Vector3, sound) -> void:
 	_warrior(5,Vector3(7,0,-3),Vector3(9,0,-6),0,0.68*beat,0,0.45)
 	_warrior(6,Vector3(10,0,-2),_viewer,0,0,0.47+0.2*beat)
 
+func combat(delta: float, game) -> void:
+	if not _battle:
+		return
+	var target := Vector3(_viewer.x,0,_viewer.z)
+	if not _battle.active:
+		if time < 1.2 or (called >= 0 and time-called < 2.6) or not _battle.nearby(target,game):
+			return
+		_battle.active = true
+		called = time
+		_last_hit = -1
+		_sound.echo("call",global_position)
+	_battle.advance(delta,time,target,game)
+
+func offer(shot) -> void:
+	if not _battle:
+		return
+	for fighter in _battle.fighters:
+		if fighter.hp <= 0:
+			continue
+		var hit := _hit.bind(fighter)
+		if fighter == _battle.animal:
+			fighter.body.offer(shot,hit)
+		else:
+			var root := fighter.body.global_transform*Transform3D(Basis(Vector3.RIGHT,-1.56*fighter.fallen),Vector3.UP*0.2*fighter.fallen)
+			shot.offer(root*Vector3(0,1.08,0.1),0.44,hit)
+			shot.offer(root*Vector3(0,1.6,0.18),0.31,hit)
+			shot.offer(root*Vector3.UP*0.48,0.35,hit)
+
+func _hit(_tool: int, damage: int, fighter: Combat.Fighter) -> void:
+	_battle.active = true
+	called = time
+	fighter.hp -= damage
+	_wound = fighter.body.position + Vector3.UP*lerpf(1.3,0.3,fighter.fallen)
+	if fighter == _battle.animal:
+		_wound.y += 0.6
+	_impact(time,_wound,"impact")
+
 func _warrior(i: int, pos: Vector3, target: Vector3, speed: float, strike: float, guard: float, down := 0.0) -> void:
+	_battle.fighters[i].fallen = down
 	var actor := tribe[i]
 	actor.position = pos
 	actor.rotation.y = atan2(target.x-pos.x,target.z-pos.z)
@@ -89,7 +146,7 @@ func _impact(at: float, spot: Vector3, cue: String) -> void:
 		return
 	if at > _last_hit:
 		_last_hit = at
-		_sound.echo(cue,position+spot)
+		_sound.echo(cue,to_global(spot))
 	_blood.show()
 	for i in _blood.multimesh.instance_count:
 		var velocity := Vector3(1.0+sin(i*13.8)*3.1,cos(i*0.45)*2.5,2.4*sin(i*2.7))
@@ -102,6 +159,7 @@ func _hunt(warning: float) -> void:
 	var rush := smoothstep(0,3.8,time)
 	var escape := smoothstep(called,called+2.6,time) if called >= 0 else 0.0
 	var fall := smoothstep(6.4,8.2,time)*(1.0-warning)
+	_battle.animal.fallen = fall
 	var prey := Vector3(-12,0,6-8*rush-7*escape)
 	mammoth.position = prey
 	mammoth.rotation.y = lerpf(2.42,3.42,rush)+0.4*warning

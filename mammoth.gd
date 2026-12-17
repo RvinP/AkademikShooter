@@ -30,7 +30,17 @@ func _init() -> void:
 	_rig.add_child(animal)
 	pose(0.0,0.0,0.0,0.0)
 
-
+func offer(shot, hit: Callable) -> void:
+	var torso := global_transform*shoulder
+	shot.offer(torso*Vector3(0,3.15,0.92),1.53,hit)
+	shot.offer(torso*Vector3(0,3.0,-1.21),1.41,hit)
+	shot.offer(global_transform*_rig.get_bone_pose(HEAD)*Vector3(0,3.72,2.4),1.05,hit)
+	for i in 4:
+		var hip := Pelt.hip(i)
+		shot.offer(global_transform*_rig.get_bone_pose(LEG+3*i)*Vector3(hip.x,1.68,hip.z),0.66,hit)
+	for i in [2,4,6]:
+		var part: Vector4 = SNOUT[i]
+		shot.offer(global_transform*_rig.get_bone_pose(TRUNK+i)*Vector3(part.x,part.y,part.z),part.w+0.17,hit)
 
 func _pivot(at: Vector3, turn: Basis) -> Transform3D:
 	return Transform3D(turn, at - turn * at)
