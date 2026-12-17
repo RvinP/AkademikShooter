@@ -57,7 +57,7 @@ func _play() -> void:
 		if not game.crossing and not game.leaking and age < 2.6:
 			_center("Punkt kontrolny",623,18,GOLD)
 	else:
-		_center("%s   ruch      Mysz   celowanie      %s      Esc   pauza" % [Keys.movement(),dodge],670,17)
+		_center("%s   ruch      Mysz   celowanie      %s      Esc / P   pauza" % [Keys.movement(),dodge],670,17)
 	_loadout()
 	if game.testing:
 		_panel(Rect2(26,24,284,64))

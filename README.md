@@ -6,7 +6,7 @@ Z kapsuły w ciemnym lesie biegniesz do jaskini. Pokonaj sześć fal, przejdź p
 
 1. Sklonuj projekt albo rozpakuj cały ZIP. Pobierz [Godot 4.7.2 Standard](https://godotengine.org/download/archive/) dla swojego systemu. Wersja .NET nie jest potrzebna.
 2. W menedżerze projektów wybierz **Importuj**, wskaż `project.godot` i poczekaj na import modeli. W edytorze naciśnij **F5**.
-3. **F** rozpoczyna grę, **Esc** wstrzymuje. Gra działa offline. Nie potrzebujesz konta AI ani klucza API.
+3. **F** rozpoczyna grę, **Esc** lub **P** wstrzymuje. Gra działa offline. Nie potrzebujesz konta AI ani klucza API.
 
 Masz `godot` w PATH? W katalogu z `project.godot` wykonaj:
 
@@ -33,7 +33,7 @@ W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę, wybierz ją strzałka
 
 ## Jak grać
 
-**F** rozpoczyna grę, **F1** otwiera pomoc, **Tab** galerię. **Esc** wstrzymuje rozgrywkę. Drugie **Esc** lub **M** wraca do menu i kończy podejście. W pauzie **Enter** zatwierdza zaznaczony przycisk (domyślnie **Wznów**), **X** zamyka grę. Poruszaj się **WASD**, rozglądaj myszą, biegnij z **Shift**, skacz **Spacją**. **Q** to unik w kierunku ruchu.
+**F** rozpoczyna grę, **F1** otwiera pomoc, **Tab** galerię. **Esc** lub **P** wstrzymuje rozgrywkę i uwalnia kursor. W pauzie **P** wznawia grę, **Esc** lub **M** wraca do menu i kończy podejście, **Enter** zatwierdza zaznaczony przycisk (domyślnie **Wznów**), **X** zamyka grę. Poruszaj się **WASD**, rozglądaj myszą, biegnij z **Shift**, skacz **Spacją**. **Q** to unik w kierunku ruchu.
 
 1. **Las.** Wyjście z kapsuły możesz pominąć **Spacją**. Myśl bohatera pojawia się jako napis. Masz nóż pod **1**, atakujesz **LPM**. Gdy usłyszysz ryk, uciekaj z oznaczonego miejsca. Nóż nie przebije skóry olbrzyma. Szukaj gwoździarki na szlaku. Po 20 sekundach zza drzew wyjdą łowcy. Trafienie od razu sprowokuje grupę. Jeśli poczekasz, sami ruszą w pościg. **E** pozwala wpłynąć na polowanie na mamuta, walkę o ogień i obronę rannego. Nie musisz zabijać olbrzymów, by dostać się do jaskini ponad 2,4 km od kapsuły.
 2. **Podziemny las.** Za skalnym łukiem czeka następne 2,4 km do przejścia. Zebrana broń zostaje z tobą. Kieruj się strzałką i szukaj ognia. Po porażce **Enter** wznawia grę od punktu kontrolnego. W pauzie **N** pomija bieżący szlak.

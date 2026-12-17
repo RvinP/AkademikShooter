@@ -225,7 +225,7 @@ func _help() -> void:
 		[Controls.label(KEY_G),"Krwawy żer: wyssij życie z wrogów"],
 		["Spacja / Ctrl","W górę i w dół w locie i w głębi"],
 		["Shift","Przyspiesz w locie i w wodzie"],
-		["Esc / Esc","Pauza / menu. Enter wznawia grę."]
+		["Esc lub P","Pauza. P wznawia, Esc wraca do menu."]
 	]
 	for i in controls.size():
 		_text(controls[i][0],653,133+i*30,18,GOLD,true)
