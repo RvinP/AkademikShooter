@@ -1,0 +1,78 @@
+extends "res://horde_replay.gd"
+
+const Hadal = preload("res://hadal.gd")
+const STEP := 0.05
+var _stage: Hadal
+var _damage := 0
+var _warnings := 0
+
+func _start() -> void:
+	_stage = Hadal.new()
+	root.add_child(_stage)
+	_stage.struck.connect(func(amount: int): _damage += amount)
+	_stage.warning.connect(func(): _warnings += 1)
+
+func _run() -> void:
+	_start()
+	_defense()
+	_stage.free()
+	_start()
+	_attack()
+	_stage.free()
+	print("CHECK_HADAL: failed=", failures)
+	quit(int(failures != 0))
+
+func _defense() -> void:
+	var eye := Hadal.START
+	for dodge: Vector3 in [Vector3.RIGHT * 7, Vector3.DOWN * 9, Vector3.FORWARD * 10, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]:
+		var warnings := _warnings
+		var before := _damage
+		for tick in 100:
+			_stage.advance(STEP, eye)
+			if _stage.danger > 0:
+				break
+		_expect(_warnings == warnings + 1 and _damage == before, "Najpierw ostrzeżenie, bez obrażeń")
+		eye += dodge
+		for tick in 21:
+			_stage.advance(STEP, eye)
+		_expect(_stage.danger > 0.7 and _damage == before, "Przed uderzeniem jest czas na unik")
+		_expect(not _stage.vulnerable and not _stage.shoot(eye, eye.direction_to(_stage.aim)), "Zamknięte oko odpiera harpun")
+		for tick in 9:
+			_stage.advance(STEP, eye)
+		if dodge == Vector3.ZERO:
+			_expect(_damage - before in range(25, 35), "Jeden cios w nieruchomy cel")
+		else:
+			_expect(_damage == before, "Unik po namierzeniu: %s" % dodge)
+	_expect(_damage >= 100 and _stage.health == _stage.maximum, "Bierność zabija gracza, nie potwora")
+
+func _attack() -> void:
+	var eye := Hadal.START
+	var forward := eye.direction_to(_stage.aim)
+	_expect(not _stage.shoot(eye, -forward), "Strzał w przeciwnym kierunku")
+	_expect(_stage.shoot(eye, forward), "Otwarta źrenica z miejsca zanurzenia")
+	_expect(not _stage.vulnerable and not _stage.shoot(eye, forward), "Mrugnięcie wyklucza drugie trafienie")
+	for tick in 40:
+		_stage.advance(STEP, eye)
+		if _stage.vulnerable:
+			break
+	var high := _stage.aim + Vector3.UP * 5
+	_expect(_stage.vulnerable and not _stage.shoot(eye, eye.direction_to(high)), "Powoli otwierająca się powieka osłania górę źrenicy")
+	for i in range(1, _stage.maximum):
+		eye = Vector3(32 if i % 2 else -32, 19 if i % 4 < 2 else -12, -8 if i % 3 else 40)
+		var open_ticks := 0
+		for tick in 100:
+			_stage.advance(STEP, eye)
+			open_ticks = open_ticks + 1 if _stage.vulnerable and _stage.danger == 0 else 0
+			if open_ticks == 10:
+				break
+		var right := eye.direction_to(_stage.aim).cross(Vector3.UP).normalized()
+		var iris := _stage.aim + right * 6.3
+		_expect(not _stage.shoot(eye, eye.direction_to(iris)), "Tęczówka nie jest źrenicą")
+		var pupil := _stage.aim + right * 3.8
+		_expect(_stage.shoot(eye, eye.direction_to(pupil)) and _stage.health == _stage.maximum - i - 1, "Trafienie z krańca areny: %s" % eye)
+	var damage := _damage
+	var warnings := _warnings
+	for tick in 100:
+		_stage.advance(STEP, eye)
+	_expect(_stage.health == 0 and not _stage.shoot(eye, eye.direction_to(_stage.aim)), "Po zwycięstwie nie można ponownie zranić oka")
+	_expect(_stage.danger == 0 and _damage == damage and _warnings == warnings, "Tonąca bestia nie atakuje")
