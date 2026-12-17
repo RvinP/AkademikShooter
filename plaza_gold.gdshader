@@ -3,17 +3,10 @@ render_mode unshaded;
 
 uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
 uniform float age;
-uniform vec2 center;
-uniform float radius;
-uniform int peal;
-uniform float warning;
-uniform float surge;
-uniform float reach;
-uniform float flood;
-varying vec2 point;
+varying vec3 point;
 
 void vertex() {
-	point = VERTEX.xz;
+	point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 float line(float d, float half_width, float aa) {
@@ -86,10 +79,10 @@ vec3 rain(vec3 c, vec2 p, vec3 ray, float wear, float patina) {
 	c = mix(c * (1.0 - 0.44 * wet), vec3(0.115, 0.007, 0.012) + c * vec3(0.42, 0.082, 0.07), blood);
 	vec2 ahead = -ray.xz / max(0.001, length(ray.xz));
 	float along = dot(p, ahead);
-	float travel = sqrt(max(0.0, along * along + 961.0 - dot(p, p))) - along;
+	float travel = sqrt(max(0.0, along * along + 107.0 * 107.0 - dot(p, p))) - along;
 	vec2 fire = p + ahead * travel;
 	float angle = atan(fire.x, -fire.y + 0.001) + (wear - 0.5) * 0.31;
-	float h = ray.y * travel / max(0.001, length(ray.xz));
+	float h = ray.y * travel * (31.0 / 107.0) / max(0.001, length(ray.xz));
 	float flicker = texture(clouds, vec2(angle * 1.27, h * 0.023 - age * 0.18)).r;
 	float flare = smoothstep(0.09, 0.24, abs(angle)) * smoothstep(-0.74, 0.97, cos(angle * 18.0));
 	float streak = flare * (0.11 + 0.89 * smoothstep(0.28, 0.71, flicker + wear * 0.29));
@@ -100,51 +93,32 @@ vec3 rain(vec3 c, vec2 p, vec3 ray, float wear, float patina) {
 }
 
 void fragment() {
-	vec2 p = point;
+	vec2 p = point.xz;
 	float r = length(p);
 	float aa = clamp(0.48 * length(fwidth(p)), 0.001, 0.19);
 	float wear = texture(clouds, p * vec2(0.34, 1.55)).r;
 	float patina = texture(clouds, p * 0.027).r;
-	vec3 ray = normalize(CAMERA_POSITION_WORLD - vec3(p.x, 0.0, p.y));
+	vec3 ray = normalize(CAMERA_POSITION_WORLD - point);
 	vec3 c = gold(p, r, aa, wear, patina, ray);
 	c = rain(c, p, ray, wear, patina);
-	c = mix(c, vec3(1.0, 0.714, 0.24), line(abs(r - 21.73) - 0.16, 0.061, aa));
-	c *= 1.0 - smoothstep(22.0, 37.0, r) * 0.87;
-	vec2 offset = p - center;
-	float d = length(offset) - radius;
-	float power = max(warning, surge);
-	float exposed = 1.0 - smoothstep(22.0, 24.0, r);
-	vec3 hot = vec3(1.0, 0.19, 0.018);
-	vec3 white = vec3(1.0, 0.81, 0.36);
-	float pulse = 0.76 + 0.22 * sin(age * 5.0);
-	if (power > 0.0) {
-		c = mix(c, c * vec3(0.93, 0.27, 0.18), exposed * power * 0.67);
-		c += exposed * hot * (warning * warning * 0.22 + 0.84 * surge * surge);
-		if (peal == 1 || peal == 4 || peal == 7) {
-			float crack = fracture(p + float(peal) * 7.49, wear + 0.51 * patina);
-			float spread = exposed * power * (0.47 + 0.73 * smoothstep(reach - 8.0, reach, length(offset) + 13.0 * surge));
-			float fissure = 0.014 + 0.076 * spread;
-			float split = line(crack, fissure, aa * 0.41);
-			c *= 1.0 - 0.81 * line(crack, fissure * 2.3, aa * 0.41) * sqrt(spread);
-			c += (hot * 1.54 * exp(-crack * 7.0) + white * split * pulse) * sqrt(spread);
-		}
-		if (peal == 2 || peal == 5 || peal == 7) {
-			float wave = length(offset) - reach;
-			float ripples = line(wave, 0.24, aa) + 0.57 * line(wave - 1.33, 0.12, aa) + 0.36 * line(wave - 2.48, 0.07, aa);
-			c += exposed * (white * ripples + hot * exp(-abs(wave) * 0.74)) * step(0.001, warning);
-		}
-		if (peal == 3 || peal == 6 || peal == 7) {
-			float flame = texture(clouds, p * 0.095 + vec2(0.0, age * 0.28)).r;
-			c += hot * (0.28 + 0.68 * smoothstep(0.47, 0.79, flame)) * exposed * power;
-		}
+	c = mix(c, vec3(1.0, 0.714, 0.24), line(abs(r - 99.73) - 0.16, 0.061, aa));
+	c *= 1.0 - smoothstep(100.0, 111.0, r) * 0.87;
+	vec3 face = normalize(cross(dFdx(point), dFdy(point)));
+	if (point.y < 0.0) {
+		float cut = -point.y * (0.65 + wear * 0.7);
+		float ash = smoothstep(0.002, 0.055, cut);
+		float rim = exp(-abs(cut - 0.065) * 25.0);
+		float split = fracture(p * 2.45, wear + 0.51 * patina);
+		float fissure = line(split, 0.024, aa);
+		float heat = 1.0 - smoothstep(0.0, 1.6, age - UV.y);
+		float pulse = 0.75 + 0.17 * sin(age * 3.8 + 12.0 * patina);
+		float facet = dot(face * sign(face.y), vec3(-0.74, 0.31, 0.47));
+		vec3 rock = vec3(0.024, 0.017, 0.021) + vec3(0.33, 0.21, 0.15) * max(0.0, facet) * (wear + 0.14);
+		rock += c * (0.035 + 0.14 * rim);
+		vec3 ember = vec3(1.0, 0.123, 0.009) * (rim + 0.68 * exp(-split * 8.0));
+		ember += vec3(1.0, 0.52, 0.083) * fissure * (0.41 + 0.89 * rim);
+		rock += ember * (pulse + 1.18 * heat) + heat * heat * vec3(0.58, 0.09, 0.005);
+		c = mix(c, rock, ash);
 	}
-	if (radius > 0.0) {
-		float border = line(d, 0.125, aa) + line(d + 0.47, 0.053, aa);
-		float safe = 1.0 - smoothstep(-aa, aa, d);
-		vec3 mint = vec3(0.14, 1.0, 0.77);
-		vec3 haven = vec3(0.012, 0.17, 0.206) + mint * (0.45 * wear + 0.24 * patina + 0.27 * pulse * exp(-abs(d)));
-		haven += line(d + 0.89, 0.09, aa) * mint * smoothstep(0.61, 0.91, cos(atan(offset.y, offset.x + 0.0001) * 32.0));
-		c = mix(c, haven, safe) + border * vec3(0.71, 1.0, 1.0) + mint * exp(-abs(d) * 2.6) * 0.46;
-	}
-	ALBEDO = mix(c, c * vec3(0.22, 0.53, 0.68), smoothstep(0.05, 0.53, flood));
+	ALBEDO = c;
 }
