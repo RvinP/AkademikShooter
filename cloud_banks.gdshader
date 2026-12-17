@@ -17,7 +17,7 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(center + offset, 1.0);
 	altitude = center.y + offset.y;
 	drift = center.xz * 0.008 - TIME * vec2(0.0011, 0.00029);
-	sunlight = vec2(dot(right, DAWN), dot(up, DAWN) + 0.52);
+	sunlight = vec2(dot(right, STORM_LIGHT), dot(up, STORM_LIGHT) + 0.52);
 }
 
 void fragment() {
@@ -27,13 +27,13 @@ void fragment() {
 	float mist = texture(fleece, uv * 3.8).r - 0.5;
 	float edge = length(p) - curls * 0.39 - mist * 0.13;
 	float facing = dot(p, sunlight);
-	float warm = smoothstep(-0.38, 0.95, dot(normalize(sight), DAWN));
-	float sunward = smoothstep(-0.66, 0.66, facing + 0.39 * p.y + curls * 0.82 + mist * 0.33);
-	vec3 shade = mix(vec3(0.54, 0.702, 0.897), vec3(0.783, 0.704, 0.793), warm);
-	vec3 light = mix(vec3(0.955, 0.978, 1.0), vec3(1.0, 0.886, 0.748), warm);
-	vec3 body = mix(shade, light, sunward);
+	float warm = smoothstep(-0.38, 0.95, dot(normalize(sight), STORM_LIGHT));
+	float sunward = smoothstep(-0.54, 0.68, facing + 0.39 * p.y + curls * 0.82 + mist * 0.33);
+	vec3 shade = mix(vec3(0.59, 0.031, 0.082), vec3(0.049, 0.019, 0.095), smoothstep(-13.0, 26.0, altitude));
+	vec3 lit = mix(vec3(0.13, 0.109, 0.28), vec3(0.25, 0.35, 0.64), warm);
+	vec3 body = mix(shade, lit, sunward);
 	float rim = smoothstep(0.54, 0.79, edge) * smoothstep(-0.34, 0.37, facing);
-	ALBEDO = mix(body, vec3(1.0, 0.99, 0.903), rim);
+	ALBEDO = mix(body, vec3(0.39, 0.62, 1.0), rim);
 	float opacity = (1.0 - smoothstep(0.68, 0.872, edge)) * smoothstep(-0.78, -0.27, p.y);
 	ALPHA = opacity * smoothstep(-17.0, -4.0, altitude) * (1.0 - smoothstep(0.94, 1.0, length(p)));
 }

@@ -15,7 +15,7 @@ func _ready() -> void:
 	var image := noise.get_seamless_image(384, 384)
 	image.generate_mipmaps()
 	_fleece = ImageTexture.create_from_image(image)
-	_dawn()
+	_storm()
 	_clouds()
 	_archipelago()
 	_swifts()
@@ -26,28 +26,42 @@ func _material(shader: Shader) -> ShaderMaterial:
 	material.set_shader_parameter("fleece", _fleece)
 	return material
 
-func _dawn() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.basis = Basis.looking_at(Vector3(0.82, -0.78, -0.64))
-	sun.light_color = Color("ffe5bd")
-	sun.light_energy = 1.15
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 115
-	sun.shadow_normal_bias = 0.58
-	add_child(sun)
+func _storm() -> void:
+	var moon := DirectionalLight3D.new()
+	moon.basis = Basis.looking_at(Vector3(0.63, -0.73, 0.78))
+	moon.light_color = Color("a6cfff")
+	moon.light_energy = 1.49
+	moon.shadow_enabled = true
+	moon.directional_shadow_max_distance = 115
+	moon.shadow_normal_bias = 0.58
+	add_child(moon)
+	var fire := DirectionalLight3D.new()
+	fire.basis = Basis.looking_at(Vector3(-0.88, -0.24, -0.71))
+	fire.light_color = Color("ff8064")
+	fire.light_energy = 0.73
+	add_child(fire)
+	var eye := MeshInstance3D.new()
+	var canvas := QuadMesh.new()
+	canvas.size = Vector2(800, 520)
+	canvas.material = _material(preload("res://spire_eye.gdshader"))
+	eye.mesh = canvas
+	eye.rotation.x = deg_to_rad(56.0)
+	eye.position = Vector3(0, 0, 11) - eye.basis.z * 570.0
+	eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(eye)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky.sky_material = _material(preload("res://cloud_dawn.gdshader"))
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("c4dafc")
-	env.ambient_light_energy = 0.62
+	env.ambient_light_color = Color("b0baf8")
+	env.ambient_light_energy = 0.58
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.0
-	env.fog_density = 0.0028
-	env.fog_light_color = Color("d0e2f6")
-	env.fog_light_energy = 0.94
+	env.fog_density = 0.0022
+	env.fog_light_color = Color("53538a")
+	env.fog_light_energy = 0.78
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
@@ -120,29 +134,25 @@ func _archipelago() -> void:
 
 func _island(m: M, r: float) -> void:
 	var inverted := Basis(Vector3.RIGHT, PI)
-	m.put(Vector3.DOWN * 0.8 * r, Vector3(1.95, 1.54, 1.65) * r, 0x58526a, M.STONE, M.SPIRE, inverted)
-	m.put(Vector3.DOWN * 0.08 * r, Vector3(2.06, 0.35, 1.73) * r, 0x85b44f, M.STONE, M.BALL)
+	m.put(Vector3.DOWN * 0.8 * r, Vector3(1.95, 1.54, 1.65) * r, 0x20172e, M.STONE, M.SPIRE, inverted)
+	m.put(Vector3.DOWN * 0.08 * r, Vector3(2.06, 0.35, 1.73) * r, 0x195342, M.STONE, M.BALL)
 	for i in 16:
 		var rim := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 16) * Vector3(0.77, 0, 0.61) * r
 		var drop := r * _rng.randf_range(0.29, 1.05)
 		var width := r * _rng.randf_range(0.29, 0.56)
-		var rock: int = [0x514562, 0x706075, 0x956f69][i % 3]
+		var rock: int = [0x272038, 0x392946, 0x633140][i % 3]
 		m.put(rim + Vector3.DOWN * (drop * 0.5 + 0.06 * r), Vector3(width, drop, width), rock, M.STONE, M.SPIRE, inverted)
-		m.put(rim + Vector3.DOWN * 0.06 * r, Vector3(width, width * 0.57, width), 0x658e4a, M.STONE, M.BALL)
+		m.put(rim + Vector3.DOWN * 0.06 * r, Vector3(width, width * 0.57, width), 0x25564c, M.STONE, M.BALL)
 		if rim.z > r * 0.4:
 			continue
-		var h := _rng.randf_range(0.12, 0.46) * r
-		var tip := rim * 0.82 + Vector3.UP * h
-		m.beam(rim * 0.89, tip, 0.036 * r, 0x68434a, M.STONE)
-		m.put(tip, Vector3(0.42, 1.29, 0.42) * h, 0x216d59 if i % 2 else 0x3d8861, M.STONE, M.BALL)
-	var crown := Vector3(_rng.randf_range(-0.43, 0.43), 0.5, -0.14) * r
-	m.beam(crown * 0.29 - Vector3.UP * r * 0.11, crown, 0.105 * r, 0x72424b, M.STONE)
-	var blossom := 0xffb345 if _rng.randf() > 0.5 else 0xe87d88
-	for i in 11:
-		var bough := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * _rng.randf_range(0.06, 0.34)
-		bough.y = 0.27 - bough.length() * 0.76 + _rng.randf_range(-0.09, 0.09)
-		var size := Vector3(0.43, 0.32, 0.42) * r * _rng.randf_range(0.72, 1.2)
-		m.put(crown + bough * r, size, blossom, M.STONE, M.BALL)
+		var h := _rng.randf_range(0.24, 0.72) * r
+		m.put(rim * 0.89 + Vector3.UP * h * 0.5, Vector3(0.23 * r, h, 0.23 * r), 0x132938, M.STONE, M.SPIRE)
+	for i in 5:
+		var foot := Vector3((i - 2) * 0.19, 0.0, -0.16) * r
+		var height := r * _rng.randf_range(0.46, 0.76) * (1.55 if i == 2 else 1.0)
+		m.put(foot + Vector3.UP * height * 0.5, Vector3(0.21 * r, height, 0.21 * r), 0x292039, M.STONE, M.DRUM)
+		m.put(foot + Vector3.UP * height * 1.44, Vector3(0.29 * r, height * 0.88, 0.29 * r), 0x14182b, M.COPPER, M.SPIRE)
+		m.put(foot + Vector3(0, height * 0.78, 0.104 * r), Vector3(0.037 * r, height * 0.29, 0.01 * r), 0xff6327, M.GLOW)
 
 func _swifts() -> void:
 	var st := SurfaceTool.new()

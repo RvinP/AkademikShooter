@@ -23,15 +23,15 @@ void vertex() {
 void fragment() {
 	vec3 delta = world - CAMERA_POSITION_WORLD;
 	vec3 ray = normalize(delta);
-	float warm = smoothstep(-0.7, 0.94, dot(ray, DAWN));
+	float warm = smoothstep(-0.7, 0.94, dot(ray, STORM_LIGHT));
 	float puff = billow(UV);
-	float slope = puff - billow(UV + DAWN.xz * 0.011);
+	float slope = puff - billow(UV + STORM_LIGHT.xz * 0.011);
 	float wisp = texture(fleece, UV * 8.0).r - 0.5;
-	float lit = smoothstep(-0.06, 1.04, puff * 0.86 + slope * 0.78 + wisp * 0.33);
-	vec3 valley = mix(vec3(0.355, 0.56, 0.82), vec3(0.625, 0.593, 0.803), warm);
-	vec3 ridge = mix(vec3(0.94, 0.98, 1.0), vec3(1.0, 0.942, 0.814), warm);
+	float lit = smoothstep(0.13, 1.04, puff * 0.86 + slope * 0.92 + wisp * 0.33);
+	vec3 valley = vec3(0.082, 0.009, 0.083);
+	vec3 ridge = mix(vec3(0.77, 0.034, 0.108), vec3(1.0, 0.14, 0.11), warm);
 	vec3 cloud = mix(valley, ridge, lit);
-	float rim = smoothstep(0.09, 0.46, slope + wisp * 0.2);
-	cloud = mix(cloud, vec3(1.0, 0.986, 0.894), rim * 0.7);
-	ALBEDO = mix(cloud, horizon(ray), smoothstep(54.0, 565.0, length(delta)));
+	float rim = smoothstep(0.11, 0.49, slope + wisp * 0.2);
+	cloud += vec3(0.51, 0.42, 0.16) * rim;
+	ALBEDO = mix(cloud, horizon(ray), smoothstep(108.0, 565.0, length(delta)));
 }
