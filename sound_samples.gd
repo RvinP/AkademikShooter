@@ -502,6 +502,23 @@ func beast(index: int, strike: bool) -> AudioStreamWAV:
 				_tone(data, at * span, span * 0.68, 0.72, 152, 41, 0.019)
 			for hz: float in [58.0, 87.0, 116.0, 123.0, 175.0, 248.0]:
 				_tone(data, 0, span, 0.49, hz * 0.72, hz, span * 0.2)
+		6:
+			_throat(data, 0, span * 0.94, 58 if strike else 37)
+			_tone(data, 0, span, 0.94, 112, 31, 0.018)
+			_tone(data, 0, span, 0.48, 221, 66, 0.029)
+			for at: float in [0.0, 0.17, 0.24]:
+				_noise(data, at * span, 0.48, 1.6, 95, 1190, 0.008, 37)
+				_tone(data, at * span, 0.41, 0.42, 460, 103)
+		7:
+			_noise(data, 0, span, 1.92, 130, 1890, 0.031, 19)
+			_throat(data, span * 0.06, span * 0.92, 84 if strike else 43)
+			_tone(data, 0, span, 0.83, 137, 27, 0.017)
+			for hz: float in [326.0, 338.0, 481.0]:
+				_tone(data, 0, span, 0.31, hz, hz * 2.18, span * 0.14)
+			for i in 6:
+				var at := span * (0.013 + 0.014 * i * i)
+				_noise(data, at, 0.091, 0.98, 1170, 5100)
+				_tone(data, at, 0.123, 0.39, 1140 - 57 * i, 362)
 	if strike:
 		_noise(data, 0, 0.12, 0.54, 200, 1900)
 		_tone(data, 0, 0.29, 0.38, 127, 48)

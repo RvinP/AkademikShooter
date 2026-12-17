@@ -23,6 +23,8 @@ const VOICES := [
 	["tentacles", "lash"], ["pupil", "blink"], ["mantle", "shear"],
 	["ribbon", "spines"], ["bell", "suction"], ["crown", "pressure"]
 ]
+const COLOSSUS := ["colossus", "rupture"]
+const PREDATOR := ["devourer", "gnash"]
 
 static var _bank: Dictionary[String, AudioStreamWAV] = {}
 static var _pitch_state: int
@@ -35,6 +37,13 @@ var _siege := false
 var _outside: bool
 var _wind: float
 var _music: AudioStreamPlayer
+var _score_db: float
+var _duck_left := 0.0
+var _hymn: AudioStreamPlayer
+var _pressure: AudioStreamPlayer
+var _pursuit: AudioStreamPlayer
+var _attack_left := 0.0
+var _phase := -1
 var _voice: AudioStreamPlayer3D
 var _scuff: AudioStreamPlayer3D
 var _pipe: AudioStreamPlayer3D
@@ -89,12 +98,22 @@ func _emitter(reach: float, level: float) -> AudioStreamPlayer3D:
 func score(offset: float, track: AudioStream = preload("res://nocturne.ogg"), gain := -14.0) -> void:
 	if not _audible:
 		return
-	_music = AudioStreamPlayer.new()
-	_music.stream = track
-	_music.volume_db = gain
-	_music.bus = _bus if not _bus.is_empty() else &"Master"
-	add_child(_music)
+	_score_db = gain
+	_music = _stem(track, gain)
 	_music.play(offset)
+
+func _stem(track: AudioStream, gain: float) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.stream = track
+	player.volume_db = gain
+	player.bus = _bus if not _bus.is_empty() else &"Master"
+	add_child(player)
+	return player
+
+func _duck(seconds: float) -> void:
+	_music.volume_db = _score_db - 12.0
+	_duck_left = seconds
+	set_process(true)
 
 func forest() -> void:
 	if not _audible:
@@ -249,8 +268,12 @@ func start_plaza() -> void:
 	_rng.state = _pitch_state
 	_combat_mix({"wind": -17.0, "step": -10.0, "deluge": -1.5})
 	_players.wind.play()
+	score(0.0, preload("res://antiphon.ogg"), -10.0)
 
 func trumpet(peal: int) -> void:
+	if not _audible:
+		return
+	_duck(5.1 if peal == 7 else 3.2)
 	play("trumpet%d" % peal)
 
 func judgement(peal: int) -> void:
@@ -271,12 +294,16 @@ func start_ocean(deep: bool) -> void:
 		if not _players.has(cue):
 			_player(cue,1)
 	if not _bank.has("seafloor"):
-		for i in VOICES.size():
-			_bank[VOICES[i][0]] = samples.beast(i, false)
-			_bank[VOICES[i][1]] = samples.beast(i, true)
+		var calls := VOICES + [COLOSSUS, PREDATOR]
+		for i in calls.size():
+			_bank[calls[i][0]] = samples.beast(i, false)
+			_bank[calls[i][1]] = samples.beast(i, true)
 		for cue in ["hull", "undertow", "seafloor"]:
 			_bank[cue] = samples.synthesize(cue)
 	_combat_mix(OCEAN_DB)
+	_hymn = _stem(preload("res://drowned.ogg"), -36)
+	_pressure = _stem(preload("res://pressure.ogg"), -36)
+	_pursuit = _stem(preload("res://pursuit.ogg"), -80)
 	_voice = _emitter(0, -3)
 	_warning = _emitter(0, -3)
 	_pipe = _emitter(45, -6)
@@ -294,27 +321,102 @@ func submerge() -> void:
 	if not _audible:
 		return
 	if _music:
+		set_process(false)
 		_silence()
 		_players.dive.play()
 	_players.vent.pitch_scale = 0.68
-	_players.vent.play()
+	_start_depth()
 	_players.snare.pitch_scale = 0.72
 	_players.slide.pitch_scale = 0.8
 	_players.toll.pitch_scale = 0.67
+
+func _start_depth() -> void:
+	_attack_left = 0.0
+	_players.vent.play()
+	_hymn.volume_db = -36
+	_hymn.play()
+	if _phase != 3:
+		_pressure.volume_db = -36
+		_pressure.play()
+	_pursuit.volume_db = -80
+	_pursuit.play()
+
+func abyss_phase(phase: int, at: Vector3) -> void:
+	if not _audible:
+		return
+	_phase = phase
+	match phase:
+		0:
+			_voice.stop()
+			if not _players.vent.playing:
+				_start_depth()
+		1:
+			_voice.unit_size = 105
+			_emit(_voice, COLOSSUS[0], at)
+		2:
+			_silence()
+		3:
+			_hymn.stream = preload("res://thanatos.ogg")
+			_start_depth()
+			_voice.max_db = -3
+			_voice.unit_size = 160
+			_emit(_voice, PREDATOR[0], at)
 
 func whale(index: int, at: Vector3) -> void:
 	if not _audible:
 		return
 	if index == 6:
 		_silence()
+	_voice.max_db = -3
 	_voice.unit_size = 110 if index == 0 else 34
 	_emit(_voice, "seafloor" if index == 6 else VOICES[index][0], at)
 
 func surge(index: int, at: Vector3) -> void:
 	if not _audible:
 		return
-	_warning.unit_size = 130 if index == 0 else 70
-	_emit(_warning, VOICES[index][1], at)
+	if index == 0 and _music and _music.playing:
+		_duck(0.95)
+	elif _players.vent.playing:
+		_attack_left = 2.4
+		_hymn.volume_db = minf(_hymn.volume_db, -26)
+		_pressure.volume_db = minf(_pressure.volume_db, -26)
+		_pursuit.volume_db = minf(_pursuit.volume_db, -24)
+	else:
+		return
+	_voice.max_db = -17
+	_pipe.max_db = -20
+	_warning.unit_size = 130 if index == 0 or index == 6 else 85
+	var calls: Array = VOICES[index] if index < 6 else (PREDATOR if _phase == 3 else COLOSSUS)
+	_emit(_warning, calls[1], at)
+
+func _mix_depth(delta: float, level: int, hush: bool) -> void:
+	_attack_left = maxf(0, _attack_left - delta)
+	var attack := smoothstep(0.0, 1.15, _attack_left)
+	var depth := clampf((level - 1) / 5.0, 0.0, 1.0)
+	var tempo := lerpf(0.89, 1.12, depth)
+	if _phase == 0:
+		tempo = 0.76
+	elif _phase == 3:
+		tempo = 0.84
+	var rate := move_toward(_hymn.pitch_scale, tempo + attack * 0.18, delta * 0.64)
+	if not is_equal_approx(rate, _hymn.pitch_scale):
+		_hymn.pitch_scale = rate
+		_pressure.pitch_scale = rate
+		_pursuit.pitch_scale = rate
+	var gain := 0.22 if _warning.playing or hush else (0.46 if _voice.playing else 1.0)
+	var melody := 0.28 if _phase == 3 else lerpf(0.23, 0.06, depth)
+	_fade(_hymn, melody * gain, delta)
+	if _phase != 3:
+		_fade(_pressure, lerpf(0.045, 0.23, depth) * gain, delta)
+	_fade(_pursuit, maxf(0.0001, attack * (0.063 if _warning.playing else 0.2)), delta)
+	if not _warning.playing and _pipe.max_db < -6:
+		_voice.max_db = -3
+		_pipe.max_db = -6
+
+func _fade(player: AudioStreamPlayer, gain: float, delta: float) -> void:
+	var level := player.volume_linear
+	if not is_equal_approx(level, gain):
+		player.volume_linear = move_toward(level, gain, delta * 0.46)
 
 func dive_mix(delta: float, level: int, leaking: bool, eye: Vector3) -> void:
 	if not _audible or not _players.vent.playing or _players.vent.stream_paused:
@@ -328,6 +430,7 @@ func dive_mix(delta: float, level: int, leaking: bool, eye: Vector3) -> void:
 		_voice.position = _voice.position.lerp(eye, minf(delta * 0.52, 1.0))
 	_ambient_in -= delta
 	var hush := (_breaths == 0 and _ambient_in < 1.7) or _pipe.playing
+	_mix_depth(delta, level, hush)
 	var bed: float = -49.0 if hush else OCEAN_DB.vent - level
 	if _players.vent.volume_db != bed:
 		_players.vent.volume_db = move_toward(_players.vent.volume_db, bed, delta * 38)
@@ -346,6 +449,13 @@ func dive_mix(delta: float, level: int, leaking: bool, eye: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	if _players.wind.stream_paused:
+		return
+	if not _distant:
+		_duck_left -= delta
+		if _duck_left <= 0:
+			_music.volume_db = move_toward(_music.volume_db, _score_db, delta * 12)
+			if _music.volume_db == _score_db:
+				set_process(false)
 		return
 	_distant_in -= delta
 	if _distant_in <= 0:
@@ -368,6 +478,8 @@ func play(cue: String) -> void:
 		_siege = false
 		set_process(false)
 		_silence()
+	elif _phase == 2:
+		return
 	elif _siege:
 		match cue:
 			"step":

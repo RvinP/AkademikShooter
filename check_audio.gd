@@ -49,6 +49,20 @@ func _stereo(capture: AudioEffectCapture) -> Vector2:
 		peak = peak.max(frame.abs())
 	return peak
 
+func _hear_score(audio: Sound, track: AudioStreamPlayer, capture: AudioEffectCapture, label: String) -> void:
+	var others := []
+	for emitter in audio.get_children():
+		if emitter != track and emitter.playing:
+			emitter.stream_paused = true
+			others.append(emitter)
+	await _mix(capture)
+	var peak := 0.0
+	for i in 4:
+		peak = maxf(peak, await _mix(capture))
+	_expect(track.playing and track.stream.loop and peak > 0.002 and peak < 0.4, "%s: %f" % [label, peak])
+	for emitter in others:
+		emitter.stream_paused = false
+
 func _run() -> void:
 	var buses := AudioServer.bus_count
 	var capture := AudioEffectCapture.new()
@@ -198,10 +212,13 @@ func _plaza(capture: AudioEffectCapture) -> void:
 	var players := audio._players
 	var heard := {}
 	var hazards := ["fissure", "shockwave", "firefall"]
+	await _hear_score(audio, audio._music, capture, "Chór przed pierwszą trąbą")
+	var choir := audio._music.volume_db
 	for peal in range(1, 8):
 		var cue := "trumpet%d" % peal
 		_check_sample(cue)
 		audio.trumpet(peal)
+		_expect(audio._music.volume_db < choir, "Chór ustępuje trąbie %d" % peal)
 		var horn := players[cue]
 		var fingerprint := hash(horn.stream.data)
 		_expect(not heard.has(fingerprint), "Powtórzona trąba: %d" % peal)
@@ -210,10 +227,13 @@ func _plaza(capture: AudioEffectCapture) -> void:
 		_expect(horn.playing and peak > 0.08 and peak < 1, "Trąba %d od początku ostrzeżenia: %f" % [peal, peak])
 		if peal == 1:
 			game._set_state("pause")
+			audio._process(8.0)
 			await _mix(capture)
-			_expect(await _mix(capture) < 0.001, "Pauza wycisza trąbę i wiatr")
+			_expect(await _mix(capture) < 0.001 and audio._music.volume_db < choir, "Pauza zatrzymuje trąbę, wiatr i powrót chóru")
 			game._set_state("play")
 			_expect(await _mix(capture) > 0.08, "Trąba wybrzmiewa po wznowieniu")
+			audio._process(5.0)
+			_expect(audio._music.volume_db == choir, "Po trąbie wraca pełny chór")
 		horn.stop()
 		audio.judgement(peal)
 		peak = await _mix(capture)
@@ -238,7 +258,7 @@ func _plaza(capture: AudioEffectCapture) -> void:
 	_expect(players.deluge.stream_paused, "Pauza zatrzymuje falę")
 	game._set_state("play")
 	audio.play("loss")
-	_expect(players.loss.playing and not players.deluge.playing and not players.wind.playing, "Klęska ucisza potop")
+	_expect(players.loss.playing and not players.deluge.playing and not players.wind.playing and not audio._music.playing, "Klęska ucisza potop i chór")
 	game.free()
 	_expect(AudioServer.bus_count == buses, "Opuszczenie placu zwalnia miks")
 
@@ -264,9 +284,14 @@ func _ocean(capture: AudioEffectCapture) -> void:
 	sea.dive_mix(3, 1, false, eye)
 	_expect(players.regulator.playing and not players.leak.playing, "Oddech bez syku przy pełnej szczelności")
 	var shallow := players.vent.pitch_scale
+	await _hear_score(sea, sea._hymn, capture, "Motyw pod wodą")
+	var slow := sea._hymn.pitch_scale
+	_expect(sea._hymn.volume_db > sea._pressure.volume_db, "Na płyciźnie melodia nad pulsem")
 	sea.dive_mix(7, 5, true, eye)
 	await physics_frame
 	_expect(players.vent.pitch_scale < shallow and players.vent.volume_db < -35, "Coraz niższy szum i cisza przed trzaskiem")
+	_expect(sea._hymn.pitch_scale > slow and sea._pressure.volume_db > sea._hymn.volume_db, "Głębiej szybszy puls przejmuje melodię")
+	var steady := sea._hymn.pitch_scale
 	_expect(sea._pipe.playing and sea._pipe.position.x != eye.x, "Trzask kadłuba z boku nurka")
 	sea.whale(1, eye + Vector3.FORWARD * 72)
 	sea.surge(1, eye + Vector3.FORWARD * 40)
@@ -275,21 +300,27 @@ func _ocean(capture: AudioEffectCapture) -> void:
 	game._set_state("pause")
 	sea.dive_mix(10, 5, false, eye)
 	_expect(players.leak.stream_paused and sea._voice.stream_paused and sea._warning.stream_paused and sea._pipe.stream_paused, "Pauza zatrzymuje syk, bestię i wrak")
+	_expect(sea._hymn.stream_paused and sea._pressure.stream_paused and sea._pursuit.stream_paused, "Pauza zatrzymuje wszystkie głosy muzyki")
 	await _mix(capture)
 	_expect(await _mix(capture) < 0.001, "Cisza na pauzie w głębinie")
 	game._set_state("play")
 	sea.dive_mix(0.5, 5, true, eye)
 	_expect(players.leak.playing and sea._voice.position.distance_to(eye) < 72, "Po wznowieniu słychać syk, głos się zbliża")
+	_expect(sea._hymn.pitch_scale > steady and sea._pursuit.volume_linear > 0.04, "Po pauzie nadal słychać zmianę rytmu ataku")
+	await _hear_score(sea, sea._pursuit, capture, "Rytm pościgu")
 	sea.dive_mix(0.1, 5, false, eye)
 	_expect(not players.leak.playing, "Uszczelnienie natychmiast ucisza syk")
 	for cue in ["pulse", "toll", "snare", "marksman", "impact"]:
 		sea.play(cue)
 	var sea_peak := await _mix(capture)
 	_expect(sea_peak > 0.2 and sea_peak < 1.0, "Harpun podczas ataku oka: %f" % sea_peak)
+	sea.dive_mix(2.6, 5, false, eye)
+	_expect(sea._pursuit.volume_linear < 0.001 and is_equal_approx(sea._hymn.pitch_scale, steady), "Po ataku wraca tempo głębiny")
 	sea.dive_mix(0.1, 5, true, eye)
 	sea.play("loss")
 	sea.dive_mix(7, 5, true, eye)
 	_expect(players.loss.playing and not players.leak.playing and not sea._voice.playing and not players.vent.playing, "Po śmierci nie wraca oddech ani syk")
+	_expect(not sea._hymn.playing and not sea._pursuit.playing and not sea._pressure.playing, "Po śmierci nie wraca muzyka")
 	game.free()
 
 	var listener := Camera3D.new()
@@ -329,7 +360,43 @@ func _ocean(capture: AudioEffectCapture) -> void:
 	sea.dive_mix(7, 6, true, Vector3.ZERO)
 	await physics_frame
 	_expect(sea._voice.playing and not players.leak.playing and not players.vent.playing, "Na dnie zostaje tylko głos z głębi")
+	_expect(not sea._hymn.playing and not sea._pressure.playing and not sea._pursuit.playing, "Muzyka gaśnie przy odsłonięciu oka")
+	var point := Vector3.FORWARD * 55
+	sea.abyss_phase(0, point)
+	sea.dive_mix(0.6, 6, false, Vector3.ZERO)
+	await _hear_score(sea, sea._pressure, capture, "Puls wraca przy otwartym oku")
+	var theme := sea._hymn.stream
+	for cue in Sound.COLOSSUS + Sound.PREDATOR:
+		_check_sample(cue)
+	for phase: int in [1, 3]:
+		sea.abyss_phase(phase, point)
+		sea.dive_mix(0.6, 6, false, Vector3.ZERO)
+		await physics_frame
+		await physics_frame
+		if phase == 3:
+			_expect(sea._hymn.stream != theme and not sea._pressure.playing, "Inna pieśń z ciemności")
+			await _hear_score(sea, sea._hymn, capture, "Muzyka drugiego drapieżnika")
+		for side: int in [-1, 1]:
+			var target := Vector3.RIGHT * side * 57
+			sea.surge(6, target)
+			await physics_frame
+			await physics_frame
+			var stereo := await _stereo(capture)
+			var near := stereo.x if side < 0 else stereo.y
+			var far := stereo.y if side < 0 else stereo.x
+			_expect(near > 0.035 and near > far * 1.1, "Ponowny atak z właściwej strony, faza %d: %s" % [phase, stereo])
+		for emitter in [sea._voice, sea._warning]:
+			var fingerprint := hash(emitter.stream.data)
+			_expect(not heard.has(fingerprint), "Nowy głos i sygnał ataku, faza %d" % phase)
+			heard[fingerprint] = true
+		if phase == 1:
+			sea.abyss_phase(2, point)
+			sea.play("impact")
+			sea.surge(6, point)
+			sea.dive_mix(9, 6, true, Vector3.ZERO)
+			await _mix(capture)
+			_expect(await _mix(capture) < 0.001, "Po upadku kolosa pełna cisza mimo trafienia i nieszczelności")
 	sea.play("win")
-	_expect(players.win.playing and not sea._voice.playing and not players.vent.playing and not players.dive.playing, "Po zwycięstwie milknie ocean")
+	_expect(players.win.playing and not sea._voice.playing and not players.vent.playing and not players.dive.playing and not sea._hymn.playing and not sea._pursuit.playing, "Po zwycięstwie milknie ocean")
 	sea.free()
 	listener.free()
