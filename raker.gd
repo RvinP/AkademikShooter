@@ -14,6 +14,7 @@ var hint: String
 var aim: Vector3
 var vulnerable := false
 var danger := 0.0
+var locked_at: Vector3
 
 var _axis: int
 var _windup: float
@@ -26,7 +27,6 @@ var _heart := MeshInstance3D.new()
 var _pulse := ShaderMaterial.new()
 var _fin := ShaderMaterial.new()
 var _blade := MeshInstance3D.new()
-var _lock: Vector3
 var _age := 0.0
 var _cycle := -1.25
 var _recoil := 0.0
@@ -69,20 +69,20 @@ func advance(delta: float, eye: Vector3) -> void:
 	if _cycle >= _rest + _windup:
 		_cycle -= _rest + _windup
 		danger = 0.0
-		if absf(eye[_axis] - _lock[_axis]) <= REACH:
+		if absf(eye[_axis] - locked_at[_axis]) <= REACH:
 			struck.emit(34)
 	elif _cycle >= _rest:
 		first = danger == 0.0
 		danger = maxf(0.001, (_cycle - _rest) / _windup)
 		if first:
-			_lock = eye
+			locked_at = eye
 	var charge := smoothstep(0.0, 0.46, danger)
 	if _age > _rest and _cycle < 0.65:
 		charge = 1.0 - smoothstep(0.0, 0.65, _cycle)
 	var gape := smoothstep(0.26, 0.68, _cycle) * (1.0 - smoothstep(0.0, 0.22, danger))
 	gape *= 1.0 - smoothstep(0.0, 0.48, _recoil)
 	var center := _swim(charge, gape)
-	center[_axis] = lerpf(center[_axis], _lock[_axis], charge)
+	center[_axis] = lerpf(center[_axis], locked_at[_axis], charge)
 	_head.look_at_from_position(center, eye, Vector3.UP, true)
 	aim = _heart.global_position
 	vulnerable = gape > 0.85 and danger == 0.0
@@ -126,7 +126,7 @@ func _cut(depth: float) -> void:
 		stretch = 1.0
 		z = depth - 4.0 + _cycle * 117.0
 	var center := aim
-	center[_axis] = _lock[_axis]
+	center[_axis] = locked_at[_axis]
 	center.z = z
 	_blade.position = center
 	_blade.scale = Vector3(0.16 + 0.84 * stretch, 0.1 + 0.9 * stretch, 1.0)

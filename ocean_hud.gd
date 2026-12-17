@@ -98,6 +98,22 @@ func _supply(point: Vector3, label: String) -> void:
 	var distance := ceili(game.camera.global_position.distance_to(point))
 	_center("%s     %d m      %s" % [label,distance,_course(point)],555,17,GOLD)
 
+func escape_course() -> String:
+	var boss = game.stage
+	var eye: Vector3 = game.camera.global_position
+	var side := 1.0 if boss.locked_at.x <= 0 else -1.0
+	var offset := Vector2(eye.x-boss.locked_at.x,eye.y-boss.locked_at.y if game.encounter == 4 else 0.0)
+	if offset.x*side < 0 and offset.length_squared() > boss.REACH*boss.REACH:
+		return ""
+	return _course(eye + Vector3.RIGHT*side*boss.REACH)
+
+func _hint() -> String:
+	var boss = game.stage
+	if boss.danger > 0 and (game.encounter == 3 or game.encounter == 4):
+		var keys := escape_course()
+		return boss.hint + ("   Płyń: "+keys if keys else "   Utrzymaj dystans!")
+	return boss.hint
+
 func _encounter() -> void:
 	var boss = game.stage
 	var danger: float = boss.danger
@@ -121,7 +137,7 @@ func _encounter() -> void:
 			var toward: Vector3 = game.camera.global_position + Vector3.RIGHT*offset
 			_center("Fala! Płyń do luki    %s    %d m" % [_course(toward),ceili(absf(offset))],88,20,RED)
 	else:
-		_center(boss.hint,88,19,RED)
+		_center(_hint(),88,19,RED)
 	var radius := lerpf(83,38,danger)
 	for angle: float in [0.0,PI]:
 		draw_arc(CENTER,radius,angle-0.55,angle+0.55,22,INK,6,true)
@@ -175,7 +191,7 @@ func _result() -> void:
 		if game.crossing:
 			_center("Płyń do błękitnego światła. Przy złotych lampach znajdziesz zapasy.",209,21,MINT)
 		else:
-			_center("%s    /    %s" % [NAMES[game.encounter],game.stage.hint],209,21,MINT)
+			_center("%s    /    %s" % [NAMES[game.encounter],_hint()],209,21,MINT)
 		_center("%s   ruch       Shift   przyspieszenie       Mysz   celowanie" % Keys.movement(),269,19)
 		_center("%s   unik w kierunku ruchu lub w bok. Pełny łuk oznacza gotowość." % Keys.label(KEY_Q),307,19)
 		_center("Przytrzymaj LPM, by strzelać. Amunicja się nie kończy.",345,19)

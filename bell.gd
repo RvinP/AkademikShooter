@@ -3,7 +3,7 @@ extends "res://trench_beast.gd"
 const REACH := 4.2
 
 var pull := Vector3.ZERO
-var _lock: Vector3
+var locked_at: Vector3
 
 func _init() -> void:
 	var funnel := CylinderMesh.new()
@@ -18,15 +18,15 @@ func _init() -> void:
 	_current.set_shader_parameter("reach", REACH)
 
 func _target(eye: Vector3) -> void:
-	_lock = eye
-	hint = "Wir! Płyń w bok (A / D)"
+	locked_at = eye
+	hint = "Wir!"
 
 func _surge(eye: Vector3) -> void:
-	var offset := _lock - eye
+	var offset := locked_at - eye
 	pull = Vector3(offset.x * 0.21, offset.y * 0.21, -4.0 - 8.0 * danger)
 	_wave.position = aim
-	_current.set_shader_parameter("target", _lock - aim)
+	_current.set_shader_parameter("target", locked_at - aim)
 
 func _caught(eye: Vector3) -> bool:
 	pull = Vector3.ZERO
-	return Vector2(eye.x - _lock.x, eye.y - _lock.y).length_squared() <= REACH * REACH
+	return Vector2(eye.x - locked_at.x, eye.y - locked_at.y).length_squared() <= REACH * REACH

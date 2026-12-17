@@ -12,7 +12,7 @@ func _grow() -> void:
 	_axis = Vector3.AXIS_X
 	_rest = 2.92
 	_windup = 1.53
-	_dodge = "Pionowe cięcie!   Odpłyń w bok: A lub D"
+	_dodge = "Pionowe cięcie!"
 	_exposed = "Traf w złoty rdzeń między kłami"
 	_closed = "Poczekaj, aż rozsunie kły"
 	_heart.scale = Vector3(3.8, 8, 2.6)
