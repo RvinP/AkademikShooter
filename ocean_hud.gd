@@ -50,8 +50,9 @@ func _encounter() -> void:
 	var tint := GOLD if boss.vulnerable else DIM
 	var label := "Oko otchłani" if game.deep else "Lewiatan"
 	_center(label,43,20,tint)
-	var step := 368.0 / boss.maximum
-	for i in boss.maximum:
+	var maximum: int = boss.maximum
+	var step := 368.0 / maximum
+	for i in maximum:
 		var bar := Rect2(456+step*i,55,step-4,5)
 		_panel(bar.grow(2))
 		if i < boss.health:
