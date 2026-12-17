@@ -4,7 +4,7 @@ const Props = preload("res://night_props.gd")
 const LAYER := 1 << 18
 const BASE_SEGMENTS := 3
 
-var names := ["Szpony strzygi", "Miecz kręgowy", "Harpun katowski", "Bliźniacze pistolety", "Miech żaru", "Korbacz cierni", "Cewka burzowa", "Palownik"]
+var names := ["Szpony chirurga", "Miecz ubojowy", "Kotwa rzeźnika", "Pistolety ubojowe", "Kauter", "Młot łańcuchowy", "Defibrylator", "Gwoździarka"]
 var loading := 0.0
 var sword_level := 0
 var _rig: Node3D = preload("res://siege_arms.glb").instantiate()
@@ -90,7 +90,7 @@ func pickup(slot: int) -> Node3D:
 			model.position = Vector3(-0.19,0.02,0)
 			model.scale = Vector3.ONE * 0.0028
 		Props.CLAWS:
-			model.rotation.x = 0.48
+			model.rotation = Vector3(0.39,-1.34,-0.79)
 			model.position = Vector3(-0.21,-0.11,0)
 			model.scale = Vector3.ONE * 0.0031
 		Props.STAKE:
@@ -193,7 +193,8 @@ func hold(slot: int, phase: float, t: float, time: float) -> void:
 					support = Vector3(0,19,-250)
 					tool.position.x += 24
 					tool.rotation.z += 0.19
-					tool.get_node("Bladder").scale = Vector3(1+0.18*swing,1+0.18*swing,1-0.39*swing)
+					tool.get_node("Bladder").scale = Vector3(1+0.11*swing,1+0.11*swing,1-0.29*swing)
+					tool.get_node("Needle").rotation.z = 0.75 - swing*1.93 + 0.045*sin(time*36)
 					var jet: Node3D = tool.get_node("Jet")
 					jet.visible = swing > 0.03
 					if jet.visible:
@@ -218,8 +219,10 @@ func _cut(tool: Node3D, t: float) -> void:
 	var recover := smoothstep(0.54,0.72,t) - smoothstep(0.72,1,t)
 	if _slot == Props.CLAWS:
 		tool.position = Vector3(153+47*wind-284*sweep,-105+85*strike-74*recover,-265-117*strike-92*sweep)
-		tool.rotation = Vector3(0.18-0.46*sweep+0.02*strike,0.54-0.35*wind+0.49*sweep-0.54*strike,-0.65+1.45*sweep)
+		var open := 1.0 - smoothstep(0.0,0.28,t) + smoothstep(0.68,1.0,t)
+		tool.rotation = Vector3(0.18-0.46*sweep+0.02*strike,0.54-0.35*wind+0.49*sweep-0.54*strike,-0.65+1.45*sweep+0.91*open)
 		tool.get_node("Talons").rotation.y = -0.26+0.44*strike+0.35*sweep
+		tool.get_node("Talons/Shears").rotation.y = 0.34 - 0.43*strike
 		return
 	tool.position = Vector3(154+28*wind-141*sweep,-140+29*strike-64*recover,-315-54*strike-55*sweep)
 	tool.rotation = Vector3(-0.79+0.17*wind-0.12*strike-0.78*sweep,0.07+0.17*sweep,0.06-0.3*wind+0.89*sweep)
@@ -247,8 +250,10 @@ func _flail(tool: Node3D, t: float, time: float) -> void:
 		link.basis = Basis(Quaternion(Vector3.UP,axis)) * Basis(Vector3.UP,i*PI/2)
 		anchor += axis*26
 		link.position = anchor
-	tool.get_node("Thorns").position = anchor + _chain.back().basis.y*62
-	tool.get_node("Thorns").rotation = Vector3(turn,time*0.48,turn)
+	var head: Node3D = tool.get_node("Thorns")
+	var tangent: Vector3 = _chain.back().basis.y
+	head.position = anchor + tangent*62
+	head.basis = Basis(Quaternion(Vector3.DOWN,tangent)) * Basis(Vector3.UP,turn+0.68+0.24*sin(time*2))
 
 func _flash(gun: Node3D, muzzle: Vector3, age: float) -> void:
 	halo.position = gun.transform * muzzle
