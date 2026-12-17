@@ -1,79 +1,52 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-uniform float silver = 1.0;
-uniform vec3 complexion = vec3(1.0);
-uniform float iris = 0.5;
+#include "res://hunter_skin.gdshaderinc"
+
 uniform float seed;
-
-float grain(vec2 p) {
-	vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
-}
-
-float mottling(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
-	return mix(mix(grain(cell), grain(cell + vec2(1, 0)), f.x),
-		mix(grain(cell + vec2(0, 1)), grain(cell + vec2(1)), f.x), f.y);
-}
-
-vec3 face(vec2 uv, vec3 tint, vec2 pixel) {
-	vec2 skin = vec2(uv.x - 10.5, uv.y) * vec2(536.0, 333.0) + seed;
-	float flush = mottling(skin * 0.073) - 0.5;
-	float pores = mottling(skin * 1.87) - 0.5;
-	float wear = mottling(skin * 0.42);
-	float specks = smoothstep(0.79, 0.96, wear);
-	float detail = 1.0 / (1.0 + 370.0 * length(pixel));
-	vec3 pigment = complexion + vec3(0.21, 0.41, 0.48) * flush;
-	return tint * pigment * (0.91 + 0.18 * wear + detail * (pores * 0.46 - 0.44 * specks));
-}
-
-vec3 eye(vec2 uv, float pixel) {
-	vec2 pupil = (uv - vec2(8.5, 0.5)) * 6.25;
-	float radius = length(pupil);
-	float blur = clamp(pixel * 2.8, 0.04, 0.37);
-	float spokes = grain(floor(54.0 * pupil / max(radius, 0.02)));
-	vec3 hue = mix(vec3(0.24, 0.139, 0.062), vec3(0.128, 0.219, 0.233), iris);
-	hue *= (0.78 + spokes * 0.4) * smoothstep(0.41 - blur, 0.53 + blur, radius);
-	hue *= 1.0 - 0.72 * smoothstep(0.73, 1.0, radius);
-	vec3 sclera = vec3(0.53, 0.45, 0.39) * (1.0 - 0.68 * smoothstep(1.0, 2.3, radius));
-	return mix(hue, sclera, smoothstep(1.0 - blur, 1.0 + blur, radius));
-}
+uniform float clan;
 
 void fragment() {
 	vec3 tint = OUTPUT_IS_SRGB ? sqrt(COLOR.rgb) : COLOR.rgb;
-	vec2 pixel = fwidth(UV);
+	float rim = pow(1.0 - clamp(abs(dot(VIEW, NORMAL)), 0.0, 1.0), 3.0);
 	if (UV.x > 9.5) {
-		ALBEDO = face(UV, tint, pixel);
+		float relief;
+		ALBEDO = face(UV, tint, seed, clan, relief);
+		NORMAL = grain_normal(NORMAL, VERTEX, relief);
 		float bounce = max(0.0, dot(NORMAL, vec3(-0.54, 0.67, 0.51)));
-		EMISSION = ALBEDO * vec3(0.46, 0.41, 0.36) * bounce;
-		ROUGHNESS = 0.68;
-		SPECULAR = 0.26;
+		EMISSION = ALBEDO * (vec3(0.29, 0.24, 0.20) * bounce + 0.061);
+		ROUGHNESS = 0.59;
+		SPECULAR = 0.27;
 	} else if (UV.x > 7.0) {
-		ALBEDO = eye(UV, pixel.x);
-		float catchlight = 1.0 - smoothstep(0.009, 0.024 + pixel.x * 0.45, length(UV - vec2(8.455, 0.545)));
-		EMISSION = ALBEDO * 0.19 + vec3(0.78, 0.88, 0.92) * catchlight;
-		ROUGHNESS = 0.19;
-		SPECULAR = 0.56;
-	} else {
-		if (UV.x > 3.0) {
-			float strand = UV.x * 23.0 + 1.6 * sin(4.0 * UV.y + UV.x);
-			float fiber = mottling(vec2(strand, UV.y * 1.9));
-			if (UV.x > 5.2) {
-				tint *= mix(vec3(0.33, 0.23, 0.18), vec3(1.13, 1.22, 1.34), smoothstep(0.75, 1.32, silver));
-			}
-			tint *= silver * (1.0 + (fiber - 0.5) * 1.16 / (1.0 + 15.0 * pixel.x));
-			EMISSION = tint * (0.09 + 0.37 * pow(1.0 - abs(dot(VIEW, NORMAL)), 3.0));
+		vec3 glint;
+		ALBEDO = eye(UV, seed, glint);
+		EMISSION = ALBEDO * 0.24 + glint;
+		ROUGHNESS = 0.13;
+		SPECULAR = 0.61;
+	} else if (UV.x > 3.0) {
+		if (UV.x > 5.2) {
+			tint = hair(UV, tint, seed);
 		} else {
-			vec2 skin = UV * vec2(2400.0, 960.0);
-			float wear = mottling(skin * 0.042) * 0.47 + mottling(skin * 0.25) * 0.33;
-			float grit = (grain(floor(skin)) - 0.5) / (1.0 + 850.0 * pixel.y);
-			tint *= 0.6 + wear + grit * 0.59;
+			float fiber = noise_at(vec2(1.7 * UV.x, 0.21 * UV.y));
+			tint *= vec3(0.86, 0.76, 0.68) * (1.0 + 1.1 * fiber + 0.14 * cos(seed));
 		}
 		ALBEDO = tint;
-		ROUGHNESS = 0.91;
+		EMISSION = tint * (0.07 + 0.45 * rim);
+		ROUGHNESS = 0.79;
+		SPECULAR = 0.22;
+	} else {
+		vec2 leather = vec2(UV.x * 2.4, UV.y) + seed;
+		float stain = noise_at(leather * 1.77);
+		float grain = noise_at(leather * vec2(11.9, 5.2));
+		float grit = noise_at(leather * 34.0);
+		float dust = 1.0 - smoothstep(0.22, 0.83, UV.y + 0.21 * stain);
+		float belt = 1.0 - smoothstep(0.016, 0.043, abs(UV.y - 1.026 + 0.012 * grain));
+		tint = mix(tint, clay(clan), 0.51 * belt);
+		tint *= 0.77 + 0.49 * stain + 0.56 * grain + 0.43 * grit;
+		ALBEDO = mix(tint, vec3(0.23, 0.165, 0.118), dust * (0.39 + 0.55 * stain));
+		NORMAL = grain_normal(NORMAL, VERTEX, grain * 0.002 + grit * 0.0007);
+		EMISSION = ALBEDO * (0.07 + 0.16 * rim);
+		ROUGHNESS = 0.84 - 0.13 * grain;
 		SPECULAR = 0.19;
 	}
 }

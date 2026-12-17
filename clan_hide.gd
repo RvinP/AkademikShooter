@@ -2,6 +2,9 @@ extends RefCounted
 
 const Tissue = preload("res://worm_tissue.gd")
 const Flint = preload("res://clan_flint.gd")
+const Pelt = preload("res://watcher_pelt.gd")
+const PORTRAIT := preload("res://hunter_head.res")
+const PROFILE := preload("res://hunter_head_far.res")
 enum { SPEAR, HOUND, AXE, SHAMAN }
 const FUR := Color("35241d")
 const SINEW := Color("85553a")
@@ -17,7 +20,6 @@ var close: Array[Mesh] = []
 var distant: Array[Mesh] = []
 var _hide := Tissue.new()
 var _sides: int
-var _hound: bool
 var _kind: int
 
 static func get_hide(kind: int):
@@ -27,21 +29,14 @@ static func get_hide(kind: int):
 
 func _init(kind: int) -> void:
 	_kind = kind
-	_hound = kind == HOUND
-	if not mottling:
-		var noise := FastNoiseLite.new()
-		noise.frequency = 0.067
-		noise.fractal_octaves = 3
-		var image := noise.get_seamless_image(256,256)
-		image.generate_mipmaps()
-		mottling = ImageTexture.create_from_image(image)
+	mottling = Pelt.grain()
 	material.shader = preload("res://revenant_skin.gdshader")
 	material.set_shader_parameter("mottling",mottling)
+	material.set_shader_parameter("clan", 1.0 if kind == SHAMAN or kind == AXE else 0.0)
 	for detail: int in [10,5]:
 		_sides = detail
 		var parts := close if detail == 10 else distant
-		_face()
-		parts.append(_hide.finish())
+		parts.append(PORTRAIT if detail == 10 else PROFILE)
 		for side: float in [1.0,-1.0]:
 			_arm(side)
 			var limb := _hide.finish()
@@ -59,47 +54,35 @@ func _init(kind: int) -> void:
 			_leg(side)
 			parts.append(_hide.finish())
 
-func _face() -> void:
-	var muzzle := 0.30 if _hound else 0.16
-	var mask := CHALK if _kind != SPEAR else OCHRE
-	_hide.grow([Vector4(0,1.43,0,0.076),Vector4(0,1.52,0.05,0.092),Vector4(0,1.66,0.03,0.146),Vector4(0,1.78,-0.01,0.106),Vector4(0,1.83,-0.03,0.015)],SINEW,PITCH,1.1,_sides)
-	_hide.grow([Vector4(0,1.68,0.04,0.11),Vector4(0,1.65,muzzle,0.073),Vector4(0,1.625,muzzle+0.058,0.008)],mask,FUR,0.62,_sides)
-	_hide.grow([Vector4(0,1.57,0.02,0.09),Vector4(0,1.52,muzzle,0.054),Vector4(0,1.52,muzzle+0.025,0.007)],PITCH,OCHRE,0.57,_sides)
-	for s: float in SIDES:
-		_hide.grow([Vector4(s*0.016,1.688,0.18,0.035),Vector4(s*0.088,1.712,0.126,0.046),Vector4(s*0.154,1.728,0.021,0.012)],mask,STONE,0.67,6)
-		_hide.grow([Vector4(s*0.078,1.659,0.122,0.024),Vector4(s*0.071,1.666,0.171,0.021),Vector4(s*0.072,1.668,0.18,0.007)],OCHRE,Color("ffbb72"),0.72,6,2.4)
-		if _kind != SPEAR:
-			var crown := 1.94 if _kind == SHAMAN else 1.83
-			_hide.grow([Vector4(s*0.09,1.68,0,0.059),Vector4(s*0.176,1.774,-0.03,0.045),Vector4(s*0.211,crown,-0.142,0.002)],FUR,CHALK,0.66,6)
-		for j in (4 if _sides > 5 else 1):
-			var z := muzzle-j*0.026
-			_hide.grow([Vector4(s*0.05,1.624,z,0.014),Vector4(s*0.05,1.55+0.017*j,z+0.01,0.001)],STONE,CHALK,1,4)
-		if _sides > 5:
-			for j in 10:
-				var x := s*(0.012+0.013*j)
-				_hide.grow([Vector4(x*0.64,1.785,0.032,0.042),Vector4(x,1.78-0.007*j,-0.112,0.047),Vector4(x*1.14,1.48+0.065*sin(j*4.1),-0.18,0.002)],FUR,PITCH,1.1,4)
-
 func _chest() -> void:
-	var skin := FUR if _hound else SINEW
+	var skin := SINEW if _kind != SHAMAN else Color("695343")
+	var sash := OCHRE if _kind != AXE else CHALK
 	_hide.grow([Vector4(0,0.76,0,0.156),Vector4(0,0.9,-0.028,0.205),Vector4(0,1.079,0,0.164),Vector4(0,1.31,0,0.252),Vector4(0,1.424,-0.046,0.274),Vector4(0,1.56,-0.026,0.115)],PITCH,skin,0.72,_sides+2)
-	_hide.grow([Vector4(0,0.945,0,0.21),Vector4(0,0.92,0,0.23),Vector4(0,0.83,0,0.216)],OCHRE,FUR,0.72,_sides)
+	_hide.grow([Vector4(0,1.43,0,0.105),Vector4(0,1.55,0.045,0.088),Vector4(0,1.62,0.051,0.073)],PITCH,SINEW,1.08,_sides)
+	_hide.grow([Vector4(0,0.945,0,0.21),Vector4(0,0.92,0,0.23),Vector4(0,0.83,0,0.216)],sash,FUR,0.72,_sides)
+	_hide.grow([Vector4(0.18,1.46,0.061,0.057),Vector4(0.09,1.34,0.16,0.046),Vector4(-0.06,1.16,0.137,0.044),Vector4(-0.178,1.01,0.067,0.05)],sash,FUR,0.47,_sides)
 	for s: float in SIDES:
 		_hide.grow([Vector4(s*0.267,1.33,-0.02,0.107),Vector4(s*0.177,1.45,-0.043,0.167),Vector4(s*0.069,1.545,-0.056,0.094)],PITCH,FUR,1.18,_sides)
 		for j in (6 if _sides > 5 else 3):
 			var x := s*(0.032+j*0.036)
 			_hide.grow([Vector4(x,1.43-absf(x)*0.43,0.161,0.017),Vector4(x*0.65,1.23+absf(x)*0.31,0.187,0.003)],STONE,CHALK,0.7,4)
 			_hide.grow([Vector4(x,0.91,0.121,0.046),Vector4(x*1.19,0.64+0.075*cos(j*2.7),0.154,0.002)],FUR,PITCH,0.56,4)
-			_hide.grow([Vector4(x,1.42,-0.123,0.088),Vector4(x*1.24,1.43+0.18*sin(j*1.32),-0.32,0.006)],FUR,PITCH,0.73,5)
+			var hem := 1.06 if _kind == HOUND else 0.74
+			_hide.grow([Vector4(x,1.47,-0.083,0.083),Vector4(x*1.17,1.31,-0.201,0.077),Vector4(x*1.22,hem+0.09*sin(j*1.32),-0.265,0.023)],skin,FUR,0.57,5)
+			if _sides > 5:
+				_hide.grow([Vector4(x,1.52-absf(x)*0.25,0.074,0.059),Vector4(x*1.3,1.42,0.136,0.047),Vector4(x*1.47,1.29+0.049*sin(j*2.7),0.19,0.005)],skin,FUR,0.4,5)
 
 func _arm(s: float) -> void:
 	var x := 0.316*s
-	var skin := FUR if _hound else SINEW
+	var skin := Color("a96d49")
 	_hide.grow([Vector4(0.209*s,1.44,0,0.075),Vector4(x,1.365,0,0.127),Vector4(x*1.06,1.22,-0.031,0.084),Vector4(x*1.09,1.117,-0.049,0.069),Vector4(x*1.14,1.039,0.012,0.088),Vector4(x*1.11,0.893,0.085,0.05),Vector4(x*1.08,0.849,0.113,0.075),Vector4(x,0.783,0.151,0.035)],skin,FUR,1.07,_sides)
 	_hide.grow([Vector4(x*1.10,1.143,-0.033,0.081),Vector4(x*1.14,1.035,0.01,0.096),Vector4(x*1.11,0.934,0.071,0.073)],PITCH,OCHRE,1,_sides)
-	if _hound or s > 0:
-		for j in (4 if _sides > 5 else 2):
-			var z := 0.063+j*0.036
-			_hide.grow([Vector4(x*1.08,0.86,z,0.025),Vector4(x*1.12,0.765,z+0.036,0.019),Vector4(x*0.94,0.65 if _hound else 0.757,z+0.069,0.002)],FUR,CHALK,1.0,4)
+	if _sides > 5:
+		for j in 4:
+			var z := 0.076+j*0.027
+			_hide.grow([Vector4(x*1.08,0.838,z,0.018),Vector4(x*1.09,0.774,z+0.011,0.016),Vector4(x*0.98,0.761,z+0.004,0.012),Vector4(x*0.944,0.798,z,0.009)],skin,SINEW,1.0,5)
+		_hide.grow([Vector4(x,0.84,0.16,0.023),Vector4(x*0.92,0.81,0.147,0.018),Vector4(x*0.94,0.794,0.119,0.012)],skin,SINEW,1.0,5)
+	if _kind == HOUND or s > 0:
 		return
 	if _kind == AXE:
 		_hide.grow([Vector4(-0.37,0.87,-0.17,0.01),Vector4(-0.34,0.84,0.11,0.033),Vector4(-0.31,0.86,0.59,0.023)],FUR,SINEW,1.0,6)
