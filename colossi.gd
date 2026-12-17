@@ -4,18 +4,28 @@ signal damage(amount: int)
 signal stomp
 
 const Routes = preload("res://swarm_routes.gd")
-const Model = preload("res://colossus_model.gd")
+const Boss = preload("res://colossus_model.gd")
+const Titan = preload("res://titan_horde.gd")
 const M = preload("res://masonry.gd")
 const BOOTS := Vector3(0, 0, 29)
-const STOMP_RADIUS := 8.0
-const BLAST_RADIUS := 3.6
+const COUNT := 24
+const SPAWNS := [
+	Vector3(-24, 0, 21), Vector3(-40, 0, -4), Vector3(-45, 0, -19), Vector3(-22, 0, 9),
+	Vector3(-46, 0, -45), Vector3(-25, 0, -13), Vector3(-27, 0, -34), Vector3(-12, 0, 0),
+	Vector3(-12, 0, -19), Vector3(-10, 0, -40), Vector3(-2, 0, 15), Vector3(3, 0, -29),
+	Vector3(8, 0, -46), Vector3(8, 0, -10), Vector3(15, 0, -27), Vector3(11, 0, 7),
+	Vector3(33, 0, -45), Vector3(27, 0, -18), Vector3(40, 0, -33), Vector3(29, 0, -6),
+	Vector3(46, 0, -23), Vector3(24, 0, 14), Vector3(44, 0, -2), Vector3(40, 0, 9)
+]
+const BOSS_SCALE := 1.65
+const BOSS_RADIUS := 3.0
 const FLIGHT := 0.62
-const LANE := 2.8
-const CROSSING := 27.6
 
 class Giant:
-	var model := Model.new()
+	var model: Node3D
+	var speed: float
 	var wait: float
+	var reach: float
 	var windup := 0.0
 	var kick: bool
 	var aim: Vector3
@@ -23,11 +33,16 @@ class Giant:
 
 var boots := false
 var grace := 8.0
-var radius := 1.55
-var hp: Array[int] = [12, 12]
+var bosses := false
+var remaining := COUNT
+var defeated := 0
+var radius := 1.9
+var hp: Array[int] = []
 var _routes: Routes
 var _giants: Array[Giant] = []
-var _cores: Array[Vector3] = [Vector3.INF, Vector3.INF]
+var _reserves: Array[Giant] = []
+var _fallen: Array[Node3D] = []
+var _cores: Array[Vector3] = []
 var _pickup := Node3D.new()
 var _pair := Node3D.new()
 var _time := 0.0
@@ -36,18 +51,46 @@ func setup(routes: Routes) -> void:
 	_routes = routes
 	var m := M.new()
 	_beacon(m)
+	for i in COUNT:
+		var giant := Giant.new()
+		giant.model = Titan.new()
+		giant.speed = 3.25 + 0.23 * (i * 3 % 7)
+		giant.wait = 0.45 + (i * 11 % COUNT) * 0.43
+		add_child(giant.model)
+		giant.model.setup(i, m)
+		_giants.append(giant)
+		_place(giant, SPAWNS[i], Vector3(0, 0, 45), 6)
 	for i in 2:
 		var giant := Giant.new()
-		_giants.append(giant)
-		giant.wait = 0.4 + i * 1.25
-		var model := giant.model
-		model.position = Vector3(-10, 0, 28) if i == 0 else Vector3(10, 0, 33.5)
-		model.rotation.y = atan2(-model.position.x, BOOTS.z - model.position.z)
-		add_child(model)
-		model.setup(i, m, radius)
-		_cores[i] = model.core.global_position
+		giant.model = Boss.new()
+		giant.speed = 5.2 + i * 0.7
+		giant.wait = 0.55 + i * 1.45
+		add_child(giant.model)
+		giant.model.hide()
+		giant.model.scale = Vector3.ONE * BOSS_SCALE
+		giant.model.setup(i, m, BOSS_RADIUS / BOSS_SCALE)
+		_reserves.append(giant)
 	m.finish()
 	m.free()
+
+func _place(giant: Giant, foot: Vector3, player: Vector3, health: int) -> void:
+	var model := giant.model
+	model.position = foot
+	model.rotation.y = atan2(player.x - foot.x, player.z - foot.z)
+	model.show()
+	hp.append(health)
+	_cores.append(model.core.global_position)
+
+func _summon(player: Vector3) -> void:
+	bosses = true
+	_giants = _reserves
+	remaining = _giants.size()
+	radius = BOSS_RADIUS
+	hp = []
+	_cores = []
+	for i in remaining:
+		var foot := Vector3(-17 if i == 0 else 17, 0, -28 if player.z >= 0 else 28)
+		_place(_giants[i], foot, player, 42)
 
 func _beacon(m: M) -> void:
 	var glow := 0x52efff
@@ -89,8 +132,19 @@ func wound(index: int, amount: int) -> void:
 	_giants[index].model.recoil(hp[index] == 0)
 	if hp[index] == 0:
 		_cores[index] = Vector3.INF
+		_fallen.append(_giants[index].model)
+		remaining -= 1
+		defeated += 1
 
 func advance(delta: float, player: Vector3) -> void:
+	if not bosses and remaining == 0:
+		_summon(player)
+	for i in range(_fallen.size() - 1, -1, -1):
+		var body := _fallen[i]
+		body.pose(delta, false, 0.0, false)
+		if not body.visible:
+			_fallen.remove_at(i)
+			body.queue_free()
 	var active := maxf(0, delta - grace)
 	_time += delta
 	if not boots:
@@ -101,13 +155,11 @@ func advance(delta: float, player: Vector3) -> void:
 			boots = true
 			grace = 0
 			_pickup.hide()
-	for i in 2:
+	for i in _giants.size():
+		if hp[i] == 0:
+			continue
 		var giant := _giants[i]
 		var model := giant.model
-		if hp[i] == 0:
-			if model.visible:
-				model.pose(delta, false, 0, false)
-			continue
 		var gap := player - model.position
 		gap.y = 0
 		model.rotation.y = rotate_toward(model.rotation.y, atan2(gap.x, gap.z), 3.25 * delta)
@@ -121,30 +173,24 @@ func advance(delta: float, player: Vector3) -> void:
 			if giant.windup > 0:
 				_strike(giant, active, player)
 		var charge := 1.0 - giant.windup if giant.windup > 0 else 0.0
-		model.pose(delta, model.position != start, charge, giant.kick and giant.windup > 0)
+		model.pose(delta, model.position.distance_squared_to(start) > delta * delta * 0.25, charge, giant.kick and giant.windup > 0)
 		_cores[i] = model.core.global_position
 
 func _pursue(i: int, player: Vector3, delta: float) -> void:
-	var model := _giants[i].model
-	var foot := model.position
-	var gap := Vector3(player.x, 0, player.z) - foot
-	var goal := Vector3(player.x, 0, player.z) - gap.normalized() * 5.0
-	if player.z >= 8 and absf(player.x) > 5.55:
-		goal.z = maxf(CROSSING, goal.z)
-	var other := _giants[1 - i].model.position
-	if hp[1 - i] > 0 and goal.distance_squared_to(other) < 36:
-		goal.x += -5.0 if i == 0 else 5.0
-	var to_lane := goal.z < CROSSING and absf(foot.x) > LANE
-	var from_lane := foot.z < CROSSING and absf(goal.x) > LANE and goal.z >= CROSSING
-	if to_lane or from_lane:
-		goal = Vector3(clampf(goal.x, -LANE, LANE), 0, CROSSING)
-	var next := foot.move_toward(_plaza(goal), (3.3 + i * 0.55) * delta)
-	if hp[1 - i] == 0 or next.distance_squared_to(other) >= 29:
-		model.position = next
-
-func _plaza(goal: Vector3) -> Vector3:
-	var width := LANE if goal.z < CROSSING else 11.6
-	return Vector3(clampf(goal.x, -width, width), 0, clampf(goal.z, 11.6, 36.0))
+	var giant := _giants[i]
+	var foot := giant.model.position
+	var goal := Vector3(player.x, 0, player.z)
+	goal += goal.direction_to(foot) * (10.0 if bosses else 5.5)
+	var next := foot.move_toward(goal, giant.speed * delta)
+	var spacing := 13.0 if bosses else 6.2
+	for j in _giants.size():
+		if j == i or hp[j] == 0:
+			continue
+		var other := _giants[j].model.position
+		if next.distance_squared_to(other) < spacing * spacing:
+			next = other + other.direction_to(next) * spacing
+	var limit := 47.0 if bosses else 51.0
+	giant.model.position = Vector3(clampf(next.x, -limit, limit), 0, clampf(next.z, -limit, limit))
 
 func _prepare(giant: Giant, player: Vector3) -> void:
 	var model := giant.model
@@ -152,14 +198,17 @@ func _prepare(giant: Giant, player: Vector3) -> void:
 	if not _routes.clear(model.core.global_position, torso):
 		return
 	var foot := model.position + Vector3.UP * 0.32
-	giant.kick = player.y < 1.6 and foot.distance_squared_to(player) < STOMP_RADIUS * STOMP_RADIUS and _routes.clear(foot, torso)
+	giant.reach = 12.5 if bosses else 7.5
+	giant.kick = player.y < 1.6 and foot.distance_squared_to(player) < giant.reach * giant.reach
+	if not giant.kick:
+		giant.reach = 4.3 if bosses else 3.0
 	giant.aim = foot if giant.kick else torso
-	giant.origin = model.core.global_position + Vector3.UP * 1.85
+	giant.origin = model.core.global_position + Vector3.UP * (4.5 if bosses else 2.6)
 	if not giant.kick and not _routes.clear(giant.origin, giant.aim):
 		return
 	giant.windup = 1.0
 	model.warning.position = giant.aim - Vector3.UP * (0.25 if giant.kick else 0.85)
-	model.warning.scale = Vector3.ONE * (STOMP_RADIUS if giant.kick else BLAST_RADIUS)
+	model.warning.scale = Vector3.ONE * giant.reach
 	model.warning.show()
 	model.rock.visible = not giant.kick
 
@@ -168,19 +217,19 @@ func _strike(giant: Giant, delta: float, player: Vector3) -> void:
 	giant.windup -= delta / (1.0 if giant.kick else 1.38)
 	if not giant.kick:
 		var flight := clampf(1.0 - giant.windup / FLIGHT, 0, 1)
-		model.rock.position = giant.origin.lerp(giant.aim, flight)
-		model.rock.scale = Vector3.ONE * minf(1.0, (1.0 - giant.windup) * 3.2)
+		model.rock.position = giant.origin.lerp(giant.aim, flight) + Vector3.UP * (12.0 * flight * (1.0 - flight))
+		model.rock.scale = Vector3.ONE * minf(1.0, (1.0 - giant.windup) * 3.2) * (BOSS_SCALE if bosses else 1.0)
 	if giant.windup > 0:
 		return
 	model.rock.hide()
 	model.warning.hide()
-	giant.wait = 1.55 if giant.kick else 1.23
+	giant.wait = 1.55 if bosses else 8.9
 	stomp.emit()
 	var torso := player + Vector3.UP * 0.9
-	if giant.kick:
-		if player.y > 1.6 or giant.aim.distance_squared_to(player) > STOMP_RADIUS * STOMP_RADIUS:
-			return
-	elif giant.aim.distance_squared_to(torso) > BLAST_RADIUS * BLAST_RADIUS:
+	if giant.kick and player.y > 1.6:
+		return
+	if giant.aim.distance_squared_to(player if giant.kick else torso) > giant.reach * giant.reach:
 		return
 	if _routes.clear(giant.aim, torso) and _routes.clear(model.core.global_position, torso):
-		damage.emit(34 if giant.kick else 24)
+		var amount := 13 if giant.kick else 9
+		damage.emit(amount * 2 if bosses else amount)
