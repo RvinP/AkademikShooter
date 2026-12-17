@@ -43,5 +43,5 @@ func advance(game, before: float, age: float) -> void:
 			game.scar(Vector3(0, 0, z), WIDTH + 0.3)
 	if front >= FIRST_BITE and front <= LAST_BITE:
 		var feet := to_local(game.player.position)
-		if absf(feet.x) <= WIDTH and feet.z >= front - DEPTH and feet.z <= front:
+		if absf(feet.y) < 4 and absf(feet.x) <= WIDTH and feet.z >= front - DEPTH and feet.z <= front:
 			game._hurt(26)

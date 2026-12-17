@@ -13,8 +13,8 @@ var _rain := preload("res://plague_rain.gd").new([
 
 func _ready() -> void:
 	var shard := SphereMesh.new()
-	shard.radial_segments = 5
-	shard.rings = 2
+	shard.radial_segments = 9
+	shard.rings = 5
 	_rain.shower(self,shard,16,preload("res://plague_1_hail.gdshader"))
 
 func advance(game, before: float, age: float) -> void:

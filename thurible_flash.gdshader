@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, fog_disabled;
 
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec2 target;
 uniform float kick;
 uniform float turn;
@@ -22,15 +23,18 @@ void fragment() {
 	trace += 0.25*(1.0 - smoothstep(0.0, 0.034, across));
 	vec2 plume = point - target*(0.12 + travel*0.14);
 	float radius = length(plume);
-	float a = atan(plume.y, plume.x) + turn;
-	float fingers = pow(max(0.0, cos(a*5.0 + 1.2*sin(3.0*a))), 5.0);
-	float sparks = pow(max(0.0, sin(a*17.0 + cos(11.0*a))), 8.0);
-	float flame = radius / (0.115 + 0.21*fingers + 0.061*sparks + 0.028*sin(13.0*a));
+	vec2 field = plume*0.49 + vec2(turn*0.023, travel);
+	float billow = texture(grain, field).r;
+	float fleck = texture(grain, field*3.4).r;
+	float angle = atan(plume.y, plume.x) + turn;
+	float sparks = pow(abs(sin(angle*9.0 + 0.72*cos(angle*7.0))), 16.0);
+	float flame = radius / (0.064 + 0.27*billow*billow + 0.13*fleck + 0.15*max(along, 0.0));
 	float burn = smoothstep(0.54, 0.92, kick);
 	vec3 fire = vec3(1.0, 0.4, 0.063) * (1.0 - smoothstep(0.14, 1.0, flame));
 	fire += vec3(1.0, 0.89, 0.49) * (1.0 - smoothstep(0.13, 0.72, flame));
 	fire += vec3(0.72, 0.16, 0.027) * exp(-6.3*radius);
-	fire += vec3(0.85, 0.37, 0.078)*sparks * smoothstep(0.16, 0.29, radius) * (1.0 - smoothstep(0.29, 0.51, radius));
-	ALBEDO = fire*burn + vec3(1.0, 0.77, 0.39)*trace*dash*smoothstep(0.32, 0.53, kick);
+	fire += vec3(1.0, 0.43, 0.09)*sparks*smoothstep(0.13, 0.2, radius)*(1.0 - smoothstep(0.24, 0.49, radius))*smoothstep(0.48, 0.72, fleck);
+	float smoke = smoothstep(0.38, 0.78, billow + 0.19*fleck)*(1.0 - smoothstep(0.07, 0.35, radius));
+	ALBEDO = fire*burn + (vec3(1.0, 0.77, 0.39)*trace*dash + vec3(0.21, 0.18, 0.14)*smoke)*smoothstep(0.32, 0.53, kick);
 	ALPHA = 1.0;
 }

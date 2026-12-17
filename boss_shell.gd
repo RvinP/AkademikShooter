@@ -28,8 +28,8 @@ static func dress(figure: Figure, tint: Color) -> Skeleton3D:
 		var skin: BaseMaterial3D = mesh.get_active_material(0).duplicate()
 		skin.albedo_color = tint
 		if Figure.hero:
-			skin.normal_scale = 1.32
-			skin.metallic = 0.32
+			skin.normal_scale = 1.16
+			skin.metallic = 0.08
 		mesh.material_override = skin
 	return figure.visual.find_children("*", "Skeleton3D")[0]
 
@@ -65,7 +65,11 @@ func profile(root: Vector3, axis: Vector3, path: PackedVector2Array, tint: int, 
 	var frame := Basis(Quaternion(Vector3.UP, axis.normalized()))
 	var pigment := Color.hex((tint << 8) | 255)
 	pigment.a = metal
+	var offset := fposmod(root.dot(Vector3(2.84, 0.69, 3.71)), 1.0)
 	for i in path.size():
+		var incoming := (path[i] - path[maxi(i - 1, 0)]).normalized()
+		var outgoing := (path[mini(i + 1, path.size() - 1)] - path[i]).normalized()
+		set_uv2(Vector2(incoming.y - outgoing.y, offset))
 		var f := float(i) / (path.size() - 1)
 		var t := path[i].x
 		var center := root + axis * t + bow * (4.0 * t * (1.0 - t))
@@ -91,7 +95,6 @@ func profile(root: Vector3, axis: Vector3, path: PackedVector2Array, tint: int, 
 
 func fit(host: Node3D) -> void:
 	generate_normals()
-	generate_tangents()
 	var surface := MeshInstance3D.new()
 	surface.mesh = commit()
 	host.add_child(surface)

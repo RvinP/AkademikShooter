@@ -113,7 +113,8 @@ func _option(host: Control, title: String, key: Key) -> Button:
 	hint.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	hint.offset_right = -21
 	button.pressed.connect(game.menu_action.bind(key))
-	button.mouse_entered.connect(button.grab_focus)
+	if host != actions:
+		button.mouse_entered.connect(button.grab_focus)
 	host.add_child(button)
 	return button
 
@@ -207,8 +208,8 @@ func _help() -> void:
 	_text("Podniebne wyspy",80,359,25,MINT,true)
 	_text("Wyląduj przed zamkiem i naciśnij Enter.",80,391,19)
 	_text("Złoty plac",80,427,25,MINT,true)
-	_text("Celuj królowej w twarz. Unikaj żądła i roju.",80,459,19)
-	_text("Każdy z siedmiu rogów sprowadza inną plagę.",80,487,19)
+	_text("F   lot     PPM   promień     E   wstrząs     R   kop",80,459,19)
+	_text("1–3   nagroda po bestii     Tab   zmień broń",80,487,19)
 	_text("Wielki Potop",80,523,25,MINT,true)
 	_text("Celuj w słabe punkty. Broni szukaj przy wrakach.",80,555,19)
 	_text("Po uniku wypatruj kolejnego ataku.",80,583,19)

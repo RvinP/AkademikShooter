@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, fog_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 
 uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
 uniform float age;
@@ -7,8 +7,12 @@ varying float seed;
 varying float wind;
 
 void vertex() {
-	seed = fract(float(INSTANCE_ID) * 0.75487766 + 0.21);
-	wind = dot(normalize(MODEL_MATRIX[0].xz), vec2(0.48, 0.17));
+	seed = fract(dot(MODEL_MATRIX[3].xz, vec2(0.371, 0.613)));
+	vec3 side = normalize(vec3(INV_VIEW_MATRIX[0].x, 0.0, INV_VIEW_MATRIX[0].z));
+	vec3 up = vec3(0.0, 1.0, 0.0);
+	wind = dot(side.xz, vec2(0.49, 0.21));
+	VERTEX.xy *= vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(side, 0.0), vec4(up, 0.0), vec4(cross(side, up), 0.0), MODEL_MATRIX[3]);
 }
 
 void fragment() {
@@ -26,14 +30,15 @@ void fragment() {
 	vec2 tongues = vec2(x * 0.41, y * 0.52 - age * (0.25 + 0.06 * seed)) + seed * 23.0;
 	float pulse = texture(clouds, tongues + curl * 0.12).r;
 	float tips = texture(clouds, tongues * 2.32 + vec2(pulse * 0.13, -age * 0.15)).r;
-	float fuel = 0.27 + (pulse - 0.5) * 0.62 + (tips - 0.5) * 0.45 + curl * 0.27;
-	float heat = fuel - y - abs(x - y * wind) * 0.31;
-	float flame = smoothstep(-0.069, 0.014, heat);
+	float fringe = texture(clouds, tongues * 5.3 + tips * 0.19 - vec2(0.0, age * 0.19)).r;
+	float fuel = 0.186 + (pulse - 0.5) * 0.36 + (tips - 0.5) * 0.26 + curl * 0.17;
+	float heat = fuel - y - abs(x - y * wind + curl * 0.19) * 0.34 + (fringe - 0.5) * 0.24;
+	float flame = smoothstep(-0.112, 0.036, heat);
 	float halo = exp(-column * 2.9 - y * 4.5);
 	vec3 ash = mix(vec3(0.038, 0.034, 0.039), vec3(0.21, 0.18, 0.155), plume);
-	ash += vec3(1.38, 0.24, 0.018) * halo * (1.27 - smoke);
-	vec3 light = mix(vec3(0.77, 0.072, 0.009), vec3(1.55, 0.44, 0.023), smoothstep(-0.035, 0.066, heat));
-	light += vec3(0.55, 0.66, 0.42) * smoothstep(0.06, 0.24, heat);
+	ash += vec3(0.81, 0.16, 0.022) * halo * (1.27 - smoke);
+	vec3 light = mix(vec3(0.78, 0.116, 0.019), vec3(1.65, 0.59, 0.098), smoothstep(-0.053, 0.053, heat));
+	light += vec3(0.55, 0.8, 0.67) * smoothstep(0.042, 0.2, heat);
 	ALBEDO = mix(ash, light, flame);
-	ALPHA = veil * min(1.0, smoke * 0.93 + 1.18 * halo + flame);
+	ALPHA = veil * min(1.0, smoke * 0.71 + halo + flame);
 }

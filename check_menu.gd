@@ -90,7 +90,11 @@ func _levels() -> void:
 	_press(KEY_ENTER)
 	await _hold(0.1)
 	_expect(current_scene.state == "title" and hud.menu.get_child(1).has_focus(),"Enter wraca do wyboru poziomu w menu")
-	for route in [[3,"Oblężenie","waves"],[5,"Złoty plac","plaza"],[6,"Dno otchłani","ocean"],[4,"Wielki Potop","ocean"]]:
+	for route in [
+		[0,"Las i obozy","prologue"],[1,"Jaskinia i podziemny las","descent"],
+		[2,"Kraina nad chmurami","canopy"],[3,"Oblężenie","waves"],
+		[5,"Złoty plac","plaza"],[6,"Dno otchłani","ocean"],[4,"Wielki Potop","ocean"]
+	]:
 		_press(KEY_T)
 		await _hold(0.1)
 		hud = current_scene.hud
@@ -105,9 +109,23 @@ func _levels() -> void:
 			_expect(not current_scene.deep and current_scene.encounter == 0 and current_scene.inventory == [0],"Wielki Potop po teście dna zaczyna się na powierzchni z jedną bronią")
 		_held_key(KEY_R,KEY_P)
 		_expect(current_scene.state == "play","Fizyczne R nie zatrzymuje gry w układzie Dvorak")
+		_event(KEY_W,true)
+		_event(KEY_SHIFT,true)
+		_primary(true)
 		_held_key(KEY_ESCAPE)
+		var clock: float = current_scene.elapsed
 		await _hold(0.1)
-		_expect(current_scene.state == "pause" and current_scene.hud.actions.is_visible_in_tree(),"Fizyczny Esc zatrzymuje grę tylko raz: " + route[1])
+		_event(KEY_W,false)
+		_event(KEY_SHIFT,false)
+		_primary(false)
+		_expect(current_scene.state == "pause" and current_scene.hud.actions.is_visible_in_tree() and current_scene.elapsed == clock,"Fizyczny Esc zatrzymuje grę tylko raz: " + route[1])
+		_frame("pause-" + str(route[0]+1))
+		_press(KEY_ENTER)
+		_expect(current_scene.state == "play" and not current_scene.attacking,"Enter wznawia bez zaległego strzału: "+route[1])
+		Input.action_press("ui_cancel")
+		await _hold(0.1)
+		Input.action_release("ui_cancel")
+		_expect(current_scene.state == "pause" and current_scene.hud.actions.is_visible_in_tree(),"Pauza także bez zdarzenia klawisza: "+route[1])
 		_held_key(KEY_P,KEY_L)
 		_expect(current_scene.state == "play","Fizyczne P wznawia grę po Esc: " + route[1])
 		_press(KEY_P)

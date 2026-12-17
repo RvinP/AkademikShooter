@@ -4,13 +4,14 @@ render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, depth_test_
 uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
 uniform float age;
 uniform float front;
+uniform float map_scale;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0);
 }
 
 void fragment() {
-	float distance_in = front - CAMERA_POSITION_WORLD.z;
+	float distance_in = (front - CAMERA_POSITION_WORLD.z) / map_scale;
 	float depth = smoothstep(-5.0, 0.5, distance_in);
 	float dive = smoothstep(0.0, 19.0, distance_in);
 	vec2 p = UV * vec2(1.7778, 1.0);

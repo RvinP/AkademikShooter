@@ -1,5 +1,8 @@
 extends RefCounted
 
+static func escape(event: InputEventKey) -> bool:
+	return event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE or event.key_label == KEY_ESCAPE or event.unicode == 27
+
 static func label(key: Key) -> String:
 	if DisplayServer.get_name() != "headless":
 		key = DisplayServer.keyboard_get_label_from_physical(key)

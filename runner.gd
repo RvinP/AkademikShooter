@@ -70,11 +70,15 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play" and is_node_ready() and not OS.get_cmdline_user_args().has("--shots"):
 		_set_state("pause")
 
+func _process(_delta: float) -> void:
+	if state == "play" and Input.is_action_just_pressed("ui_cancel") and Input.is_action_pressed("ui_cancel"):
+		_set_state("pause")
+
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var physical: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-	if event.keycode == KEY_ESCAPE or physical == KEY_ESCAPE:
+	if preload("res://bindings.gd").escape(event):
 		get_viewport().set_input_as_handled()
 		menu_action(KEY_ESCAPE)
 	elif physical == KEY_P and state in ["play","pause"]:

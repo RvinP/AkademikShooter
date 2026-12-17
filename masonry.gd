@@ -175,7 +175,7 @@ func column(pos: Vector3, height: float, width: float) -> void:
 		put(pos + Vector3.UP * y, Vector3(width * 1.48, 0.22, width * 1.48), SAND)
 		put(pos + Vector3.UP * (0.25 if y < 1 else y - 0.14), Vector3(width * 1.24, 0.1, width * 1.24), GOLD, COPPER, DRUM)
 
-func finish() -> void:
+func _default_surface() -> ShaderMaterial:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1904
 	var pixels := PackedByteArray()
@@ -188,6 +188,11 @@ func finish() -> void:
 	material.shader = Shader.new()
 	material.shader.code = SURFACE
 	material.set_shader_parameter("grain", ImageTexture.create_from_image(image))
+	return material
+
+func finish(material: ShaderMaterial = null) -> void:
+	if not material:
+		material = _default_surface()
 	for host in _groups:
 		for shape in _groups[host]:
 			var parts: Array = _groups[host][shape]
@@ -197,10 +202,15 @@ func finish() -> void:
 			mesh.use_custom_data = true
 			mesh.mesh = _meshes[shape]
 			mesh.instance_count = parts.size()
+			var unit := mesh.mesh.get_aabb()
+			var bounds := AABB()
 			for i in parts.size():
-				mesh.set_instance_transform(i, parts[i][0])
+				var pose: Transform3D = parts[i][0]
+				bounds = bounds.merge(pose * unit) if i else pose * unit
+				mesh.set_instance_transform(i, pose)
 				mesh.set_instance_color(i, parts[i][1])
 				mesh.set_instance_custom_data(i, parts[i][2])
+			mesh.custom_aabb = bounds
 			var visual := MultiMeshInstance3D.new()
 			visual.multimesh = mesh
 			visual.material_override = material

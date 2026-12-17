@@ -59,6 +59,10 @@ func _span(part: MeshInstance3D, start: Vector3, end: Vector3, outside: Vector3,
 	var ridge := axis.cross(right).normalized()
 	part.transform = Transform3D(Basis(right*width,ridge*width,axis),start)
 
+func stride(travel: float, speed: float, delta: float) -> void:
+	_gait += maxf(3.1*delta,travel*TAU/5.6)
+	_run = move_toward(_run,smoothstep(0,8,speed),delta*6)
+
 func _stride(i: int, brace: float, fury: float, ground) -> void:
 	var s := -1 if i < 4 else 1
 	var row := i % 4
@@ -75,7 +79,7 @@ func _stride(i: int, brace: float, fury: float, ground) -> void:
 	var point := Vector3(s*(3.46+1.89*spread),-0.04,-4.21+8.54*front)
 	point.z += swing + 0.24*s
 	if ground:
-		point.y += ground.height_at(to_global(point))-position.y
+		point.y += (ground.height_at(to_global(point))-global_position.y)/global_basis.y.length()
 	point.y += (0.32+0.32*fury+0.61*_run)*step*step
 	var girth := 0.87+0.26*front
 	_span(_legs[2*i],hip,knee,Vector3.UP,girth)

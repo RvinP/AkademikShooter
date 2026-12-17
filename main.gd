@@ -111,7 +111,7 @@ func menu_action(key: Key) -> void:
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	var key: Key = KEY_ESCAPE if event.physical_keycode == KEY_ESCAPE else event.keycode
+	var key: Key = KEY_ESCAPE if preload("res://bindings.gd").escape(event) else event.keycode
 	if key == KEY_ESCAPE or (key == KEY_TAB and state in ["title","lab"]):
 		get_viewport().set_input_as_handled()
 		menu_action(key)

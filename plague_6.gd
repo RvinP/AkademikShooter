@@ -56,6 +56,8 @@ func advance(game, _before: float, age: float) -> void:
 
 func _trampled(rider: Horseman, foot: Vector3) -> bool:
 	var offset := foot - rider.position
+	if absf(offset.y) > 4:
+		return false
 	if absf(offset.x) <= SPACING * 0.5 and offset.z >= -1.65 and offset.z <= 1.95:
 		return true
 	if absf(offset.x - GRIP.x) > 0.48:

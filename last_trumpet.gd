@@ -1,9 +1,10 @@
 extends Node3D
 
 const Herald = preload("res://trumpet_herald.gd")
-const DISTANCE := 5.25
+const Paving = preload("res://plaza_paving.gd")
+const DISTANCE := 5.25 * Paving.MAP_SCALE
 const EYE := Vector3(1, 1.62, -2)
-const THRONE := EYE + (Vector3(3.35, 14.45, -23.7) - EYE) * DISTANCE
+const THRONE := EYE + (Vector3(-10.5, 15.9, -23.7) - EYE) * DISTANCE
 
 var _angel := Node3D.new()
 var _horn: MeshInstance3D
@@ -48,7 +49,12 @@ func _flock(mesh: Mesh, count: int, kind: float) -> MultiMeshInstance3D:
 	group.use_custom_data = true
 	group.mesh = mesh
 	group.instance_count = count
-	group.custom_aabb = AABB(Vector3(-134, 0, -134), Vector3(268, 44, 268)) if kind < 1.0 else AABB(Vector3(-3, -3, -50), Vector3(6, 6, 53))
+	if kind < 1.0:
+		var extent := Paving.RADIUS + 34.0
+		group.custom_aabb = AABB(Vector3(-extent, 0, -extent), Vector3(2 * extent, 44, 2 * extent))
+	else:
+		var trail := 2.0 * Paving.RADIUS * 0.24 + 3.0
+		group.custom_aabb = AABB(Vector3(-3, -3, -trail), Vector3(6, 6, trail + 3))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 733 + count
 	for i in count:

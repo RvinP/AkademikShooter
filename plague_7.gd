@@ -64,7 +64,7 @@ func advance(game, _before: float, age: float) -> void:
 		if foot.z <= _front.position.z:
 			_passed = true
 			var jumping: bool = game.elapsed-game.last_jump_at < 0.56 and not game.player.is_on_floor()
-			if not jumping and absf(foot.x) < 3.8 and foot.z <= (STEPS-10.5)*SPACING:
+			if not jumping and absf(foot.y) < 4 and absf(foot.x) < 3.8 and foot.z <= (STEPS-10.5)*SPACING:
 				game._hurt(46)
 	while _next < STEPS and age >= _arrival(_next):
 		if game.player.is_on_floor():

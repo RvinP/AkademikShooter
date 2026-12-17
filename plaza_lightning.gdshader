@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
 
 uniform float surge;
+uniform float map_scale;
 varying float brightness;
 varying float height;
 varying flat int arc;
@@ -35,11 +36,11 @@ void vertex() {
 			float upper = max(0.0, fork - 6.0);
 			joint = floor(10.0 + fork * 3.4 + upper * upper * 0.65);
 		}
-		height = joint * joint / 64.0;
+		height = joint * joint * map_scale / 64.0;
 		float shift = smoothstep(0.85, 0.89, surge);
 		float bend = 1.55 * crack(joint * 0.093, seed) + 1.13 * crack(joint * 0.31, seed + 17.0);
 		bend += 0.59 * spark(joint + seed + shift * 3.0);
-		float x = bend * joint * 0.078;
+		float x = bend * joint * 0.078 * map_scale;
 		float width = 0.94 + joint * 0.025 + 0.008 * distance(base, CAMERA_POSITION_WORLD);
 		if (arc >= 2) {
 			float side = mod(fork, 2.0) * 2.0 - 1.0;

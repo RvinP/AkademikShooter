@@ -2,7 +2,9 @@ extends Node3D
 
 const Cathedral = preload("res://cathedral.gd")
 const RuinedCity = preload("res://ruined_city.gd")
-const CITY_SCALE := 4.4
+const Paving = preload("res://plaza_paving.gd")
+
+var skyline := preload("res://plaza_skyline.gd").new()
 
 var _env := Environment.new()
 var _sun := DirectionalLight3D.new()
@@ -27,24 +29,33 @@ func _ready() -> void:
 	image.generate_mipmaps()
 	_clouds = ImageTexture.create_from_image(image)
 	_evening()
-	var skyline := Node3D.new()
-	skyline.scale = Vector3.ONE * CITY_SCALE
 	add_child(skyline)
-	var hill := Node3D.new()
-	hill.scale = Vector3.ONE * 0.52
-	hill.position.z = -29.0
-	skyline.add_child(hill)
+	var stone := ShaderMaterial.new()
+	stone.shader = preload("res://plaza_travertine.gdshader")
+	stone.set_shader_parameter("clouds", _clouds)
 	var church := Cathedral.new()
-	church.build(hill)
+	church.build(skyline, stone)
 	church.free()
 	_windows.shader = preload("res://plaza_windows.gdshader")
 	_windows.set_shader_parameter("clouds", _clouds)
-	_windows.set_shader_parameter("city_scale", CITY_SCALE)
+	_windows.set_shader_parameter("city_scale", 1.0)
 	_blaze.shader = preload("res://plaza_blaze.gdshader")
 	_blaze.set_shader_parameter("clouds", _clouds)
 	var city := RuinedCity.new()
-	city.build(skyline, _windows, _blaze)
+	city.build(skyline, stone, _windows, _blaze)
 	city.free()
+	skyline.prepare()
+	var earth := PlaneMesh.new()
+	earth.size = Vector2(2200,1100-Paving.LIMIT)
+	var soot := StandardMaterial3D.new()
+	soot.albedo_color = Color("302325")
+	earth.material = soot
+	for side in 4:
+		var district := MeshInstance3D.new()
+		district.mesh = earth
+		district.rotation.y = side*PI/2
+		district.position = district.basis.z*(Paving.LIMIT+earth.size.y/2) - Vector3.UP*(2+side*0.1)
+		add_child(district)
 	_storm()
 	_cinders()
 	var sea := PlaneMesh.new()
@@ -52,9 +63,11 @@ func _ready() -> void:
 	sea.subdivide_width = 511
 	sea.subdivide_depth = 55
 	_breaker = _surface(sea, _water, preload("res://plaza_breaker.gdshader"))
+	_breaker.scale = Vector3.ONE * Paving.MAP_SCALE
 	_breaker.custom_aabb = AABB(Vector3(-380, -5, -11), Vector3(760, 124, 26))
 	_veil = _surface(QuadMesh.new(), _spray, preload("res://plaza_spray.gdshader"))
-	_veil.extra_cull_margin = 135.0
+	_veil.extra_cull_margin = Paving.LIMIT + 160.0
+	_spray.set_shader_parameter("map_scale", Paving.MAP_SCALE)
 	_spray.render_priority = 12
 
 func _surface(shape: PrimitiveMesh, material: ShaderMaterial, shader: Shader) -> MeshInstance3D:
@@ -71,32 +84,33 @@ func _evening() -> void:
 	var sky := ShaderMaterial.new()
 	sky.shader = preload("res://plaza_sky.gdshader")
 	sky.set_shader_parameter("clouds", _clouds)
+	sky.set_shader_parameter("map_scale", Paving.MAP_SCALE)
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = Sky.new()
 	_env.sky.radiance_size = Sky.RADIANCE_SIZE_64
 	_env.sky.sky_material = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color("9a9392")
-	_env.ambient_light_energy = 0.46
+	_env.ambient_light_color = Color("a8b4c6")
+	_env.ambient_light_energy = 0.51
 	_env.fog_enabled = true
-	_env.fog_light_color = Color("844b36")
-	_env.fog_density = 0.0075 / CITY_SCALE
+	_env.fog_light_color = Color("806255")
+	_env.fog_density = 0.00142
 	_env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = _env
 	add_child(world)
-	_sun.rotation_degrees = Vector3(-36, -44, 0)
-	_sun.light_color = Color("ffdaaa")
+	_sun.rotation_degrees = Vector3(-28, -132, 0)
+	_sun.light_color = Color("ffcd96")
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 69
+	_sun.directional_shadow_max_distance = 106
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(_sun)
 	for side: int in [-1, 1]:
 		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(12 * side, 4.5, -23) * CITY_SCALE
+		lamp.position = Vector3(88 * side, 22, -290)
 		lamp.light_color = Color("ff7326")
-		lamp.light_energy = 8.0 * CITY_SCALE
-		lamp.omni_range = 16.0 * CITY_SCALE
+		lamp.light_energy = 168.0
+		lamp.omni_range = 103.0
 		add_child(lamp)
 
 func _storm() -> void:
@@ -108,8 +122,9 @@ func _storm() -> void:
 	arcs.instance_count = 18
 	for i in arcs.instance_count:
 		arcs.set_instance_transform(i, Transform3D.IDENTITY)
-	arcs.custom_aabb = AABB(Vector3(-160, -10, -160), Vector3(320, 275, 320))
+	arcs.custom_aabb = AABB(Vector3(-160, -10, -160) * Paving.MAP_SCALE, Vector3(320, 275, 320) * Paving.MAP_SCALE)
 	_lightning.shader = preload("res://plaza_lightning.gdshader")
+	_lightning.set_shader_parameter("map_scale", Paving.MAP_SCALE)
 	_lightning.render_priority = 4
 	_bolt.multimesh = arcs
 	_bolt.material_override = _lightning
@@ -135,7 +150,8 @@ func _cinders() -> void:
 	for i in field.instance_count:
 		var offset := Vector3(rng.randf_range(-27, 27), 0, rng.randf_range(-27, 27))
 		field.set_instance_transform(i, Transform3D(Basis.IDENTITY, offset))
-	field.custom_aabb = AABB(Vector3(-130, -2, -130), Vector3(260, 20, 260))
+	var extent := Paving.RADIUS + 30.0
+	field.custom_aabb = AABB(Vector3(-extent, -2, -extent), Vector3(2 * extent, 20, 2 * extent))
 	_fire.shader = preload("res://plaza_cinders.gdshader")
 	_fire.set_shader_parameter("clouds", _clouds)
 	_embers.multimesh = field
@@ -145,8 +161,8 @@ func _cinders() -> void:
 
 func advance(elapsed: float, surge: float, flood: float, eclipse: float) -> void:
 	var impact := surge * surge * surge
-	_sun.light_energy = 1.28 - 1.21*eclipse + 3.4*impact
-	_env.ambient_light_energy = 0.46 - 0.33*eclipse
+	_sun.light_energy = 1.53 - 1.46*eclipse + 3.1*impact
+	_env.ambient_light_energy = 0.51 - 0.37*eclipse
 	_env.background_energy_multiplier = 0.93 - 0.85*eclipse + 1.62*impact
 	_windows.set_shader_parameter("age", elapsed)
 	_blaze.set_shader_parameter("age", elapsed)
@@ -160,7 +176,7 @@ func advance(elapsed: float, surge: float, flood: float, eclipse: float) -> void
 	_breaker.visible = flood > 0.0
 	_veil.visible = flood > 0.0
 	if flood > 0.0:
-		_breaker.position.z = lerpf(-135, 130, flood)
+		_breaker.position.z = lerpf(-Paving.LIMIT-40, Paving.LIMIT+80, flood)
 		_water.set_shader_parameter("age", elapsed)
 		_water.set_shader_parameter("flood", flood)
 		_spray.set_shader_parameter("age", elapsed)

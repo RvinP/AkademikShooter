@@ -19,7 +19,8 @@ void vertex() {
 	float t = (age - births[slot]) * inversesqrt(max(0.001, hit.w));
 	smoke = -1.0;
 	tint = vec3(0.0);
-	if (hit.w == 0.0 || t >= 0.94) {
+	float last = piece < 16 ? 0.94 : (piece < 40 ? 0.83 : 0.62);
+	if (hit.w == 0.0 || t >= last) {
 		VERTEX = vec3(0.0);
 	} else {
 		float id = float(piece) + births[slot] * 1.37;
@@ -41,10 +42,11 @@ void vertex() {
 			float life = (stone ? 0.49 : 0.28) + 0.34 * seed.y;
 			float speed = (stone ? 1.0 : 1.91) + 1.71 * seed.z;
 			vec3 p = hit.xyz + hit.w * (outwards * (0.09 + 0.35 * seed.x + speed * t) + up * (0.01 + 8.6 * t * (life - t)));
-			float size = hit.w * smoothstep(0.21, 1.32, distance(p, CAMERA_POSITION_WORLD)) * (1.0 - smoothstep(life * 0.8, life, t));
+			float size = hit.w * smoothstep(0.24, max(1.32, hit.w * 0.61), distance(p, CAMERA_POSITION_WORLD)) * (1.0 - smoothstep(life * 0.8, life, t));
 			vec3 v = VERTEX;
 			if (stone) {
-				v.xz *= 0.89 + 0.33 * v.y;
+				v.xz *= 0.72 + 0.53 * v.y + 0.32 * v.x;
+				v.y += v.z * (seed.y - 0.5);
 				v *= vec3(1.0, 0.23 + 0.37 * seed.z, 0.74) * (0.039 + 0.093 * seed.x);
 				mat2 roll = turn(angle + t * (6.0 + 19.0 * seed.y));
 				mat2 yaw = turn(1.7 * angle - t * 8.0);
@@ -59,7 +61,7 @@ void vertex() {
 			} else {
 				vec3 along = normalize(outwards * speed + up * (8.6 * (life - 2.0 * t)));
 				vec3 side = cross(outwards, up);
-				v = (side * v.x + cross(side, along) * v.z) * 0.011 + along * v.y * (0.045 + 0.16 * seed.x);
+				v = (side * v.x + cross(side, along) * v.z) * (0.003 + 0.004 * v.y) + along * v.y * (0.026 + 0.092 * seed.x);
 				tint = mix(vec3(1.7, 0.18, 0.01), vec3(2.0, 1.16, 0.36), VERTEX.y + 0.5);
 			}
 			VERTEX = p + v * size;
