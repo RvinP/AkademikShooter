@@ -29,6 +29,8 @@ func _survive_plaza() -> bool:
 			return false
 		if not await _weather_peal(number):
 			return false
+	if not await _defeat_queen():
+		return false
 	for tick in 60:
 		if current_scene:
 			break
@@ -62,12 +64,13 @@ func _reach_refuge(number: int) -> bool:
 func _weather_peal(number: int) -> bool:
 	var warned := false
 	var struck := false
-	var flooded := false
 	for tick in 900:
-		if current_scene != game or game.peal != number:
-			_expect(warned and struck,"Ostrzeżenie i uderzenie trąby %d" % number)
-			_expect(flooded == (number == 7),"Potop tylko po siódmej trąbie")
-			return warned and struck and flooded == (number == 7)
+		if current_scene != game or game.flood > 0:
+			_expect(false,"Brak potopu przed zabiciem królowej")
+			return false
+		if game.peal != number:
+			_expect(warned and struck and number < 7,"Ostrzeżenie i uderzenie trąby %d" % number)
+			return warned and struck and number < 7
 		if game.state != "play" or game.immortal or game.life != 100:
 			_expect(false,"Bez obrażeń i ochrony przy trąbie %d" % number)
 			return false
@@ -81,10 +84,70 @@ func _weather_peal(number: int) -> bool:
 			_expect(warned,"Ostrzeżenie przed uderzeniem %d" % number)
 			struck = true
 			print("PLAZA: %d | t=%.2f | hp=%d" % [number,game.elapsed,game.life])
+		if game.duel:
+			_expect(struck and number == 7 and game.gear.visible,"Broń dopiero po siódmej trąbie")
+			return struck and number == 7
+		await physics_frame
+	_expect(false,"Brak przejścia po trąbie %d" % number)
+	return false
+
+func _defeat_queen() -> bool:
+	var boss = game.queen
+	await _look(Vector3(0,5.6,-16),1.55)
+	_frame("judgement")
+	await _look(boss.to_global(boss.HEAD),0.3)
+	_primary(true)
+	var strafe := 0
+	var stings := 0
+	var swarms := 0
+	var heated := false
+	var recovered := false
+	var salvo := false
+	for tick in 1000:
+		if current_scene != game or game.state != "play" or game.flood > 0 or boss.health == 0:
+			break
+		if not salvo and game.hit_time > 0:
+			salvo = true
+			_expect(boss.health == boss.HEALTH-3,"Celny strzał w twarz")
+			_frame("salvo")
+		if boss.cooling:
+			heated = true
+		elif heated and boss.kick > 0.9:
+			recovered = true
+		if boss.impact_in > 0 and strafe == 0:
+			strafe = KEY_A if game.player.position.x > -2 else KEY_D
+			_event(strafe,true)
+			if boss.swarm:
+				swarms += 1
+			else:
+				stings += 1
+		elif boss.impact_in <= 0 and strafe != 0:
+			_event(strafe,false)
+			strafe = 0
+		if boss.swarm and swarms == 1 and boss.impact_in > 0.44 and boss.impact_in <= 0.46:
+			_frame("swarm")
+		if not boss.swarm and stings == 1 and boss.impact_in > 0 and boss.impact_in <= 0.017:
+			_frame("sting")
+		await _look(boss.to_global(boss.HEAD),1.0/60)
+	_primary(false)
+	if strafe:
+		_event(strafe,false)
+	if current_scene != game or boss.health > 0 or game.state != "play":
+		_expect(false,"Zabicie królowej z karabinu bez ochrony")
+		return false
+	_expect(salvo and heated and recovered,"Seria, przegrzanie i ponowne otwarcie ognia")
+	_expect(stings > 0 and swarms > 0 and game.life == 100,"Unik żądła i roju w bok")
+	print("JUDGEMENT: t=%.2f | hp=%d | stings=%d | swarms=%d" % [game.elapsed,game.life,stings,swarms])
+	await _hold(0.85)
+	_frame("death")
+	_expect(game.flood == 0,"Śmierć królowej przed zalaniem")
+	var flooded := false
+	for tick in 360:
+		if current_scene != game:
+			return flooded
 		if not flooded and game.flood >= 0.5:
-			_expect(struck and number == 7,"Woda po ostatnim uderzeniu")
 			flooded = true
 			_frame("flood")
 		await physics_frame
-	_expect(false,"Brak przejścia po trąbie %d" % number)
+	_expect(false,"Potop po śmierci królowej")
 	return false

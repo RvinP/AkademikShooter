@@ -94,8 +94,9 @@ func _levels() -> void:
 		elif route[0] == 4:
 			_expect(not current_scene.deep and current_scene.encounter == 0 and current_scene.inventory == [0],"Wielki Potop po teście dna zaczyna się na powierzchni z jedną bronią")
 		_press(KEY_ESCAPE)
-		if not await _enter(KEY_M):
+		if not await _enter(KEY_ESCAPE):
 			return
+		_expect(game.state == "title","Drugi Esc wraca do menu: " + route[1])
 
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
@@ -137,6 +138,12 @@ func _run() -> void:
 	_press(KEY_ESCAPE)
 	await _hold(0.1)
 	_expect(game.state == "pause" and game.hud.actions.is_visible_in_tree(),"Pauza działa od początku prologu")
+	_frame("pause")
+	_press(KEY_ENTER)
+	await _hold(0.1)
+	_expect(current_scene == game and game.state == "play","Enter wznawia prolog bez pomijania szlaku")
+	_press(KEY_ESCAPE)
+	await _hold(0.1)
 	await _select(game.hud.actions.get_child(0).get_global_rect().get_center())
 	_expect(game.state == "play" and not game.hud.actions,"Wznowienie myszą")
 	_press(KEY_ESCAPE)

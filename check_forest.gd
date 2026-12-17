@@ -56,7 +56,7 @@ func _encounters() -> void:
 	_press(KEY_ESCAPE)
 	await _hold(0.5)
 	_expect(echo.sky.position.y == height,"Pauza zatrzymuje nalot")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _hold(6.6)
 	_expect(echo.sky.position.y < height-50 and game.life == 100,"Nieśmiertelność chroni przy nurkowaniu")
 	await _hold(4.0)
@@ -149,7 +149,7 @@ func _approach() -> void:
 	_event(KEY_W,true)
 	await _hold(0.3)
 	_expect(game.player.position == foot,"Pauza zatrzymuje marsz przed progiem")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	game.set_physics_process(false)
 	for tick in 15:
 		game._move(1.0/60)

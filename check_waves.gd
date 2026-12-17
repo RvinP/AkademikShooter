@@ -65,7 +65,7 @@ func _two_actions() -> void:
 	_click()
 	await _hold(0.75)
 	_expect(game.hunt.boss.target() == target and game.hunt.health == hp, "Pauza zatrzymuje walkę z bossem")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	_beat_boss()
 	_expect(game.previous == 21 and game.wave == 1, "Nadwyżka z walki nie przechodzi do następnej fali")
 
@@ -117,7 +117,7 @@ func _run() -> void:
 	_click()
 	await _hold(0.7)
 	_expect(game.elapsed == time and game.swarm.zombies.back().position == pos and game.wave == 0 and game.swarm.living == 41, "Pauza przed zmianą fali")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _ring(4)
 	_expect(game.wave == 1 and game.previous == 23 and game.swarm.living == 117, "Nadwyżka nie przechodzi na drugą falę, pozostali nadal żyją")
 	await _ring(34)

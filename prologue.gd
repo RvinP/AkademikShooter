@@ -134,7 +134,7 @@ func _restart() -> void:
 	_continue_to(next)
 
 func menu_action(key: Key) -> void:
-	if state == "pause" and key == KEY_ENTER:
+	if state == "pause" and key == KEY_N:
 		_enter_cave()
 	else:
 		super(key)

@@ -12,7 +12,7 @@ func _ground() -> void:
 	_press(KEY_Q)
 	_press(KEY_ESCAPE)
 	_press(KEY_Q)
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _hold(0.05)
 	_expect(game.player.position.distance_to(start) < 0.01, "Pauza kasuje oczekujący unik i nie przyjmuje nowego")
 	_press(KEY_Q)
@@ -22,7 +22,7 @@ func _ground() -> void:
 	_press(KEY_ESCAPE)
 	await _hold(1.6)
 	_expect(game.player.position == paused, "Pauza zatrzymuje trwający unik")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _hold(0.1)
 	var end: Vector3 = game.player.position
 	_expect(end.distance_to(start + Vector3.FORWARD*3) < 0.02 and game.unlocked[game.Props.CLAWS], "Trzy metry w 0,15 s i podniesienie szponów")

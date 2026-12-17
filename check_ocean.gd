@@ -110,7 +110,7 @@ func _enable_smite() -> void:
 	_click()
 	await _hold(0.1)
 	_expect(game.state == "pause" and game.smite and game.reload_left == 0,"Pauza blokuje B i strzelanie")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await physics_frame
 	_expect(game.stage.health == game.stage.maximum and game.reload_left == 0,"Po pauzie nie pada zaległy strzał")
 
@@ -148,7 +148,7 @@ func _miss() -> void:
 	await _hold(1.1)
 	_event(KEY_D,false)
 	_expect(game.state == "pause" and frame == game.camera.global_position and target == game.stage.aim and cooldown == game.reload_left,"Pauza zatrzymuje fale, potwora i przeładowanie")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 
 func _retry(encounter: int) -> bool:
 	var inventory: Array = game.inventory.duplicate()
@@ -204,7 +204,7 @@ func _repair() -> void:
 	var tank: float = game.air
 	await _hold(0.5)
 	_expect(game.state == "pause" and game.patch == paused and game.air == tank,"Pauza zatrzymuje naprawę i wyciek")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _hold(1.5)
 	_event(KEY_R,false)
 	_event(KEY_CTRL,false)
@@ -265,7 +265,7 @@ func _swim() -> void:
 	_expect(paused > depth + 1,"Wynurzanie")
 	await _hold(0.2)
 	_expect(game.state == "pause" and game.camera.global_position.y == paused,"Pauza zatrzymuje wynurzanie")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _hold(0.25)
 	_event(KEY_SPACE,false)
 	_expect(game.camera.global_position.y > paused + 1,"Trzymana spacja wznawia wynurzanie po pauzie")
@@ -453,7 +453,7 @@ func _pause_collapse() -> void:
 	var left: float = game.transition
 	await _hold(0.4)
 	_expect(left > 0 and game.transition == left,"Pauza zatrzymuje zatonięcie")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 
 func _travel(point: Vector3) -> void:
 	var crossing: bool = game.crossing
@@ -506,7 +506,7 @@ func _dive(leg: int) -> bool:
 		await _hold(0.3)
 		_event(KEY_CTRL,false)
 		_expect(game.state == "pause" and game.camera.global_position == paused,"Pauza zatrzymuje zejście przy wraku")
-		_press(KEY_ESCAPE)
+		_press(KEY_ENTER)
 	await _travel(game.route.goal)
 	print("OCEAN: dive=",leg," inventory=",game.inventory)
 	if leg < 6:
@@ -664,7 +664,7 @@ func _shortcut() -> bool:
 	var paused: float = game.elapsed
 	await _hold(0.4)
 	_expect(game.state == "pause" and game.elapsed == paused,"Pauza zatrzymuje odsłonięcie dna")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	if not await _eye_ready():
 		return false
 	_expect(game.inventory == [0,1,2,3] and game.weapon == 0,"Na skrócie cały arsenał i Gwóźdź w ręku")
@@ -677,7 +677,7 @@ func _shortcut() -> bool:
 			_press(cancel)
 		_primary(false)
 		if cancel == KEY_ESCAPE:
-			_press(KEY_ESCAPE)
+			_press(KEY_ENTER)
 		await physics_frame
 		_expect(game.gear.charge == 0 and game.reload_left == 0 and game.stage.phase == 0,"Za krótki ładunek, zmiana broni i pauza nie oddają strzału")
 	_press(KEY_2)

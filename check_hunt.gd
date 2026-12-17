@@ -11,7 +11,7 @@ func _run() -> void:
 	_press(KEY_ESCAPE)
 	await _hold(0.6)
 	_expect(game.camera.global_transform == frame and game.life == 100 and game.outside < 0,"Pauza w zbliżeniu zatrzymuje scenę, nie trwa walka")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _hold(3.9)
 	_expect(game.slot == 0 and game.kit.hotbar.is_empty() and game.gear.visible,"Po wyjściu masz tylko nóż")
 	_expect(game.threats.attacker >= 0 and game.life == 100 and game.outside < 1,"Pierwszy olbrzym ostrzega, zanim wychodzą łowcy")

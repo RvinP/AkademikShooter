@@ -70,7 +70,7 @@ func _siege() -> bool:
 	for route in ["prologue", "descent"]:
 		_expect(game.scene_file_path == "res://%s.tscn" % route, "Wejście na szlak: " + route)
 		_press(KEY_ESCAPE)
-		if not await _enter(KEY_ENTER):
+		if not await _enter(KEY_N):
 			return false
 	return game.scene_file_path == "res://waves.tscn"
 

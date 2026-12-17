@@ -91,7 +91,7 @@ func _ascent() -> void:
 		_event(KEY_CTRL,true)
 		await _hold(0.4)
 		_event(KEY_CTRL,false)
-		_press(KEY_ESCAPE)
+		_press(KEY_ENTER)
 	_expect(game.player.position.distance_to(high) < 0.01,"Zawis i pauza w locie")
 	_event(KEY_W,true)
 	for tick in 390:
@@ -126,7 +126,7 @@ func _prologue() -> bool:
 		var clock: float = game.outside
 		await _hold(1.1)
 		_expect(game.outside == clock and game.watchers.is_empty(),"Pauza nie przyspiesza spotkania")
-		_press(KEY_ESCAPE)
+		_press(KEY_ENTER)
 	await _hold(0.65)
 	_expect(game.outside >= 20 and game.watchers.size() == 7,"Postacie za drzewami po 20 sekundach od wyjścia")
 	var first: Vector3 = game.watchers[0].position

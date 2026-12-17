@@ -14,7 +14,7 @@ func _test_fight() -> void:
 	_press(KEY_I)
 	await _hold(0.4)
 	_expect(game.immortal and saved == victim.position,"Pauza zatrzymuje grawitację i przełącznik")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _hold(2.4)
 	_expect(victim.dead and not game.hole.visible and game.hotbar.is_empty(),"Wciągnięta ofiara bez użycia slotu broni")
 	_press(KEY_B)
@@ -39,7 +39,7 @@ func _test_fight() -> void:
 			_press(KEY_1+i)
 			_press(KEY_ESCAPE)
 			_press(KEY_U)
-			_press(KEY_ESCAPE)
+			_press(KEY_ENTER)
 			_expect(not game.gear.levels[kind],"Ulepszenia zatrzymane podczas pauzy")
 			for step in 8:
 				_press(KEY_U)
@@ -56,7 +56,7 @@ func _test_abyss() -> void:
 	var clock: float = game.elapsed
 	await _hold(0.2)
 	_expect(game.state == "pause" and game.elapsed == clock,"Pauza zatrzymuje odsłonięcie dna")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _hold(7.8)
 	_expect(game.state == "play" and not game.crossing and game.encounter == 6 and game.gear.visible,"Po otwarciu oka zaczyna się walka, nie ekran zwycięstwa")
 	_expect(game.weapon == 0 and game.inventory == [0,1,2,3],"Na dnie zaczynasz z Gwoździem Arki i trzema dodatkowymi broniami")
@@ -76,10 +76,10 @@ func _run() -> void:
 	if await _enter(KEY_1):
 		_expect(game.scene_file_path == "res://prologue.tscn" and game.immortal,"Start w lesie z wybraną opcją")
 		_press(KEY_ESCAPE)
-		if await _enter(KEY_ENTER):
+		if await _enter(KEY_N):
 			_expect(game.scene_file_path == "res://descent.tscn" and game.immortal,"Ochrona przechodzi do podziemnego lasu")
 			_press(KEY_ESCAPE)
-			if await _enter(KEY_ENTER):
+			if await _enter(KEY_N):
 				await _test_fight()
 	_press(KEY_ESCAPE)
 	if await _enter(KEY_M):

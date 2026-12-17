@@ -132,7 +132,7 @@ func sync_actions() -> void:
 		primary = _pause_actions()
 	else:
 		primary = _option(actions,_primary_label(),KEY_ENTER)
-	_option(actions,"Wróć do menu",KEY_M)
+	_option(actions,"Wróć do menu",KEY_ESCAPE)
 	_option(actions,"Wyjdź z gry",KEY_X)
 	for button: Button in actions.get_children():
 		button.custom_minimum_size.x = 280
@@ -143,7 +143,7 @@ func _primary_label() -> String:
 	return "Powtórz poziom" if game.state == "lost" else "Nowa gra"
 
 func _pause_actions() -> Button:
-	return _option(actions,"Wznów",KEY_ESCAPE)
+	return _option(actions,"Wznów",KEY_ENTER)
 
 func sync_menu(previous: String = "") -> void:
 	menu.visible = game.state == "title"
@@ -207,8 +207,8 @@ func _help() -> void:
 	_text("Podniebne wyspy",80,359,25,MINT,true)
 	_text("Wyląduj przed zamkiem i naciśnij Enter.",80,391,19)
 	_text("Złoty plac",80,427,25,MINT,true)
-	_text("Na dźwięk każdej z siedmiu trąb biegnij za strzałką.",80,459,19)
-	_text("W chwili uderzenia stój w jasnym kręgu.",80,487,19)
+	_text("Przetrwaj siedem trąb w świetlistych kręgach.",80,459,19)
+	_text("Potem celuj królowej w twarz. Unikaj żądła i roju.",80,487,19)
 	_text("Wielki Potop",80,523,25,MINT,true)
 	_text("Celuj w słabe punkty. Broni szukaj przy wrakach.",80,555,19)
 	_text("Po uniku wypatruj kolejnego ataku.",80,583,19)
@@ -225,7 +225,7 @@ func _help() -> void:
 		[Controls.label(KEY_G),"Krwawy żer: wyssij życie z wrogów"],
 		["Spacja / Ctrl","W górę i w dół w locie i w głębi"],
 		["Shift","Przyspiesz w locie i w wodzie"],
-		["Esc / M","Pauza, potem powrót do menu"]
+		["Esc / Esc","Pauza / menu. Enter wznawia grę."]
 	]
 	for i in controls.size():
 		_text(controls[i][0],653,133+i*30,18,GOLD,true)

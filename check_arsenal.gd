@@ -73,7 +73,7 @@ func _run() -> void:
 	_press(KEY_ESCAPE)
 	await _hold(0.2)
 	_expect(not victim.dead and game.trails.life == 0,"Pauza wstrzymuje zamach")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await _hold(0.1)
 	_expect(victim.dead and game.trails.life > 0 and game.trails.slot == Props.SWORD,"Uderzenie miecza przy kontakcie z przeciwnikiem")
 	await _hold(0.34)
@@ -96,7 +96,7 @@ func _run() -> void:
 	_click()
 	await _hold(0.25)
 	_expect(remaining > 0 and remaining == game.reload_left and game.slot == Props.PISTOLS,"Pauza zatrzymuje przeładowanie")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	_press(KEY_1)
 	await physics_frame
 	_expect(game.reload_left == 0 and pistols.magazine == rounds and pistols.reserve == 72,"Zmiana sprzętu nie zużywa zapasu")

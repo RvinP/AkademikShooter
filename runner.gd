@@ -74,8 +74,10 @@ func _input(event: InputEvent) -> void:
 		menu_action(KEY_ESCAPE)
 
 func menu_action(key: Key) -> void:
-	if key == KEY_ESCAPE and state in ["play","pause"]:
-		_set_state("pause" if state == "play" else "play")
+	if key == KEY_ESCAPE and state == "play":
+		_set_state("pause")
+	elif key == KEY_ENTER and state == "pause":
+		_set_state("play")
 	elif key == KEY_M or key == KEY_ESCAPE:
 		_menu()
 	elif key == KEY_X:

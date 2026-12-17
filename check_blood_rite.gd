@@ -35,7 +35,7 @@ func _horde() -> void:
 	_press(KEY_ESCAPE)
 	_press(KEY_G)
 	await physics_frame
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	await physics_frame
 	_expect(game.defeated() == 16,"Pauza kasuje oczekujący czar i nie przyjmuje nowego")
 	_press(KEY_G)
@@ -46,7 +46,7 @@ func _horde() -> void:
 	var remaining: float = game.blood_ready-game.elapsed
 	await _hold(0.15)
 	_expect(remaining > 9.9 and remaining == game.blood_ready-game.elapsed,"Pauza zatrzymuje odnowienie i animację żeru")
-	_press(KEY_ESCAPE)
+	_press(KEY_ENTER)
 	_press(KEY_G)
 	await physics_frame
 	_expect(game.life == 74 and not zombies[16].dead and game.hunt.health == 16,"Ponowne naciśnięcie nie omija odnowienia")

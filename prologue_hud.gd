@@ -67,5 +67,6 @@ func sync_actions() -> void:
 		actions.get_child(0).text = "Wróć na szlak"
 
 func _pause_actions() -> Button:
-	super()
-	return _option(actions,"Do prób" if game.underground else "Do jaskini",KEY_ENTER)
+	var resume := super()
+	_option(actions,"Do prób" if game.underground else "Do jaskini",KEY_N)
+	return resume
