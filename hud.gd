@@ -208,7 +208,7 @@ func _help() -> void:
 	_text("Wyląduj przed zamkiem i naciśnij Enter.",80,391,19)
 	_text("Złoty plac",80,427,25,MINT,true)
 	_text("Celuj królowej w twarz. Unikaj żądła i roju.",80,459,19)
-	_text("Trafienia przywołują trąby i rozrywają plac.",80,487,19)
+	_text("Każdy z siedmiu rogów sprowadza inną plagę.",80,487,19)
 	_text("Wielki Potop",80,523,25,MINT,true)
 	_text("Celuj w słabe punkty. Broni szukaj przy wrakach.",80,555,19)
 	_text("Po uniku wypatruj kolejnego ataku.",80,583,19)

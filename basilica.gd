@@ -143,10 +143,11 @@ func _cinders() -> void:
 	_embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_embers)
 
-func advance(elapsed: float, surge: float, flood: float) -> void:
+func advance(elapsed: float, surge: float, flood: float, eclipse: float) -> void:
 	var impact := surge * surge * surge
-	_sun.light_energy = 1.28 + 3.4 * impact
-	_env.background_energy_multiplier = 0.93 + 1.62 * impact
+	_sun.light_energy = 1.28 - 1.21*eclipse + 3.4*impact
+	_env.ambient_light_energy = 0.46 - 0.33*eclipse
+	_env.background_energy_multiplier = 0.93 - 0.85*eclipse + 1.62*impact
 	_windows.set_shader_parameter("age", elapsed)
 	_blaze.set_shader_parameter("age", elapsed)
 	if _bolt.visible:

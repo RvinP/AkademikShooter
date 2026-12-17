@@ -1,14 +1,21 @@
 extends "res://runner.gd"
 
 const RADIUS := 100.0
-const STRIKE_RADIUS := 7.0
+const PLAGUES := [
+	preload("res://plague_1.gd"),preload("res://plague_2.gd"),preload("res://plague_3.gd"),
+	preload("res://plague_4.gd"),preload("res://plague_5.gd"),preload("res://plague_6.gd"),
+	preload("res://plague_7.gd")
+]
+const PLAGUE_DURATION := 2.9
 
 var ground := preload("res://plaza_paving.gd").new()
 var basilica := preload("res://basilica.gd").new()
 var herald := preload("res://last_trumpet.gd").new()
 var queen := preload("res://judgement.gd").new()
 var peal := 0
-var strike_point := Vector3.ZERO
+var plague
+var plague_age := 0.0
+var impact_pending := false
 var surge := 0.0
 var flood := 0.0
 
@@ -57,10 +64,17 @@ func _physics_process(delta: float) -> void:
 	surge = maxf(0,surge-delta/1.6)
 	ground.advance(delta)
 	queen.advance_fight(self,delta)
-	var reached := floori(7.0*(queen.HEALTH-queen.health)/queen.HEALTH)
-	if reached > peal:
-		peal = reached
-		_trumpet()
+	var reached := floori(8.0*(queen.HEALTH-queen.health)/queen.HEALTH)
+	if reached > peal and reached <= PLAGUES.size():
+		_trumpet(reached)
+	elif plague:
+		var before := plague_age
+		plague_age += delta
+		if plague_age >= PLAGUE_DURATION:
+			plague.queue_free()
+			plague = null
+		else:
+			plague.advance(self,before,plague_age)
 	if queen.fallen > 1.4:
 		if flood == 0:
 			sound.play("deluge")
@@ -72,20 +86,34 @@ func _physics_process(delta: float) -> void:
 		_continue_to(load("res://ocean.tscn").instantiate())
 
 func _scenery() -> void:
-	basilica.advance(elapsed,surge,flood)
+	var eclipse := 0.0
+	var shake := 0.0
+	if plague and peal == 4:
+		eclipse = smoothstep(0,0.42,plague_age)*(1.0-smoothstep(2.1,PLAGUE_DURATION,plague_age))
+	if plague and peal == 7:
+		shake = smoothstep(0.2,1.55,plague_age)*(1.0-smoothstep(1.6,2.7,plague_age))
+	camera.rotation.z = 0.032*shake*sin(57*elapsed)
+	camera.v_offset = 0.13*shake*sin(86*elapsed)
+	basilica.advance(elapsed,surge,flood,eclipse)
 	herald.advance(elapsed,peal,0.0,surge,flood,queen.rush,queen.origin,queen.target)
 
-func _trumpet() -> void:
+func _trumpet(number: int) -> void:
+	peal = number
 	surge = 1.0
 	sound.trumpet(peal)
-	sound.judgement(peal)
-	var ahead := player.position - player.basis.z*(25.0-2.0*peal)
-	ahead.y = 0
-	var flank := player.basis.x*(10.0 if peal%2 == 1 else -10.0)
-	var limit := RADIUS-STRIKE_RADIUS
-	if (ahead+flank).length_squared() > limit*limit and ahead.dot(flank) > 0:
-		flank = -flank
-	strike_point = (ahead+flank).limit_length(limit)
-	strike_point.y = ground.height_at(strike_point)
-	basilica.smite(strike_point)
-	ground.strike(strike_point,STRIKE_RADIUS)
+	plague = PLAGUES[peal-1].new()
+	plague.position = Vector3(player.position.x,0,player.position.z)
+	var back: Vector3 = player.position-queen.position
+	plague.rotation.y = atan2(back.x,back.z)
+	add_child(plague)
+	plague_age = 0.0
+	impact_pending = true
+	plague.advance(self,-0.01,0.0)
+
+func scar(local: Vector3, radius: float) -> void:
+	if impact_pending:
+		sound.judgement(peal)
+		impact_pending = false
+	var point: Vector3 = plague.to_global(local)
+	point.y = 0.0
+	ground.strike(point.limit_length(RADIUS),radius)

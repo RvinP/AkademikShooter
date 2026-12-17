@@ -13,7 +13,7 @@ func _run() -> void:
 		_expect(false,"Drugi Esc wraca z placu do menu")
 		quit(1)
 		return
-	if not await _select_plaza() or not await _pursuit() or not await _counterattacks() or not await _survive_plaza():
+	if not await _select_plaza() or not await _pursuit() or not await _counterattacks() or not await _plagues() or not await _survive_plaza(KEY_A):
 		quit(1)
 		return
 	print("PLAZA: failed=",failures)
@@ -26,6 +26,50 @@ func _select_plaza() -> bool:
 	if game.scene_file_path != "res://plaza.tscn" or not game.testing or game.immortal:
 		_expect(false,"T i 6 otwierają Złoty plac bez ochrony")
 		return false
+	return true
+
+func _plagues() -> bool:
+	var times := [1.09,0.89,1.31,1.26,1.09,0.99,1.49]
+	for trial in 8:
+		var number := mini(trial+1,7)
+		var boss = game.queen
+		var point: Vector3 = game.player.position
+		await _look(boss.to_global(boss.HEAD),0.2)
+		game.peal = number-1
+		boss.health = (8-number)*60+1
+		_click()
+		await _hold(0.1)
+		if not game.plague or game.peal != number:
+			_expect(false,"Brak plagi %d po strzale" % number)
+			return false
+		var start: float = game.plague_age
+		var title: String = game.plague.TITLE
+		_press(KEY_ESCAPE)
+		await _hold(1.0)
+		_expect(game.plague_age == start and game.life == 100,"Pauza wstrzymuje plagę: "+title)
+		_press(KEY_ENTER)
+		if trial == 7:
+			await _hold(1.27-start)
+			_press(KEY_SPACE)
+		else:
+			await _look(boss.to_global(boss.BODY)-Vector3.UP,times[trial]-start)
+			_frame("plague-%d" % number)
+			if number == 4:
+				await _hold(0.15)
+				_frame("sky")
+		await _hold(2.74-game.plague_age)
+		var depth: float = -game.ground.height_at(point)
+		print("PLAGUE: %s | hp=%d | crater=%.2f" % [title,game.life,depth])
+		_expect(depth > 0.08 and game.flood == 0 and boss.health > 0,"Plaga niszczy grunt przed potopem: "+title)
+		if trial == 7:
+			_expect(game.life == 100,"Skok nad wstrząsem")
+		else:
+			_expect(game.life < 100 and game.life > 0,"Plaga rani nieruchomego gracza: "+title)
+		await _hold(0.25)
+		_expect(not game.plague and game.flood == 0,"Koniec plagi bez potopu: "+title)
+		_press(KEY_ESCAPE)
+		if not await _enter(KEY_ESCAPE) or not await _select_plaza():
+			return false
 	return true
 
 func _pursuit() -> bool:

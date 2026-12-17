@@ -11,11 +11,24 @@ func _play() -> void:
 	var boss = game.queen
 	_panel(Rect2(26,24,348,64))
 	_text("Królowa szarańczy",43,63,21,TEXT,true)
-	_text("TRĄBY  %d/7" % game.peal,266,62,15,GOLD,true)
+	_text("ROGI  %d/7" % game.peal,276,62,15,GOLD,true)
 	if boss.health == 0:
 		return
 	var fraction: float = float(boss.health)/boss.HEALTH
 	_panel(Rect2(26,83,348*fraction,5),RED if fraction <= 0.5 else GOLD)
+	for i in range(1,8):
+		_panel(Rect2(26+43.5*i,83,2,5),Color.BLACK)
+	if game.plague:
+		_panel(Rect2(396,24,488,70))
+		_center("%d   /   %s" % [game.peal,game.plague.TITLE.to_upper()],51,21,GOLD,true)
+		var tip: String = game.plague.TIP
+		if game.peal == 7:
+			var until: float = game.plague.IMPACT-game.plague_age
+			if until < 0:
+				tip = "Dobij królową!"
+			elif until < 0.4:
+				tip = "SPACJA   /   SKOCZ TERAZ!"
+		_center(tip,79,18,TEXT)
 	_condition()
 	_text(str(game.life),151,656,14,MINT if game.life > 40 else RED,true)
 	_evade()
@@ -51,15 +64,18 @@ func _primary_label() -> String:
 
 func _result() -> void:
 	_panel(Rect2(0,0,1280,720),Color(0.01,0.03,0.04,0.78))
-	_center("ZŁOTY PLAC    /    TRĄBY  %d/7" % game.peal,145,18,GOLD)
+	_center("ZŁOTY PLAC    /    ROGI  %d/7" % game.peal,145,18,GOLD)
 	if game.state == "pause":
 		_center("Pauza",224,56)
 		_center("Celuj w twarz królowej. Puść LPM między seriami, żeby schłodzić karabin.",289,21,MINT)
 		_center("Gdy królowa szykuje żądło, odbiegnij. Przed rojem uskocz w bok.",329,19)
-		_center("Im więcej obrażeń zadasz, tym więcej trąb zabrzmi.",365,19,GOLD)
+		_center("Każde nacięcie na pasku zdrowia to kolejny róg i nowa plaga.",365,19,GOLD)
 		_center("%s   ruch       Mysz   widok       Shift   sprint       Spacja   skok" % Keys.movement(),411,19)
 		_center(EVADE_TIP % Keys.label(KEY_Q),453,19,MINT)
 	else:
 		_center("Porażka",265,55,RED)
-		_center("Odbiegnij przed uderzeniem żądła. Przed rojem uskocz w bok.",338,22)
+		var hint := "Odbiegnij przed uderzeniem żądła. Przed rojem uskocz w bok."
+		if game.plague:
+			hint = "%s: %s" % [game.plague.TITLE,game.plague.TIP]
+		_center(hint,338,22)
 		_center("Zaczniesz walkę od nowa z pełnym zdrowiem.",389,19,MINT)

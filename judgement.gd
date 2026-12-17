@@ -1,7 +1,7 @@
 extends "res://locust_queen.gd"
 
 const NEST := Vector3(-6,0,-15)
-const HEALTH := 108
+const HEALTH := 480
 const CLEARANCE := 7.5
 const STANDOFF := 10.5
 const STING_REACH := 13.5
