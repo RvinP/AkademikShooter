@@ -1,6 +1,6 @@
 # Ponad koronami
 
-Z kapsuły w ciemnym lesie biegniesz do jaskini. Pokonaj sześć fal, przejdź przez rozświetloną bramę i wzleć wzdłuż olbrzymiej łodygi do zamku nad chmurami. Przetrwaj siedem uderzeń na Złotym placu, a potem zmierz się z sześcioma bestiami w drodze przez ocean. Na dnie czekają jeszcze dwie. Gra zawiera intensywne błyski światła i sceny przemocy.
+Z kapsuły w ciemnym lesie biegniesz do jaskini. Pokonaj sześć fal, przejdź przez rozświetloną bramę i wzleć wzdłuż olbrzymiej łodygi do zamku nad chmurami. Zabij królową na Złotym placu, a potem zmierz się z sześcioma bestiami w drodze przez ocean. Na dnie czekają jeszcze dwie. Gra zawiera intensywne błyski światła i sceny przemocy.
 
 ## Uruchomienie
 
@@ -21,7 +21,7 @@ Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/M
 
 W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę, wybierz ją strzałkami i zatwierdź **Enterem** albo naciśnij **1** (las), **2** (podziemny las), **3** (kraina nad chmurami), **4** (Oblężenie), **5** (Wielki Potop, od powierzchni oceanu), **6** (Złoty plac) lub **7** (Dno otchłani).
 
-Na testy samej walki z królową wybierz **T → 6**, wciśnij **Esc** i wybierz **Do królowej** (**N**). W kampanii najpierw musisz przetrwać siedem trąb.
+**T → 6** zaczyna walkę z królową od razu z karabinem. Jeśli chcesz poeksperymentować z niszczeniem placu, włącz nieśmiertelność klawiszem **I**.
 
 **T → 7** przenosi cię prosto do chwili, gdy otwiera się oko na dnie. Masz cały arsenał: **1** Gwóźdź Arki, **2** Siedem Trąb, **3** Pieczęć Ciszy, **4** Sąd Ostateczny.
 
@@ -39,9 +39,9 @@ Na testy samej walki z królową wybierz **T → 6**, wciśnij **Esc** i wybierz
 2. **Podziemny las.** Za skalnym łukiem czeka następne 2,4 km do przejścia. Zebrana broń zostaje z tobą. Kieruj się strzałką i szukaj ognia. Po porażce **Enter** wznawia grę od punktu kontrolnego. W pauzie **N** pomija bieżący szlak.
 3. **Oblężenie.** Tutaj odkładasz nóż. Zebrane bronie zajmują kolejno miejsca **1–8**. **LPM** atakuje, **R** przeładowuje, **PPM** odpala zebraną Supernowę. Walcz z łowcami i ich bestiami. Zbieraj odłamki, również po drugiej i czwartej walce z bossem. **U** wydaje jeden na trzymaną broń. Do +7 zmieniają się jej wygląd i atak: szpony leczą mocniej, miecz rośnie o 60 cm, kotwa łapie drugiego wroga, pistolety rykoszetują, kauter razi szerzej, łańcuch się wydłuża, prąd przeskakuje na więcej celów, a gwoździe lecą coraz szerszym wachlarzem. **G** odbiera życie widocznym wrogom, nawet bez broni. Po osiągnięciu celu fali pokonaj jej bossa. Po trzecim zapamiętujemy twój ekwipunek i wynik do powtórki od czwartej fali. Wyjście do menu kasuje punkt kontrolny.
 4. **Wyspy.** Po szóstej walce biegnij do światła. Po wyjściu z tunelu możesz latać. Wypatruj dwóch olbrzymów po bokach zamku i skrzydeł nad wyspami. Przytrzymaj **Spację**, wzleć powyżej 52 m i leć w stronę złotego znacznika. Puść klawisze, aby zawisnąć. **Shift** przyspiesza, **Ctrl** obniża lot. Wyląduj przed bramą zamku.
-5. **Złoty plac.** Na ekranie wyniku pod zamkiem naciśnij **Enter** albo kliknij **Na plac**. Na dźwięk każdej z siedmiu trąb biegnij za strzałką do jasnego kręgu (**WASD**, **Shift**, unik **Q**). W chwili uderzenia musisz być w środku. Skok poza kręgiem nie chroni. Po porażce **Enter** powtarza tylko plac.
+5. **Złoty plac.** Pod zamkiem naciśnij **Enter** albo kliknij **Na plac**. Królowa rusza w pościg. Masz 200 m od jednego krańca placu do drugiego. Celuj w twarz i trzymaj **LPM**. Gdy wskazówka dojdzie do końca, karabin musi ostygnąć. Uciekaj spod żądła. Przed rojem zrób unik **Q** w bok, nie w tył.
 
-   **Sąd Ostateczny.** Po siódmym uderzeniu dostaniesz ciężki karabin. Celuj królowej w twarz i trzymaj **LPM**. Kiedy wskazówka dojdzie do końca, broń musi ostygnąć. Uciekaj z miejsca, w które mierzy żądło. Przed rojem zrób unik w bok, nie w tył. Jeśli zginiesz w walce z królową, **Enter** wznawia od początku pojedynku.
+   **Sąd Ostateczny.** Im więcej ran zadasz królowej, tym więcej trąb usłyszysz. Każda z siedmiu sprowadza uderzenie z nieba. Pociski, żądło i uderzenia trąb wyrywają kawałki posadzki. Przez kratery możesz przebiec. Po porażce **Enter** zaczyna walkę na nienaruszonym placu.
 6. **Wielki Potop.** Po śmierci królowej woda zalewa plac i walka na oceanie zaczyna się automatycznie. Celuj myszą w świecące oczy bestii i strzelaj harpunem (**LPM**). Amunicja się nie kończy, ale po strzale poczekaj na przeładowanie. Pancerz zatrzymuje harpun. Gdy usłyszysz ostrzeżenie, zejdź z drogi mackom (**WASD** i **Q**).
 7. **Głębia.** Po każdym starciu płyń do błękitnego światła. **Ctrl** zanurza, **Spacja** wynurza, **Shift** przyspiesza. Traf w otwartą źrenicę Oka. Przed cięciem Płaszcza odpłyń w górę lub w dół. Przed Wstęgą i Dzwonem uciekaj w bok. Gdy uderza Korona, szukaj luki w fali. Uważaj na zmyłki: po uniku nasłuchuj kolejnego ostrzeżenia i obserwuj, czy bestia zmienia kierunek lub głębokość. Po pokonaniu Korony popłyń na dno.
 
@@ -115,7 +115,7 @@ godot --headless --path . --fixed-fps 30 --script res://check_ocean.gd -- --shot
 godot --headless --path . --fixed-fps 30 --quit-after 27000 --script res://waves_replay.gd -- --shots
 ```
 
-Szukaj `failed=0` oraz `WAVES: won`. `check_menu.gd` sprawdza wybór poziomu myszą i strzałkami, a `check_trials.gd` między innymi skrót **T → 7** i powrót do gry bez ułatwień. `check_plaza.gd` sprawdza porażkę, powtórkę i przejście przez siedem uderzeń. `check_ocean.gd` sprawdza sześć starć w drodze na dno i obie bestie na dnie. Wersja z `--skip-loot` omija dodatkowe bronie. Ostatni skrypt przechodzi oba szlaki z włączoną nieśmiertelnością, wyłącza ją przed pierwszą falą, leci do zamku i przez Złoty plac dociera na ocean. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
+Szukaj `failed=0` oraz `WAVES: won`. `check_menu.gd` sprawdza wybór poziomu myszą i strzałkami, a `check_trials.gd` między innymi skrót **T → 7** i powrót do gry bez ułatwień. `check_plaza.gd` sprawdza pościg, bieg przez wyrwę, powtórkę i pokonanie królowej. `check_ocean.gd` sprawdza sześć starć w drodze na dno i obie bestie na dnie. Wersja z `--skip-loot` omija dodatkowe bronie. Ostatni skrypt przechodzi oba szlaki z włączoną nieśmiertelnością, wyłącza ją przed pierwszą falą, leci do zamku i przez Złoty plac dociera na ocean. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
 
 Na maszynie z grafiką możesz z tej samej trasy nagrać film. Zostaw miejsce na duży plik AVI. FFmpeg jest potrzebny tylko do konwersji.
 
