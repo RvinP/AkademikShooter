@@ -14,10 +14,10 @@ void sky() {
 	float glow = exp(-radius * 3.9);
 	float cloud = smoothstep(0.34, 0.66, veil - glow * 0.115);
 	float high = smoothstep(0.0, 0.86, EYEDIR.y);
-	vec3 air = mix(vec3(0.87, 0.885, 0.88), vec3(0.28, 0.34, 0.4), high);
-	vec3 steel = mix(vec3(0.51, 0.55, 0.58), vec3(0.14, 0.17, 0.2), high);
+	vec3 air = mix(vec3(0.44, 0.51, 0.53), vec3(0.16, 0.219, 0.27), high);
+	vec3 steel = mix(vec3(0.213, 0.271, 0.31), vec3(0.061, 0.085, 0.118), high);
 	vec3 bank = mix(air, steel, cloud * smoothstep(0.01, 0.36, EYEDIR.y));
-	vec3 halo = vec3(1.0, 0.91, 0.77) * (0.19 * glow + 0.11 * exp(-radius * 16.0));
+	vec3 halo = vec3(1.0, 0.82, 0.67) * (0.135 * glow + 0.084 * exp(-radius * 16.0));
 	float disc = 1.0 - smoothstep(0.016, 0.021, radius);
 	COLOR = bank + halo * (1.0 - 0.66 * cloud) + vec3(0.72, 0.62, 0.51) * disc;
 }
