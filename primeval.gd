@@ -33,6 +33,7 @@ var _stone: Mesh
 var _tuft: Mesh
 var _fern: Mesh
 var _earth: ShaderMaterial
+var _mist_material: ShaderMaterial
 var _rows := PackedFloat32Array()
 
 func _ready() -> void:
@@ -75,10 +76,11 @@ func follow(foot: Vector3) -> void:
 	_light_z = foot.z
 	var night := Trail.darkness(foot.z)
 	_sun.light_energy = lerpf(1.27,0.22,night)
-	_env.ambient_light_energy = lerpf(0.42,0.22,night)
+	_env.ambient_light_energy = lerpf(0.54,0.32,night)
 	_env.fog_light_color = Color("788d93").lerp(Color("36506a"),night)
 	_env.fog_light_energy = lerpf(0.71,0.42,night)
-	_env.fog_density = lerpf(0.014,0.022,night)
+	_env.fog_depth_end = lerpf(106.0,95.0,night)
+	_mist_material.set_shader_parameter("tint", _env.fog_light_color * _env.fog_light_energy)
 	_env.sky.sky_material.set_shader_parameter("night",night)
 
 func _queue_tiles() -> void:
@@ -139,13 +141,13 @@ func _dawn() -> void:
 	env.sky = Sky.new()
 	env.sky.sky_material = clouds
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("b8ced5")
-	env.ambient_light_energy = 0.42
+	env.ambient_light_color = Color("c8d3d5")
 	env.fog_enabled = true
-	env.fog_light_color = Color("788d93")
-	env.fog_light_energy = 0.71
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_density = 1.0
+	env.fog_depth_begin = 5.0
+	env.fog_depth_curve = 1.25
 	env.fog_sky_affect = 0.14
-	env.fog_density = 0.014
 	env.fog_height = 1.5
 	env.fog_height_density = 0.006
 	env.fog_sun_scatter = 0.09
@@ -155,10 +157,12 @@ func _dawn() -> void:
 	var sun := _sun
 	sun.basis = Basis.looking_at(-SUN)
 	sun.light_color = Color("ffe5c2")
-	sun.light_energy = 1.27
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.28
+	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_max_distance = 46
+	sun.directional_shadow_fade_start = 0.62
 	sun.shadow_normal_bias = 0.55
 	add_child(sun)
 
@@ -222,7 +226,8 @@ func _mist() -> void:
 	var banks := MeshInstance3D.new()
 	banks.mesh = st.commit()
 	banks.extra_cull_margin = -Trail.NORTH
-	banks.material_override = _material(preload("res://primeval_mist.gdshader"))
+	_mist_material = _material(preload("res://primeval_mist.gdshader"))
+	banks.material_override = _mist_material
 	banks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(banks)
 
