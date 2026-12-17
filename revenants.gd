@@ -11,6 +11,8 @@ const Swarm = preload("res://swarm.gd")
 const PARTS := {"head": HEAD, "left": LEFT, "right": RIGHT, "left_leg": LEFT_LEG, "right_leg": RIGHT_LEG}
 const NECK := Vector3(0, 1.53, 0.09)
 const MAX_DROPS := 768
+const GRAVITY := 10.8
+const GROUND := Plane(Vector3.UP, 0.0)
 const Routes = preload("res://swarm_routes.gd")
 
 class Batch extends MultiMesh:
@@ -178,6 +180,7 @@ class Costume:
 	var distant: Array[Batch] = []
 	var hem: float
 	var torso_length: float
+	var head_center: Vector3
 
 	func _init(parent: Node3D, model: Dictionary, capacity: int) -> void:
 		if not _patterns.has(model.id):
@@ -185,6 +188,7 @@ class Costume:
 		var pattern: Pattern = _patterns[model.id]
 		hem = pattern.close[CHEST].get_aabb().position.y
 		torso_length = pattern.close[CHEST].get_aabb().size.y
+		head_center = pattern.close[HEAD].get_aabb().get_center()
 		for part in pattern.close.size():
 			close.append(Batch.new(parent, pattern.close[part], pattern.material, capacity))
 			distant.append(Batch.new(parent, pattern.distant[part], pattern.material, capacity))
@@ -219,6 +223,8 @@ class Drop:
 	var radius: float
 	var age: float
 	var angle: float
+	var flight: float
+	var basis: Basis
 
 var _costumes: Array[Costume] = []
 var _actors: Array[Actor] = []
@@ -332,6 +338,8 @@ func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 			var nod := -0.12 + 0.075 * swing - 0.065 * weight + 0.06 * sway + 0.11 * bite
 			var neck := Basis.from_euler(Vector3(nod, -0.11 * swing + 0.12 * sway, -0.18 + 0.43 * (seed - 0.5) - 0.12 * lift))
 			actor.joints[HEAD] = torso * _pivot(NECK, neck)
+			if limp != 0.0:
+				z.head_offset = actor.joints[HEAD] * actor.costume.head_center - z.position
 			batches[HEAD].put(actor.joints[HEAD], style)
 		for side: int in [-1, 1]:
 			var leg := LEFT_LEG if side == 1 else RIGHT_LEG
@@ -364,6 +372,41 @@ func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 		for batch in costume.distant:
 			batch.flush()
 
+func _flight_time(origin: Vector3, velocity: Vector3, plane: Plane) -> float:
+	var height := plane.distance_to(origin) / plane.normal.y
+	var speed := plane.normal.dot(velocity) / plane.normal.y
+	var square := speed * speed + 2.0 * GRAVITY * height
+	return (speed + sqrt(square)) / GRAVITY if square >= 0.0 else INF
+
+func _surface(origin: Vector3, velocity := Vector3.ZERO) -> Plane:
+	var best := GROUND
+	var time := _flight_time(origin, velocity, GROUND)
+	var end := origin + velocity * time
+	end.y = 0.0
+	var path := AABB(origin, Vector3.ZERO).expand(end).grow(0.001)
+	for box: AABB in _routes._candidates(origin, end):
+		if box.end.y <= 0.0 or not path.intersects(box):
+			continue
+		var incline: CollisionShape3D = _routes._inclines.get(box)
+		var plane := Plane(Vector3.UP, box.end.y)
+		if incline:
+			plane = incline.global_transform * Plane(Vector3.UP, incline.shape.size.y * 0.5)
+		elif box.end.y > origin.y:
+			continue
+		var t := _flight_time(origin, velocity, plane)
+		if t < 0.0 or t >= time:
+			continue
+		var hit := origin + velocity * t - Vector3.UP * (0.5 * GRAVITY * t * t)
+		if incline:
+			var local := incline.to_local(hit).abs() * 2.0
+			if local.x > incline.shape.size.x or local.z > incline.shape.size.z:
+				continue
+		elif not box.has_point(Vector3(hit.x, box.position.y, hit.z)):
+			continue
+		best = plane
+		time = t
+	return best
+
 func impact(index: int, part: String, point: Vector3, direction: Vector3, dead: bool) -> void:
 	var actor := _actors[index]
 	actor.recoil = 1.0
@@ -387,10 +430,15 @@ func impact(index: int, part: String, point: Vector3, direction: Vector3, dead: 
 		piece.finish = piece.start + direction * 1.6 + Vector3(_rng.randf_range(-0.9, 0.9), 0, _rng.randf_range(-0.9, 0.9))
 		piece.rotation = joint.basis.orthonormalized().get_rotation_quaternion()
 		piece.scale = joint.basis.get_scale()
-		piece.finish.y = piece.scale.z * (0.12 if id == HEAD else 0.10)
-		piece.finish = _routes.landing(actor.foot, piece.finish)
-		piece.rest = Quaternion.from_euler(Vector3(-PI / 2, _rng.randf_range(-PI, PI), 0))
+		piece.finish.y = maxf(piece.start.y, actor.foot.y + 1.5)
+		if actor.foot.y == 0.0:
+			piece.finish = _routes.landing(actor.foot, piece.finish)
+		var floor_plane := _surface(piece.finish)
+		piece.finish.y -= floor_plane.distance_to(piece.finish) / floor_plane.normal.y
+		piece.finish.y += piece.scale.z * (0.12 if id == HEAD else 0.10) / floor_plane.normal.y
+		piece.rest = Quaternion(Vector3.UP, floor_plane.normal) * Quaternion.from_euler(Vector3(-PI / 2, _rng.randf_range(-PI, PI), 0))
 		_remnants.append(piece)
+	point.y = maxf(point.y, 0.0)
 	for i in (54 if dead else 36):
 		if _next_drop == _drops.size():
 			_drops.append(Drop.new())
@@ -404,8 +452,15 @@ func impact(index: int, part: String, point: Vector3, direction: Vector3, dead: 
 		drop.velocity.y += _rng.randf_range(-2.2, 3.0)
 		drop.radius = _rng.randf_range(0.009, 0.032) * (2.1 if i < 7 else 1.0)
 		if i == 0:
-			drop.position.y = 0.0
+			drop.velocity = Vector3.ZERO
 			drop.radius = 0.29 if dead else 0.19
+		var surface := _surface(point, drop.velocity)
+		drop.basis = Basis(Quaternion(Vector3.UP, surface.normal)) * Basis(Vector3.UP, drop.angle)
+		if i == 0:
+			drop.position.y -= surface.distance_to(point) / surface.normal.y
+			drop.flight = 0.0
+		else:
+			drop.flight = _flight_time(point, drop.velocity, surface)
 
 func _fall(delta: float, viewer: Vector3) -> void:
 	for i in range(_remnants.size() - 1, -1, -1):
@@ -428,10 +483,12 @@ func _blood(delta: float) -> void:
 		var drop := _drops[i]
 		if drop.age >= 11.0:
 			continue
-		if drop.position.y > 0.0:
-			drop.velocity.y -= delta * 10.8
-			drop.position += drop.velocity * delta
-			if drop.position.y > 0.0:
+		if drop.flight > 0.0:
+			var step := minf(delta, drop.flight)
+			drop.position += drop.velocity * step - Vector3.UP * (0.5 * GRAVITY * step * step)
+			drop.velocity.y -= GRAVITY * step
+			drop.flight -= step
+			if drop.flight > 0.0:
 				var size := Vector3(0.55, 0.55, 0.65 + drop.velocity.length() * 0.6) * drop.radius
 				var streak := Basis.looking_at(drop.velocity).scaled_local(size)
 				_spray.put(Transform3D(streak, drop.position), Color.WHITE)
@@ -440,8 +497,8 @@ func _blood(delta: float) -> void:
 		var spread := (0.35 + smoothstep(0.0, 0.42, drop.age)) * (1.0 - smoothstep(9.0, 11.0, drop.age))
 		if spread > 0.0:
 			var size := Vector3(3.2, 1, 5.0) * drop.radius * spread
-			var frame := Transform3D(Basis(Vector3.UP, drop.angle).scaled_local(size), drop.position)
-			frame.origin.y = 0.011 + i * 0.000008
+			var frame := Transform3D(drop.basis.scaled_local(size), drop.position)
+			frame.origin.y += 0.011 + i * 0.000008
 			_pools.put(frame, Color(drop.age / 11.0, drop.angle / TAU + 0.5, 0))
 	_spray.flush()
 	_pools.flush()
