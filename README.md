@@ -1,6 +1,6 @@
 # Ponad koronami
 
-Z kapsuły w ciemnym lesie biegniesz do jaskini. Pokonaj sześć fal, przejdź przez rozświetloną bramę i wzleć wzdłuż olbrzymiej łodygi do zamku nad chmurami. Za zamkiem czeka sześć bestii i zejście na dno oceanu. Gra zawiera intensywne błyski światła i sceny przemocy.
+Z kapsuły w ciemnym lesie biegniesz do jaskini. Pokonaj sześć fal, przejdź przez rozświetloną bramę i wzleć wzdłuż olbrzymiej łodygi do zamku nad chmurami. Przetrwaj siedem uderzeń na Złotym placu, a potem zmierz się z sześcioma bestiami w drodze na dno oceanu. Gra zawiera intensywne błyski światła i sceny przemocy.
 
 ## Uruchomienie
 
@@ -19,9 +19,13 @@ Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/M
 
 ## Wybór poziomu i testy
 
-W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę albo naciśnij **1** (las), **2** (podziemny las), **3** (kraina nad chmurami), **4** (próba sześciu fal) lub **5** (Wielki Potop). **I** przełącza nieśmiertelność w tym menu, na szlaku, w próbie i na oceanie. W testowej próbie **U** ulepsza broń za darmo, a **B** wystrzeliwuje czarną dziurę. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
+W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę, wybierz ją strzałkami i zatwierdź **Enterem** albo naciśnij **1** (las), **2** (podziemny las), **3** (kraina nad chmurami), **4** (Oblężenie), **5** (Wielki Potop, od razu na oceanie) lub **6** (Złoty plac).
 
-Ustawienia testu przechodzą na kolejne poziomy i działają po powtórzeniu walki. **Nowa gra** zawsze rozpoczyna zwykłą kampanię.
+- **I** przełącza nieśmiertelność w wyborze poziomu i podczas gry testowej. Ochrona przechodzi na kolejne poziomy i działa po powtórzeniu walki.
+- **Oblężenie:** **U** ulepsza broń bez odłamka, a **B** wystrzeliwuje czarną dziurę. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
+- **Wielki Potop:** **B** włącza superstrzał niezależnie od nieśmiertelności. Jedno trafienie dowolną bronią w słaby punkt zabija bestię. Nadal musisz wycelować. Ponowne **B** przywraca zwykłe obrażenia.
+
+**Nowa gra** zawsze rozpoczyna zwykłą kampanię bez ułatwień testowych.
 
 ## Jak grać
 
@@ -29,10 +33,11 @@ Ustawienia testu przechodzą na kolejne poziomy i działają po powtórzeniu wal
 
 1. **Las.** Wyjście z kapsuły możesz pominąć **Spacją**. Myśl bohatera pojawia się jako napis. Masz nóż pod **1**, atakujesz **LPM**. Gdy usłyszysz ryk, uciekaj z oznaczonego miejsca. Nóż nie przebije skóry olbrzyma. Szukaj gwoździarki na szlaku. Po 20 sekundach zza drzew wyjdą łowcy. Trafienie od razu sprowokuje grupę. Jeśli poczekasz, sami ruszą w pościg. **E** pozwala wpłynąć na polowanie na mamuta, walkę o ogień i obronę rannego. Nie musisz zabijać olbrzymów, by dostać się do jaskini ponad 2,4 km od kapsuły.
 2. **Podziemny las.** Za skalnym łukiem czeka następne 2,4 km do przejścia. Zebrana broń zostaje z tobą. Kieruj się strzałką i szukaj ognia. Po porażce **Enter** wznawia grę od punktu kontrolnego. W pauzie **Enter** pomija bieżący szlak.
-3. **Próba sześciu fal.** Tutaj odkładasz nóż. Zebrane bronie zajmują kolejno miejsca **1–8**. **LPM** atakuje, **R** przeładowuje, **PPM** odpala zebraną Supernowę. Walcz z łowcami i ich bestiami. Zbieraj odłamki, również po drugiej i czwartej walce z bossem. **U** wydaje jeden na trzymaną broń. Do +7 zmieniają się jej wygląd i atak: szpony leczą mocniej, miecz rośnie o 60 cm, kotwa łapie drugiego wroga, pistolety rykoszetują, kauter razi szerzej, łańcuch się wydłuża, prąd przeskakuje na więcej celów, a gwoździe lecą coraz szerszym wachlarzem. **G** odbiera życie widocznym wrogom, nawet bez broni. Po osiągnięciu celu fali pokonaj jej bossa. Po trzecim zapamiętujemy twój ekwipunek i wynik do powtórki od czwartej fali. Wyjście do menu kasuje punkt kontrolny.
+3. **Oblężenie.** Tutaj odkładasz nóż. Zebrane bronie zajmują kolejno miejsca **1–8**. **LPM** atakuje, **R** przeładowuje, **PPM** odpala zebraną Supernowę. Walcz z łowcami i ich bestiami. Zbieraj odłamki, również po drugiej i czwartej walce z bossem. **U** wydaje jeden na trzymaną broń. Do +7 zmieniają się jej wygląd i atak: szpony leczą mocniej, miecz rośnie o 60 cm, kotwa łapie drugiego wroga, pistolety rykoszetują, kauter razi szerzej, łańcuch się wydłuża, prąd przeskakuje na więcej celów, a gwoździe lecą coraz szerszym wachlarzem. **G** odbiera życie widocznym wrogom, nawet bez broni. Po osiągnięciu celu fali pokonaj jej bossa. Po trzecim zapamiętujemy twój ekwipunek i wynik do powtórki od czwartej fali. Wyjście do menu kasuje punkt kontrolny.
 4. **Wyspy.** Po szóstej walce biegnij do światła. Po wyjściu z tunelu możesz latać. Wypatruj dwóch olbrzymów po bokach zamku i skrzydeł nad wyspami. Przytrzymaj **Spację**, wzleć powyżej 52 m i leć w stronę złotego znacznika. Puść klawisze, aby zawisnąć. **Shift** przyspiesza, **Ctrl** obniża lot. Wyląduj przed bramą zamku.
-5. **Wielki Potop.** Na ekranie wyniku pod zamkiem naciśnij **Enter** albo kliknij **Na ocean**. Celuj myszą w świecące oczy bestii i strzelaj harpunem (**LPM**). Amunicja się nie kończy, ale po strzale poczekaj na przeładowanie. Pancerz zatrzymuje harpun. Gdy usłyszysz ostrzeżenie, zejdź z drogi mackom (**WASD** i **Q**).
-6. **Głębia.** Po każdym starciu płyń do błękitnego światła. **Ctrl** zanurza, **Spacja** wynurza, **Shift** przyspiesza. W głębi traf w otwartą źrenicę Oka. Przed cięciem Płaszcza odpłyń w górę lub w dół. Przed Wstęgą i Dzwonem uciekaj w bok. Gdy uderza Korona, szukaj luki w fali. Po ostatnim starciu popłyń na dno.
+5. **Złoty plac.** Na ekranie wyniku pod zamkiem naciśnij **Enter** albo kliknij **Na plac**. Na dźwięk każdej z siedmiu trąb biegnij za strzałką do jasnego kręgu (**WASD**, **Shift**, unik **Q**). Gdy odliczanie dobiegnie końca, musisz być w środku. Skok poza kręgiem nie ochroni cię przed pękającą posadzką, falą uderzeniową ani ogniem. Po porażce **Enter** powtarza tylko plac.
+6. **Wielki Potop.** Po siódmej trąbie woda zalewa plac i walka na oceanie zaczyna się automatycznie. Celuj myszą w świecące oczy bestii i strzelaj harpunem (**LPM**). Amunicja się nie kończy, ale po strzale poczekaj na przeładowanie. Pancerz zatrzymuje harpun. Gdy usłyszysz ostrzeżenie, zejdź z drogi mackom (**WASD** i **Q**).
+7. **Głębia.** Po każdym starciu płyń do błękitnego światła. **Ctrl** zanurza, **Spacja** wynurza, **Shift** przyspiesza. W głębi traf w otwartą źrenicę Oka. Przed cięciem Płaszcza odpłyń w górę lub w dół. Przed Wstęgą i Dzwonem uciekaj w bok. Gdy uderza Korona, szukaj luki w fali. Po ostatnim starciu popłyń na dno.
 
    **Wyciek.** Po trafieniu pod wodą masz około 20 sekund na uszczelnienie skafandra. Przytrzymaj **R** przez 2 sekundy zamiast strzelać albo dopłyń do złotego zbiornika. W każdej podwodnej walce masz jeden. Przy wrakach też odzyskasz powietrze.
 
@@ -91,17 +96,18 @@ godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_trials.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_gravity.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_waves.gd -- --shots
+godot --headless --path . --fixed-fps 30 --script res://check_plaza.gd -- --shots
 godot --headless --path . --fixed-fps 30 --script res://check_ocean.gd -- --shots
 godot --headless --path . --fixed-fps 30 --script res://check_ocean.gd -- --shots --skip-loot
-godot --headless --path . --fixed-fps 30 --quit-after 24000 --script res://waves_replay.gd -- --shots
+godot --headless --path . --fixed-fps 30 --quit-after 27000 --script res://waves_replay.gd -- --shots
 ```
 
-Szukaj `failed=0` oraz `WAVES: won`. `check_ocean.gd` sprawdza sześć starć i zejście na dno. Wersja z `--skip-loot` omija dodatkowe bronie. Ostatni skrypt przechodzi oba szlaki z włączoną nieśmiertelnością, wyłącza ją przed pierwszą falą, leci do zamku i przechodzi na ocean. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
+Szukaj `failed=0` oraz `WAVES: won`. `check_plaza.gd` sprawdza porażkę, powtórkę i przejście przez siedem uderzeń. `check_ocean.gd` sprawdza sześć starć i zejście na dno. Wersja z `--skip-loot` omija dodatkowe bronie. Ostatni skrypt przechodzi oba szlaki z włączoną nieśmiertelnością, wyłącza ją przed pierwszą falą, leci do zamku i przez Złoty plac dociera na ocean. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
 
 Na maszynie z grafiką możesz z tej samej trasy nagrać film. Zostaw miejsce na duży plik AVI. FFmpeg jest potrzebny tylko do konwersji.
 
 ```sh
-godot --path . --fixed-fps 30 --write-movie ../runda.avi --quit-after 24000 --script res://waves_replay.gd -- --shots --film
+godot --path . --fixed-fps 30 --write-movie ../runda.avi --quit-after 27000 --script res://waves_replay.gd -- --shots --film
 ffmpeg -i ../runda.avi -c:v libx264 -pix_fmt yuv420p -crf 21 -c:a aac -movflags +faststart ../runda.mp4
 ```
 

@@ -31,7 +31,7 @@ func _play() -> void:
 	_center(FLIGHT,671,17)
 
 func _primary_label() -> String:
-	return "Na ocean" if game.state == "won" else super()
+	return "Na plac" if game.state == "won" else super()
 
 func _result() -> void:
 	_panel(Rect2(0,0,1280,720),Color(0.026,0.044,0.052,0.61))

@@ -54,6 +54,40 @@ func _gallery() -> void:
 	_press(KEY_TAB)
 	_expect(game.state == "title" and hud.menu.visible,"Ponowny Tab zamyka galerię")
 
+func _levels() -> void:
+	_press(KEY_T)
+	await _hold(0.1)
+	var hud = current_scene.hud
+	_expect(hud.levels.get_child_count() == 7 and hud.immunity.is_visible_in_tree(),"Sześć poziomów i przełącznik ochrony")
+	_expect(hud.immunity.get_global_rect().end.y < hud.back.position.y and hud.back.get_global_rect().end.y <= hud.size.y,"Widoczny powrót pod listą poziomów")
+	if OS.get_cmdline_user_args().has("--frames"):
+		if DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.ai")) != OK:
+			_expect(false,"--frames wymaga renderowania z grafiką i zapisu do .ai/")
+		else:
+			RenderingServer.force_draw(false)
+			var image := root.get_texture().get_image()
+			_expect(image != null and not image.is_empty() and image.save_png("res://.ai/menu-levels.png") == OK,"Zapis wyboru poziomu")
+	for button in hud.levels.get_children():
+		_expect(button.has_focus(),"Kolejność wyboru: " + button.text)
+		_press(KEY_DOWN)
+		await _hold(0.1)
+	_expect(hud.back.has_focus(),"Strzałka z ochrony prowadzi do powrotu")
+	_press(KEY_ENTER)
+	await _hold(0.1)
+	_expect(current_scene.state == "title" and hud.menu.get_child(1).has_focus(),"Enter wraca do wyboru poziomu w menu")
+	for route in [[3,"Oblężenie","waves"],[5,"Złoty plac","plaza"],[4,"Wielki Potop","ocean"]]:
+		_press(KEY_T)
+		await _hold(0.1)
+		hud = current_scene.hud
+		await _select(hud.immunity.get_global_rect().get_center())
+		var level: Button = hud.levels.get_child(route[0])
+		_expect(level.text == route[1],"Nazwa poziomu: " + route[1])
+		await _select(level.get_global_rect().get_center())
+		_expect(current_scene.scene_file_path == "res://%s.tscn" % route[2] and current_scene.testing and current_scene.immortal,"Kliknięcie z ochroną: " + route[1])
+		_press(KEY_ESCAPE)
+		if not await _enter(KEY_M):
+			return
+
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
 	await scene_changed
@@ -114,18 +148,11 @@ func _run() -> void:
 		if await _enter(KEY_M):
 			_expect(game.state == "title","M z pauzy wraca do menu")
 			if await _siege():
-				_expect(game.scene_file_path == "res://waves.tscn" and game.state == "play","Pominięcie obu tras prowadzi do próby fal")
+				_expect(game.scene_file_path == "res://waves.tscn" and game.state == "play","Pominięcie obu tras prowadzi do Oblężenia")
 				_press(KEY_ESCAPE)
 				await _hold(0.15)
 				await _select(game.hud.actions.get_child(1).get_global_rect().get_center())
 				_expect(current_scene.state == "title","Wyjście z jaskini przyciskiem menu")
-				_press(KEY_T)
-				await _hold(0.1)
-				hud = current_scene.hud
-				_expect(hud.levels.get_child_count() == 6 and hud.immunity.is_visible_in_tree(),"Pięć poziomów i przełącznik ochrony")
-				_expect(hud.immunity.get_global_rect().end.y < hud.back.position.y and hud.back.get_global_rect().end.y <= hud.size.y,"Widoczny powrót pod listą poziomów")
-				await _select(hud.immunity.get_global_rect().get_center())
-				await _select(hud.levels.get_child(4).get_global_rect().get_center())
-				_expect(current_scene.scene_file_path == "res://ocean.tscn" and current_scene.testing and current_scene.immortal,"Kliknięcie Wielkiego Potopu z ochroną")
+				await _levels()
 	print("CHECK_MENU: failed=",failures)
 	quit(int(failures != 0))

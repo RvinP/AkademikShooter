@@ -80,4 +80,4 @@ func _fly(delta: float) -> void:
 		sound.play("win")
 
 func _restart() -> void:
-	_continue_to(load("res://ocean.tscn").instantiate())
+	_continue_to(load("res://plaza.tscn").instantiate())

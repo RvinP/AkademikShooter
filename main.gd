@@ -76,7 +76,8 @@ const LEVELS := {
 	KEY_2: "res://descent.tscn",
 	KEY_3: "res://canopy.tscn",
 	KEY_4: "res://waves.tscn",
-	KEY_5: "res://ocean.tscn"
+	KEY_5: "res://ocean.tscn",
+	KEY_6: "res://plaza.tscn"
 }
 var immortal := false
 

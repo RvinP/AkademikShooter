@@ -72,7 +72,7 @@ func _run() -> void:
 	if await _enter(KEY_M):
 		_press(KEY_T)
 		if await _enter(KEY_4):
-			_expect(game.scene_file_path == "res://waves.tscn" and game.hole != null,"Test sześciu fal z czarną dziurą bez marszu")
+			_expect(game.scene_file_path == "res://waves.tscn" and game.hole != null,"Oblężenie z czarną dziurą bez marszu")
 			_press(KEY_ESCAPE)
 	if await _enter(KEY_M):
 		_press(KEY_T)
@@ -93,9 +93,11 @@ func _run() -> void:
 			game.player.position = game.Garden.LANDING
 			await _hold(0.15)
 			_expect(game.state == "won","Lądowanie wyświetla wynik")
-			await _select(game.hud.actions.get_child(0).get_global_rect().get_center())
+			var onward: Button = game.hud.actions.get_child(0)
+			_expect(onward.text == "Na plac" and onward.has_focus(),"Domyślna akcja po lądowaniu to Na plac")
+			await _select(onward.get_global_rect().get_center())
 			game = current_scene
-			_expect(game.scene_file_path == "res://ocean.tscn" and game.testing and game.immortal,"Przycisk pod wynikiem prowadzi na ocean z ochroną")
+			_expect(game.scene_file_path == "res://plaza.tscn" and game.state == "play" and game.testing and game.immortal,"Przycisk pod wynikiem prowadzi na Złoty plac z ochroną")
 			_press(KEY_ESCAPE)
 	if await _enter(KEY_M):
 		_press(KEY_T)

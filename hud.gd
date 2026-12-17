@@ -74,8 +74,9 @@ func setup_menu() -> void:
 	_option(levels,"Las i obozy",KEY_1)
 	_option(levels,"Jaskinia i podziemny las",KEY_2)
 	_option(levels,"Kraina nad chmurami",KEY_3)
-	_option(levels,"Próba sześciu fal",KEY_4)
+	_option(levels,"Oblężenie",KEY_4)
 	_option(levels,"Wielki Potop",KEY_5)
+	_option(levels,"Złoty plac",KEY_6)
 	immunity = _option(levels,"",KEY_I)
 	sync_immunity()
 	back = _option(self,"Wróć do menu",KEY_ESCAPE)
@@ -85,7 +86,7 @@ func _option(host: Control, title: String, key: Key) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size = Vector2(422,56)
+	button.custom_minimum_size = Vector2(422,48 if host == levels else 56)
 	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	button.add_theme_font_override("font",heavy)
 	button.add_theme_font_size_override("font_size",22)
@@ -167,9 +168,11 @@ func _levels() -> void:
 	_panel(Rect2(0,0,600,720),Color(0.018,0.029,0.035,0.90))
 	_text("TRYB TESTOWY",82,71,16,GOLD,true)
 	draw_string(title_font,Vector2(78,143),"Wybór poziomu",HORIZONTAL_ALIGNMENT_LEFT,-1,50,TEXT)
-	_text("Podczas próby sześciu fal",80,565,19,GOLD,true)
-	_text("B   Wystrzel czarną dziurę w stronę celownika.",80,592,17)
-	_text("U   Ulepsz trzymaną broń bez odłamka.",80,617,17)
+	_text("Oblężenie",80,565,17,GOLD,true)
+	_text("B   Czarna dziura",224,565,17)
+	_text("U   Ulepszenie bez odłamka",224,592,17)
+	_text("Wielki Potop",80,617,17,GOLD,true)
+	_text("B   Włącz lub wyłącz superstrzał",224,617,17)
 
 func _cover() -> void:
 	if game.state == "help":
@@ -196,17 +199,17 @@ func _help() -> void:
 	_text("Las",80,161,25,MINT,true)
 	_text("Masz tylko nóż. Unikaj ciosów olbrzymów,",80,199,19)
 	_text("aż znajdziesz gwoździarkę. E: reaguj w obozie.",80,227,19)
-	_text("Jaskinia",80,261,25,MINT,true)
-	_text("Idź za ogniem przez podziemny las. Zbieraj",80,299,19)
-	_text("broń po drodze. Za ostatnim obozem czeka",80,327,19)
-	_text("sześć fal. Po walce rusz do złotej bramy.",80,355,19)
-	_text("Podniebne wyspy",80,389,25,MINT,true)
-	_text("Wzleć nad wyspy. Puść Spację i Ctrl, by zawisnąć.",80,427,19)
-	_text("Wyląduj przed zamkiem i naciśnij Enter.",80,455,19)
-	_text("Wielki Potop",80,489,25,MINT,true)
-	_text("Zgaś oczy bestii. Nurkuj od wraku do wraku.",80,527,19)
-	_text("Wyciek? Przytrzymaj %s albo płyń do zbiornika." % Controls.label(KEY_R),80,555,19)
-	_text("Enter powtarza starcie z zebranym sprzętem.",80,583,19)
+	_text("Jaskinia i Oblężenie",80,263,25,MINT,true)
+	_text("Idź za ogniem przez podziemny las. Zbieraj broń.",80,295,19)
+	_text("Pokonaj sześć fal i rusz do złotej bramy.",80,323,19)
+	_text("Podniebne wyspy",80,359,25,MINT,true)
+	_text("Wyląduj przed zamkiem i naciśnij Enter.",80,391,19)
+	_text("Złoty plac",80,427,25,MINT,true)
+	_text("Na dźwięk każdej z siedmiu trąb biegnij za strzałką.",80,459,19)
+	_text("W chwili uderzenia stój w jasnym kręgu.",80,487,19)
+	_text("Wielki Potop",80,523,25,MINT,true)
+	_text("Celuj w oczy bestii. Nurkuj od wraku do wraku.",80,555,19)
+	_text("Wyciek? Przytrzymaj %s albo płyń do zbiornika." % Controls.label(KEY_R),80,583,19)
 	_text("Sterowanie",653,161,25,MINT,true)
 	var controls := [
 		[Controls.movement() + " / mysz","Ruch i celowanie"],
@@ -225,7 +228,9 @@ func _help() -> void:
 		_text(controls[i][0],653,199+i*37,18,GOLD,true)
 		_text(controls[i][1],820,199+i*37,18)
 	_text("T    Wybór poziomu w menu głównym",653,607,16,GOLD,true)
-	_text("W testach: I   nieśmiertelność     B   czarna dziura w próbie fal",653,634,16,DIM)
+	_text("I    Nieśmiertelność w testach",653,634,16,DIM)
+	_text("B   Oblężenie: czarna dziura. Wielki Potop: superstrzał.",653,661,16,DIM)
+	_text("     Włącz go, by jednym trafieniem w słaby punkt zabić bestię.",653,688,16,DIM)
 
 func _lab() -> void:
 	_panel(Rect2(26,26,310,142))
