@@ -13,6 +13,7 @@ var life := 0.0
 var slot: int
 var frame: Transform3D
 var start: Vector3
+var previous_tip: Vector3
 var hits := 0
 var tracing := false
 var ballistic := false
@@ -108,19 +109,12 @@ func finish() -> void:
 
 func _slash() -> void:
 	var claws := slot == Props.CLAWS
-	var radius := 0.55 if claws else 1.24
 	var color := BLOOD if claws else STEEL
+	var edge := frame.basis.z.cross(start-previous_tip).normalized() * 0.0015
 	for line in (3 if claws else 1):
-		var last: Vector3
-		for i in 17:
-			var t := i / 16.0
-			var curve := sin(t * PI)
-			var p := frame * Vector3(radius * (1.0 - 2.0 * t), 0.28 - 0.7 * t + 0.08 * line + curve * 0.11, -0.9 - curve * radius * 0.52)
-			if i:
-				var edge := frame.basis.y * (0.002 + curve * (0.009 if claws else 0.015))
-				_strip(last, p, edge * 3, Color(color, 0.22))
-				_strip(last, p, edge, color)
-			last = p
+		var offset := frame.basis.y * (line * 0.014)
+		_strip(previous_tip+offset, start+offset, edge*4, Color(color,0.12))
+		_strip(previous_tip+offset, start+offset, edge, Color(color,0.55))
 
 func _cable() -> void:
 	_strip(start, _end, frame.basis.y * 0.016, Color("5c4942"))
@@ -192,8 +186,6 @@ func advance(delta: float) -> void:
 	if slot == Props.HARPOON or slot == Props.CLAWS:
 		scale = Vector3.ONE * maxf(0.01, 1.0 - age * age)
 		position = start - start * scale
-	elif slot == Props.SWORD:
-		position = frame.basis * Vector3(-0.2, -0.1, 0) * age
 	elif slot == Props.FLAIL:
 		rotation.y = age * 2.2
 		position = frame.origin - basis * frame.origin

@@ -77,7 +77,7 @@ func _out_of_play(zombie) -> void:
 	game.swarm.spark(eye,Vector3.FORWARD)
 	game.swarm.slash(eye,Vector3.FORWARD)
 	game.swarm.strike(eye,Vector3.FORWARD,true)
-	game.swarm.bell(eye,Vector3.FORWARD)
+	game.swarm.use(game.Props.FLAIL,eye,Vector3.FORWARD,0)
 	_expect(not zombie.dead and zombie.head, "Nie można trafić przed lądowaniem")
 
 func _streams() -> void:
@@ -115,16 +115,18 @@ func _streams() -> void:
 	await _hold(0.5)
 	_expect(first.position.y > 0 and game.life == health and waiting.position == landing and game.defeated() == 55, "Przed lądowaniem nie ma ataku ani pościgu")
 	await _hold(0.2)
-	_expect(not first.arrival and first.position.y == 0 and first.position.distance_to(landing) < 1.1 and game.life < health, "Po lądowaniu ten sam zombie atakuje")
+	_expect(not first.arrival and first.position.y == 0 and first.position.distance_to(landing) < 1.1 and first.cooldown > 0 and game.life == health, "Pierwszy cios po lądowaniu trafia w ochronę po zejściu z dachu")
+	await _hold(1.05)
+	_expect(game.life < health and first.cooldown > 0, "Po wygaśnięciu ochrony ten sam zombie zadaje obrażenia")
 	swarm.spark(first.position + Vector3(0,1.63,0.4),Vector3.FORWARD)
 	_expect(first.dead and game.defeated() == 56, "Punkt za trafienie po lądowaniu")
-	await _hold(1.7)
+	await _hold(0.65)
 	_expect(_falling().size() == 5, "Kolejne grupy wyskakują w różnym tempie")
 
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
 	await scene_changed
-	if await _enter(KEY_F):
+	if await _siege():
 		_expect(game.swarm.deployed == 60 and game.swarm.living == 60, "Cała pierwsza fala rusza od razu")
 		await _crossings()
 		await _streams()

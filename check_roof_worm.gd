@@ -72,6 +72,5 @@ func _run() -> void:
 		_expect(hits.size() == count + 1 and worm.target().distance_to(eye) < 2.2, "Paszcza dosięga narożnika")
 		_expect(absf(_length() - 100.0) < 0.001, "Pełna długość w narożniku")
 	worm.free()
-	if failures == 0:
-		print("OK: 100 m, zamach, cios, unik i kontra na dachu")
-	quit(failures)
+	print("CHECK_ROOF_WORM: failed=",failures)
+	quit(int(failures != 0))

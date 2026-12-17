@@ -1,6 +1,6 @@
 # AkademikShooter • Ostatni termin
 
-Ucieknij z akademika i dotrzyj na politechnikę. Do wyboru masz kampanię, dwa tryby przetrwania i galerię postaci 3D. Gra zawiera intensywne błyski światła i sceny przemocy.
+W **Oblężeniu** uciekasz z akademika, walczysz o wioskę i stawiasz czoła tytanom w stoczni. **Student** to osobna kampania z egzaminami i wyprawą na uczelnię. Gra zawiera intensywne błyski światła i sceny przemocy.
 
 ## Uruchomienie
 
@@ -15,13 +15,13 @@ godot --headless --path . --import
 godot --path .
 ```
 
-Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/MacOS/Godot`. `godot --path . -- --campus` zaczyna od punktu kontrolnego na drugim poziomie. Naciśnij **Enter**, żeby ruszyć. `godot --path . -- --local` włącza prostsze modele zamiast domyślnych Hero. Obie opcje można łączyć po `--`.
+Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/MacOS/Godot`. `godot --path . -- --campus` zaczyna od punktu kontrolnego na drugim poziomie trybu Student. Naciśnij **Enter**, żeby ruszyć. `godot --path . -- --local` włącza prostsze modele zamiast domyślnych Hero. Obie opcje można łączyć po `--`.
 
 ## Menu
 
-**Enter** uruchamia kampanię, **N** Nocną listę, **F** Oblężenie, a **Tab** galerię. Sprzęt i ulepszenia nie przechodzą między trybami.
+Kliknij opcję albo wybierz ją strzałkami i zatwierdź **Enterem**. **Nowa gra** (**F**) uruchamia Oblężenie, **F1** otwiera pomoc, **K** kampanię Student, **Tab** galerię. Sprzęt nie przechodzi między trybami.
 
-### Ostatni termin
+### Student
 
 Noc w akademiku. Zdobądź klucz, zalicz trzy egzaminy i zdąż na Politechnikę, zanim dopadnie Cię dziekan. Dwa poziomy po cztery minuty.
 
@@ -34,27 +34,40 @@ Noc w akademiku. Zdobądź klucz, zalicz trzy egzaminy i zdąż na Politechnikę
 
 To fikcyjna uczelnia z motywami [Gmachu Głównego PG](https://pg.edu.pl/biblioteka-pg/kultura-i-edukacja/spacery-historyczne/spacery-historyczne-opisy-miejsc), nie model geodezyjny. Pola galerii, część okładzin, ławki, donice i rumowisko można rozbić. Obrys budynku pozostaje stały.
 
-### Nocna lista
-
-W menu naciśnij **N**, żeby zagrać w osobną rundę na kampusie. Od startu ściga Cię 240 nieumarłych. Przebiegnij przez główne wejście, zbierz **trzy złote pieczęcie** na dziedzińcu i wróć do bramy, przy której zaczynasz. Strzałka pokazuje drogę. Nie musisz pokonać całej hordy. W tej rundzie widać krew i odpadające części ciał.
-
-- **WASD** i mysz: ruch i widok. **Shift**: sprint. **Spacja**: skok. W locie możesz skręcać i przyspieszać. Obserwuj znaki demonów i przeskakuj falę dźwiękową.
-- **Q**: unik o około 3 m w kierunku **WASD**, bez kierunku — w przód. Działa też w powietrzu. Przy celowniku widać, kiedy możesz powtórzyć ruch (co 1,5 s). Podczas uniku nadal można oberwać.
-- Przedmioty zbierasz w biegu. Wybierz zebrany sprzęt klawiszami **1–4** i użyj **LPM**. **1**: łom, każdy kolejny skraca przerwę między zamachami. **2**: Miecz widmowy trafia wielu nieumarłych jednym łukiem. **3**: Gwiazdy przeskakują między celami. **4**: Karabin iskrowy, przytrzymaj **LPM**, by podtrzymać strumień magicznych iskier.
-- **PPM**: Supernowa odpędza hordę wokół Ciebie i zużywa jeden ładunek. Apteczka przywraca do 50 punktów kondycji.
-- **Esc** wstrzymuje i wznawia rundę. Po wygranej lub porażce **Enter** zaczyna ją od nowa. **M** w pauzie lub po rundzie wraca do menu.
-
 ### Oblężenie
 
-W menu naciśnij **F**. Najpierw przebij się przez akademik, potem przez plac i dziedziniec politechniki. Na każdej mapie pierwszą falę zaczyna **60 zombie**. Pokonaj **20**, by ruszyło kolejnych **80**. Pokonaj jeszcze **35**, a dołączy **100**. Po **50** kolejnych pokonanych zapali się brama. Dobiegnij do niej, zanim dopadną Cię pozostali. Nie ma limitu czasu. Licznik zeruje się z każdą falą, nawet po dużym wybuchu.
+**Akt 0: Przed świtem.** Po otwarciu kapsuły wyjdź na polanę (**W**). W lesie o wymiarach 160 × 160 metrów wypatruj trzech olbrzymów. Po 20 sekundach od wyjścia usłyszysz biegnących ludzi. Nikt tu nie atakuje. Gdy Cię otoczą, naciśnij **E**, by wrócić do akademika. **Esc**, potem **Enter** pomija prolog.
 
-Z parteru od razu możesz wybiec **na podwórze między blokami** i wrócić do środka. Brama na politechnikę stoi po drugiej stronie podwórza. Od drugiej fali obserwuj okna na piętrach: część hordy wyskakuje z nich prosto na plac.
+Wybierz **Nowa gra**. W akademiku urządzonym w dawnym szpitalu przetrwaj trzy fale. Drugie trzy czekają w **Dark Village**, wśród domów i wysokich traw pod pałacami. Każda fala dodaje nowy rodzaj zombie. Gdy osiągniesz próg zabójstw, pojawi się boss. Dopóki żyje, nie przejdziesz dalej. Ocalałe zombie nadal Cię ścigają, ale nadwyżka zabitych nie przechodzi na następną falę.
+
+**WASD** i mysz: ruch i widok. **Shift**: sprint. **Spacja**: skok. **Q**: unik o 3 m w kierunku ruchu lub w przód. Działa też w powietrzu, ale nie chroni przed obrażeniami. Łuk przy celowniku odmierza 1,5 s do kolejnego uniku.
+
+| Fala | Nowe zombie | Próg | Zagrożenie |
+| --- | ---: | ---: | --- |
+| 1 | 60 | 20 | Rzeźnik pluje kwasem. Uskocz, gdy unosi tasak. |
+| 2 | 80 | 35 | Stumetrowy robak forsuje okno i ścianę, a kolcami odcina odwrót. W połowie walki trafisz na dach. Po ryku zejdź z krwawego śladu i uderz w gardziel. Jeśli nie masz harpuna, leży na wprost. |
+| 3 | 100 | 50 | Na ścianach rosną żywe narośla. Unikaj ich ataków. Po walce biegnij przez podwórze do bramy. |
+| 4 | 120 | 55 | Taran szarżuje. Odskocz w bok. |
+| 5 | 140 | 60 | Dzwonnik wywołuje falę uderzeniową. |
+| 6 | 160 | 70 | Tkaczka zamyka drogi odwrotu. |
+
+Układ pokoi zmienia się między rozgrywkami. W obu skrzydłach schody prowadzą na piętro z zapasami. Z parteru możesz od razu wybiec na podwórze. Po drugiej stronie jest brama do wsi. Od drugiej fali obserwuj okna: część hordy wyskakuje z nich prosto na plac.
 
 Na końcu głównego korytarza podnieś **runę**. Podejdź do popękanej ściany po lewej lub prawej stronie wyjścia, spójrz na nią i naciśnij **E**. Przez wyłom możesz uciec, ale zombie też skorzystają ze skrótu. Runa nie jest potrzebna do otwarcia bramy.
 
-Sterowanie i sprzęt **1–4** jak w „Nocnej liście”. Szukaj też trzech artefaktów. **5** — Pryzmat razi wachlarzem światła przed Tobą. **6** — Dzwon działa we wszystkich kierunkach z bliska. **7** — Kometa wybucha wśród nieumarłych po trafieniu. W akademiku zajrzyj po Dzwon i Kometę do bocznych skrzydeł. Naciśnij **LPM**, by użyć wybranego artefaktu. Dolny pasek pokazuje, kiedy znów będzie gotowy.
+Pierwsza podniesiona broń dostaje **1**, następna **2** i tak dalej do **8**. Duplikat nie zajmuje kolejnego miejsca. Numerację podejrzysz w pauzie (**Esc**). Trafienie w głowę zabija, utrata ręki osłabia atak, a nogi spowalnia pościg.
 
-Na kampus przenosisz sprzęt i niewykorzystane ładunki. Kondycja wraca do 100. Po porażce **Enter** powtarza bieżącą mapę z jej początkowym wyposażeniem. Punkt kontrolny działa tylko w tym biegu: **M** z pauzy lub wyniku wraca do menu i porzuca postęp. Po wygranej **Enter** zaczyna od akademika.
+- **Szpony strzygi** przywracają 4 punkty życia przy trafieniu. **Miecz kręgowy** zaczyna od 2,4 m. Każda kopia wydłuża cięcie o 60 cm, aż do 6,6 m na +7. Szukaj ostrzy także na piętrze i we wsi.
+- **Harpun katowski** przyciąga ofiarę, **korbacz cierni** omiata również tył. **Miech żaru** razi wachlarzem ognia, a **cewka burzowa** przerzuca wyładowanie między przeciwnikami.
+- **Bliźniacze pistolety** strzelają na przemian, kiedy trzymasz **LPM**. **Palownik** przebija cele w jednej linii. Kopie i zielone skrzynki dają zapas amunicji. **R** przeładowuje.
+
+**LPM** używa wybranej broni. **PPM** zużywa ładunek Supernowej. Apteczka przywraca do 50 punktów kondycji.
+
+Do wsi przenosisz sprzęt w tej samej kolejności, amunicję i ładunki. Po szóstej walce przejdź przez bramę do **stoczni**. Wybierz jedną broń: **1** Iglica przebija cele, **2** Rój razi grupy, **3** Burznik szybko powtarza wyładowania. Dopiero wtedy zaczyna się osiem sekund na dobiegnięcie po buty antygrawitacyjne. Po tym czasie tytani ruszą, ale buty nadal da się podnieść. Przytrzymaj **Spację** i w locie celuj w świecące rdzenie. Po 24 tytanach zmierzysz się z dwoma większymi władcami.
+
+Po pokonaniu obu władców zaczyna się **Wielki Potop**. Wynik jest już Twój. Możesz obejrzeć finał, zacząć nową grę **Enterem** albo wrócić do menu klawiszem **M**.
+
+**Esc** otwiera pauzę i wznawia grę. Z pauzy lub wyniku **M** wraca do menu i porzuca postęp, a **X** zamyka grę. Te same przyciski działają myszą. Na ekranie wyniku także **Esc** wraca do menu. W menu głównym **Esc** zamyka grę. Po porażce **Enter** powtarza bieżącą mapę z jej początkowym wyposażeniem. W stoczni możesz ponownie wybrać broń.
 
 ### Jak porównać dwie wersje postaci
 
@@ -103,11 +116,10 @@ Po imporcie zasobów uruchom poniższe scenariusze, następnie powtórz kampani�
 ```sh
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://replay.gd -- --shots
-godot --headless --path . --fixed-fps 30 --quit-after 9000 --script res://horde_replay.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 9000 --script res://waves_replay.gd -- --shots
 ```
 
-Pierwszy skrypt sprawdza m.in. blokady, egzaminy, pauzę i porażki. Drugi przechodzi kampanię przez symulację klawiszy i myszy. Trzeci tak samo przechodzi sześć fal „Oblężenia”. Szukaj `CHECK: failed=0`, `REPLAY: won` i `WAVES: won` z `failed=0`. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
+Pierwszy skrypt sprawdza m.in. blokady, egzaminy, pauzę i porażki. Drugi przechodzi kampanię przez symulację klawiszy i myszy. Trzeci przechodzi sześć fal Oblężenia i finał w stoczni. Szukaj `CHECK: failed=0`, `REPLAY: won` i `WAVES: won` z `failed=0`. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
 
 Na maszynie z grafiką możesz z tej samej trasy nagrać film. Zostaw miejsce na duży plik AVI. FFmpeg jest potrzebny tylko do konwersji.
 

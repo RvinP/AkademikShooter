@@ -9,12 +9,26 @@ const RED := Color("ff8868")
 var game
 var font := ThemeDB.fallback_font
 var heavy := FontVariation.new()
+var menu: VBoxContainer
+var back: Button
+var actions: HBoxContainer
+var tape := ShaderMaterial.new()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	heavy.base_font = font
 	heavy.variation_embolden = 1.15
+	tape.shader = preload("res://vhs.gdshader")
+	overlay(tape)
+
+func overlay(effect: ShaderMaterial) -> void:
+	var frame := ColorRect.new()
+	frame.mouse_filter = MOUSE_FILTER_IGNORE
+	frame.material = effect
+	frame.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	get_parent().add_child(frame)
+	get_parent().move_child(frame,get_index())
 
 func _text(value: String, x: float, y: float, size := 18, color := TEXT, bold := false) -> void:
 	var face: Font = heavy if bold else font
@@ -34,32 +48,123 @@ func _draw() -> void:
 	match game.state:
 		"play": _play()
 		"lab": _lab()
-		"title": _cover()
+		"title", "help": _cover()
 		_: _result()
+
+func setup_menu() -> void:
+	menu = VBoxContainer.new()
+	menu.position = Vector2(59,221)
+	menu.add_theme_constant_override("separation",7)
+	add_child(menu)
+	_option(menu,"Nowa gra",KEY_F)
+	_option(menu,"Pomoc",KEY_F1)
+	_option(menu,"Student",KEY_K)
+	_option(menu,"Galeria postaci",KEY_TAB)
+	_option(menu,"Wyjdź",KEY_ESCAPE)
+	back = _option(self,"Wróć do menu",KEY_ESCAPE)
+	back.position = Vector2(59,596)
+	back.hide()
+
+func _option(host: Control, title: String, key: Key) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size = Vector2(422,56)
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	button.add_theme_font_override("font",heavy)
+	button.add_theme_font_size_override("font_size",22)
+	var plain := StyleBoxFlat.new()
+	plain.content_margin_left = 22
+	plain.bg_color = Color(0.13,0.2,0.21,0.46)
+	var active := plain.duplicate() as StyleBoxFlat
+	active.bg_color = Color(0.19,0.25,0.24,0.97)
+	active.border_width_left = 4
+	active.border_color = GOLD
+	button.add_theme_stylebox_override("normal",plain)
+	button.add_theme_color_override("font_color",TEXT)
+	for mode in ["focus","hover","pressed","hover_pressed"]:
+		button.add_theme_stylebox_override(mode,active)
+		button.add_theme_color_override("font_" + mode + "_color",GOLD)
+	var hint := Label.new()
+	hint.text = "ESC" if key == KEY_ESCAPE else OS.get_keycode_string(key).to_upper()
+	hint.add_theme_color_override("font_color",DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.mouse_filter = MOUSE_FILTER_IGNORE
+	button.add_child(hint)
+	hint.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	hint.offset_right = -21
+	button.pressed.connect(game.menu_action.bind(key))
+	button.mouse_entered.connect(button.grab_focus)
+	host.add_child(button)
+	return button
+
+func sync_actions() -> void:
+	if actions:
+		actions.hide()
+		actions.queue_free()
+		actions = null
+	if game.state not in ["pause","lost","won"]:
+		return
+	actions = HBoxContainer.new()
+	actions.add_theme_constant_override("separation",12)
+	add_child(actions)
+	var primary: Button
+	if game.state == "pause":
+		primary = _pause_actions()
+	else:
+		primary = _option(actions,"Powtórz poziom" if game.state == "lost" else "Nowa gra",KEY_ENTER)
+	_option(actions,"Wróć do menu",KEY_M)
+	_option(actions,"Wyjdź z gry",KEY_X)
+	for button: Button in actions.get_children():
+		button.custom_minimum_size.x = 280
+	actions.position = Vector2((1280-actions.get_combined_minimum_size().x)/2,585 if game.state == "pause" else 462)
+	primary.grab_focus()
+
+func _pause_actions() -> Button:
+	return _option(actions,"Wznów",KEY_ESCAPE)
+
+func sync_menu() -> void:
+	var from_help := back.visible
+	menu.visible = game.state == "title"
+	sync_actions()
+	back.visible = game.state in ["help","lab"]
+	if game.state == "lab":
+		back.text = "Wróć"
+		back.position = Vector2(26,555)
+		back.custom_minimum_size.x = 220
+		back.size.x = 220
+	elif back.visible:
+		back.text = "Wróć do menu"
+		back.position = Vector2(59,596)
+		back.custom_minimum_size.x = 422
+		back.grab_focus()
+	elif menu.visible:
+		menu.get_child(1 if from_help else 0).grab_focus()
 
 func _cover() -> void:
 	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(601,0),Vector2(528,720),Vector2(0,720)]), PackedColorArray([INK]))
-	_text("AKADEMIK   /   KAMPANIA I TRYBY PRZETRWANIA", 59, 57, 17, MINT, true)
-	_text("Ostatni termin", 54, 140, 62, TEXT, true)
-	_text("Akademik i politechnika. Po 4 minuty na etap.", 59, 195, 20, GOLD)
-	_text("Weź klucz z żółtej skrzynki w pokoju 217.", 59, 254, 20)
-	_text("Włącz prąd w 218 i otwórz salę.", 59, 288, 20)
-	_text("Zalicz egzaminy i pokonaj bestię.", 59, 322, 20)
-	_text("WASD    ruch       Shift    bieg       Mysz    widok", 59, 393, 17, DIM)
-	_text("E    użyj        F    rozbij        R    przeładuj", 59, 425, 17, DIM)
-	_text("1    aparat       2    projektor       LPM    błysk", 59, 457, 17, DIM)
-	_text("H    Zmień modele     /     " + ("Ludo Hero" if game.Figure.hero else "Lokalne 3D"), 59, 492, 17, MINT, true)
-	_panel(Rect2(59,514,424,2), GOLD)
-	_text("ENTER", 59, 552, 21, GOLD, true)
-	_text("Rozpocznij kampanię", 167, 552, 22, GOLD, true)
-	_text("F", 59, 589, 21, MINT, true)
-	_text("Oblężenie   /   2 mapy, 6 fal", 167, 589, 20, MINT, true)
-	_text("N", 59, 624, 20, MINT, true)
-	_text("Nocna lista   /   240 nieumarłych", 167, 624, 19, MINT, true)
-	_text("TAB", 59, 659, 17)
-	_text("Obejrzyj postacie", 167, 659, 17)
-	_text("ESC", 59, 690, 16, DIM)
-	_text("Wyjdź", 167, 690, 16, DIM)
+	if game.state == "help":
+		_help()
+		return
+	_text("Ostatni termin",54,114,62,TEXT,true)
+	_text("Oblężenie",59,165,23,MINT,true)
+	_text("Prolog   /   Akademik   /   Dark Village   /   Stocznia",59,195,17,DIM)
+	_text("↑  ↓   Wybierz",59,658,16,DIM)
+	_text("Enter   Zatwierdź",317,658,16,DIM)
+
+func _help() -> void:
+	_text("Pomoc",55,90,52,TEXT,true)
+	_text("Oblężenie",59,149,25,MINT,true)
+	_text("Wyjdź z kapsuły. Gdy otoczą Cię ludzie,",59,187,19)
+	_text("naciśnij E, żeby wrócić do akademika.",59,215,19)
+	_text("Zbieraj broń w biegu. Po trzecim bossie",59,257,19)
+	_text("ruszaj do wsi, po szóstym do stoczni.",59,285,19)
+	_panel(Rect2(59,316,422,1),DIM)
+	var controls := [["WASD / mysz","Ruch i celowanie"],["Shift / Spacja / Q","Sprint, skok i unik"],["LPM / PPM","Atak i Supernowa"],["R / E","Przeładuj lub użyj runy"],["Esc / M","Pauza, potem wyjście do menu"]]
+	for i in controls.size():
+		_text(controls[i][0],59,361+i*43,17,GOLD,true)
+		_text(controls[i][1],228,361+i*43,17)
 
 func _lab() -> void:
 	_panel(Rect2(26,26,310,142))
@@ -163,10 +268,8 @@ func _result() -> void:
 		_center("WASD   ruch       Shift   bieg       E   użyj       F   rozbij       R   przeładuj", 323, 21)
 		_center("LPM   błysk          1   aparat do 14 m          2   projektor do 6,5 m", 365, 21)
 		_center("3   Supernowa     /     Rozbij świetlne pola i unikaj kul." if game.finals else "Zostań przy terminalu przez 4 s. Po przerwie wznów egzamin klawiszem E.", 424, 20)
-		_center("ESC   Wznów rundę          TAB   Obejrzyj postacie", 512, 22, GOLD)
+		_center("Tab   Obejrzyj postacie", 512, 22, GOLD)
 	else:
 		var title := "Sesja za Tobą!" if game.state == "won" else ("Koniec czasu" if game.life else "Dopadli cię")
 		_center(title, 277, 59, MINT if game.state == "won" else RED)
 		_center("Czas   %.1f s          Egzaminy   %d / %d          Błyski   %d          Zatrzymania   %d" % [game.first_time + game.round_time,game.passed.size(),game.EXAMS.size(),game.uses,game.stunned_count], 364, 23)
-		var restart := "Powtórz poziom 2" if game.finals and game.state == "lost" else "Od nowa"
-		_center("ENTER   %s             ESC   Wyjdź" % restart, 483, 22, GOLD)

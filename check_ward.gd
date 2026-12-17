@@ -48,8 +48,8 @@ func _layout(seed_value: int) -> PackedInt32Array:
 		_lane(dorm, query, weapon, weapon + Vector3.BACK * 12)
 		for supply: Vector3 in [weapon, weapon + Vector3.RIGHT * side * 3, weapon + Vector3.BACK * 12]:
 			var steps := routes.distance[routes.cell(supply)]
-			var offset: Vector3 = (Waves.DORM.start - supply).abs()
-			_expect(absf(steps * Routes.CELL - (offset.x + offset.z)) < Routes.CELL, "Bezpośrednie dojście do zapasów %s" % supply)
+			var via_hall: float = Waves.DORM.start.z + absf(supply.x) + supply.z
+			_expect(steps * Routes.CELL <= via_hall + Routes.CELL, "Droga do zapasów nie dłuższa niż przez hol %s" % supply)
 			print("CHECK_WARD: ", supply, " | route=", steps * Routes.CELL, " m")
 		for x in [4.5, 7.5]:
 			for z in [-8, 5, 11]:

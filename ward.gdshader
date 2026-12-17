@@ -90,7 +90,20 @@ void fragment() {
 		float edge = smoothstep(0.305, 0.35, chips);
 		float peel = smoothstep(0.34, 0.37, chips);
 		c *= 0.94 + 0.27 * stain - 0.34 * damp + 0.16 * runoff - 0.35 * edge;
-		c = mix(c, vec3(0.49, 0.445, 0.368) * (0.92 + fleck * 0.6 + grit * 0.4 - 0.46 * damp), peel);
+		vec3 plaster = mix(vec3(0.49, 0.423, 0.354), vec3(0.32, 0.136, 0.073), smoothstep(0.3, 0.52, chips + runoff * 0.46));
+		c = mix(c, plaster * (0.92 + fleck * 0.6 + grit * 0.4 - 0.46 * damp), peel);
+		if (abs(vertical) < 0.15 && height < 4.7) {
+			float mark = height + 0.19 * stain;
+			float rust = smoothstep(0.13, 0.39, runoff + stain * 0.6);
+			float rail = 1.0 - smoothstep(0.01, 0.53, abs(mark - 1.28) + min(0.0, runoff));
+			c = mix(c, vec3(0.40, 0.155, 0.063) * (1.0 + fleck), rust * rail * 0.85);
+			float impact = noise_at(UV * vec2(0.63, 1.04) + world.xz * 0.34 + 70.0);
+			float hit = impact * 0.98 + stain * 0.33 - abs(mark - 1.46) * 0.17;
+			float drip = noise_at(vec2(UV.x * 67.0, UV.y * 0.53));
+			float rivulet = max(drip - 0.17, 0.0) * (1.0 - smoothstep(1.1, 2.16, mark));
+			blood = smoothstep(0.242, 0.294, hit + rivulet * 0.81 + fleck * 0.18 + grit * 0.06);
+			blood = max(blood, spatter(UV, fleck, grit) * smoothstep(-0.01, 0.17, hit));
+		}
 		c *= (0.54 + 0.46 * smoothstep(0.0, 0.37, height)) * (1.0 - 0.37 * smoothstep(3.55, 4.8, height));
 		rough = mix(height < 1.37 ? 0.67 : 0.86, 0.98, peel);
 		if (vertical < -0.99 && height >= 3.3 && height <= 4.81) {

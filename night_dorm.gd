@@ -1,8 +1,10 @@
 extends "res://ward_gallery.gd"
 
-const AMBER := 0xffb556
-const ICE := 0x7bcfee
-const EXIT := 0x66f6be
+const Scenery = preload("res://ward_scenery.gd")
+const AMBER := 0xf2bc73
+const ICE := 0x92c6cb
+const EXIT := 0x8cdfb7
+const ALARM := 0xff3926
 const BOUNDS := Rect2(-55.5, -47.25, 111, 121.5)
 const GATE := Vector3(0, 0, -43)
 const RUNE := Vector3(0, 0, -17)
@@ -368,10 +370,10 @@ func _gurney(x: float, z: float, occupied := false) -> void:
 
 func _annex(side: int) -> void:
 	var tint := AMBER if side < 0 else ICE
-	var title := "MIECZ CIĘŻKI" if side < 0 else "KARABIN PRECYZYJNY"
+	var title := "MIECZ KRĘGOWY" if side < 0 else "PISTOLETY"
 	var direction := "←   " + title if side < 0 else title + "   →"
 	_sign(Vector3(side * 6, 2.18, -1.88), direction, tint, 0, 4.88)
-	_sign(Vector3(side * 1.48, 3.14, 5.9), "←   MIECZ" if side < 0 else "KARABIN   →", tint, 0, 2.92)
+	_sign(Vector3(side * 1.48, 3.14, 5.9), "←   MIECZ" if side < 0 else "PISTOLETY   →", tint, 0, 2.92)
 	for x in [0.42, 2.5]:
 		_rod(self, Vector3(side * x, 3.45, 5.9), Vector3(side * x, HEIGHT, 5.9), 0.019, INK)
 	for x: int in [18, 32, 40]:
@@ -379,7 +381,7 @@ func _annex(side: int) -> void:
 		_partition(gate, 0, 0.32, 5.8, true)
 		for edge in [-1, 1]:
 			_partition(gate, edge * 2.44, 0.32, 1.08)
-		_sign(Vector3(gate - side * 0.16, 3.39, 0), title if x == 32 else ("A   /   OBSERWACJA" if side < 0 else "B   /   IZOLATKI"), tint, -side * PI / 2, 4.65)
+		_sign(Vector3(gate - side * 0.16, 3.39, 0), "PALOWNIK" if x == 32 else ("A   /   OBSERWACJA" if side < 0 else "B   /   IZOLATKI"), tint, -side * PI / 2, 4.65)
 		_sign(Vector3(gate + side * 0.16, 3.39, 0), "↑   HOL GŁÓWNY", EXIT, side * PI / 2, 4.2)
 	for edge: int in [-1, 1]:
 		for offset: float in [33.78, 38.22]:
@@ -391,7 +393,7 @@ func _annex(side: int) -> void:
 		_fluorescent(side * x, 0, ALARM if x == 26 else tint)
 	for z in [-17, -8, 9, 17, 26, 37, 46, 55, 66]:
 		if z < 13:
-			_fluorescent(side * 36,z,0xb2d9ed if z % 3 else 0xffc478)
+			_fluorescent(side * 36,z,ALARM if z == -8 else 0xb2d9ed)
 		_window(Vector3(side * 55, 1.77, z), -side * PI / 2)
 	_growth(Vector3(side * 33.71, 1.83, -2.78), 0, 0.71)
 	for z in [-12, 22, 52]:

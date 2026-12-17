@@ -107,6 +107,7 @@ func _ready() -> void:
 	add_child(layer)
 	layer.add_child(hud)
 	hud.game = self
+	hud.setup_menu()
 	_show_model(0)
 	_set_state("title")
 	if OS.get_cmdline_user_args().has("--campus"):
@@ -179,7 +180,7 @@ func _turn_model(angle: float, delta := 0.0) -> void:
 	hud.queue_redraw()
 
 func _frame_model() -> void:
-	var title := state == "title"
+	var title := state in ["title", "help"]
 	var distance: float = 2.5 if title else [1.36, 3.2, 6.0][distance_index]
 	gallery.position = Vector3(0, 1.56, 21 if finals else 6.3)
 	gallery.fov = 51 if title else 45
@@ -194,7 +195,8 @@ func _frame_model() -> void:
 func _set_state(next: String) -> void:
 	state = next
 	action = 0
-	var show_model := state in ["title", "lab"]
+	hud.sync_menu()
+	var show_model := state in ["title", "help", "lab"]
 	model.visible = show_model
 	crowd.visible = not show_model
 	gear.visible = not show_model
@@ -212,6 +214,44 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play" and not OS.get_cmdline_user_args().has("--shots"):
 		_set_state("pause")
 
+func _input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE or (state == "title" and event.keycode == KEY_TAB):
+		get_viewport().set_input_as_handled()
+		menu_action(event.keycode)
+
+func menu_action(key: Key) -> void:
+	if state in ["help","lab"]:
+		if key == KEY_ESCAPE:
+			_set_state(previous if state == "lab" else "title")
+		return
+	if state == "play":
+		if key == KEY_ESCAPE:
+			_set_state("pause")
+		return
+	if state != "title":
+		if key == KEY_X:
+			get_tree().quit()
+		elif key == KEY_M or (key == KEY_ESCAPE and state != "pause"):
+			get_tree().change_scene_to_file("res://main.tscn")
+		elif key in [KEY_ESCAPE,KEY_ENTER] and state == "pause":
+			_set_state("play")
+		elif key == KEY_ENTER:
+			if finals and state == "lost":
+				_enter_campus()
+			else:
+				get_tree().reload_current_scene()
+		return
+	match key:
+		KEY_F: get_tree().change_scene_to_file("res://prologue.tscn")
+		KEY_F1: _set_state("help")
+		KEY_K: _set_state("play")
+		KEY_TAB:
+			previous = "title"
+			_set_state("lab")
+		KEY_ESCAPE: get_tree().quit()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and state == "lab":
 		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -226,16 +266,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if state == "play":
 			action = MOUSE_BUTTON_LEFT
-		elif state in ["title", "pause"]:
-			_set_state("play")
 		return
 	if not event is InputEventKey:
 		return
 	var key: int = event.keycode
-	if key == KEY_F and state == "title":
-		get_tree().change_scene_to_file("res://waves.tscn")
-	elif key == KEY_N and state == "title":
-		get_tree().change_scene_to_file("res://night.tscn")
+	if state == "help" or (state == "title" and key != KEY_H):
+		menu_action(key)
 	elif key == KEY_H and (state == "title" or (state == "lab" and previous == "title")):
 		Figure.hero = not Figure.hero
 		for actor in actors:
@@ -244,7 +280,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		model.load_visual()
 		_frame_model()
 		hud.queue_redraw()
-	elif key == KEY_TAB or (state == "lab" and key == KEY_ESCAPE):
+	elif key == KEY_TAB:
 		if state == "lab":
 			_set_state(previous)
 		else:
@@ -260,25 +296,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE: moving = not moving
 		_frame_model()
 		hud.queue_redraw()
-	elif key == KEY_ESCAPE:
-		if state == "play":
-			_set_state("pause")
-		elif state == "pause":
-			_set_state("play")
-		else:
-			get_tree().quit()
-	elif key == KEY_ENTER and state in ["title", "pause"]:
-		_set_state("play")
-	elif key == KEY_ENTER and state in ["won", "lost"]:
-		if finals and state == "lost":
-			_enter_campus()
-		else:
-			get_tree().reload_current_scene()
+	elif state != "play":
+		menu_action(key)
 	elif state == "play" and key in [KEY_E, KEY_F, KEY_R, KEY_1, KEY_2, KEY_3]:
 		action = key
 
 func _physics_process(delta: float) -> void:
-	if state == "title":
+	if state in ["title", "help"]:
 		model.pose(delta, gallery.position, false)
 		return
 	if state == "lab":

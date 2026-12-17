@@ -18,10 +18,13 @@ var _blockers := PackedInt32Array()
 var _links: Array[PackedInt32Array] = []
 var _nearby: Array[Array] = []
 var _solids: Array[AABB] = []
+var _inclines: Dictionary[AABB,CollisionShape3D] = {}
 var _columns: Dictionary[int, Array] = {}
 var _rows: Dictionary[int, Array] = {}
 var _goal := -1
+var _second := -1
 var _last_player := Vector3.INF
+var _alternate := Vector3.INF
 
 func _init(campus: Node3D, bounds := CAMPUS) -> void:
 	_origin = Vector3(bounds.position.x, 0, bounds.position.y)
@@ -44,7 +47,10 @@ func _init(campus: Node3D, bounds := CAMPUS) -> void:
 			_blockers[i] = int(x == 0 or x == _width - 1 or z == 0 or z == _height - 1)
 	for collision: CollisionShape3D in campus.find_children("*", "CollisionShape3D", true, false):
 		var box: BoxShape3D = collision.shape
-		_set_solid(collision.global_transform * AABB(-box.size * 0.5, box.size), true)
+		var bounds_3d := collision.global_transform * AABB(-box.size * 0.5,box.size)
+		if not collision.global_basis.y.is_equal_approx(Vector3.UP):
+			_inclines[bounds_3d] = collision
+		_set_solid(bounds_3d,true)
 	for i in size:
 		if not _blockers[i]:
 			_connect_cell(i, false)
@@ -111,10 +117,21 @@ func cell(p: Vector3) -> int:
 	var z := clampi(roundi((p.z - _origin.z) / CELL), 1, _height - 2)
 	return x + _width * z
 
-func chase(player: Vector3) -> void:
-	if player == _last_player:
+func chase_ground(player: Vector3) -> void:
+	if _second < 0:
+		chase(player)
+
+func chase(player: Vector3, alternate := Vector3.INF) -> void:
+	if player == _last_player and alternate == _alternate:
 		return
 	_last_player = player
+	_alternate = alternate
+	var goal := _approach_cell(player)
+	var second := _approach_cell(alternate) if alternate.is_finite() else -1
+	if _goal != goal or _second != second:
+		_flood(goal,second)
+
+func _approach_cell(player: Vector3) -> int:
 	var goal := cell(player)
 	if distance[goal] < 0:
 		var center := Vector2i(goal % _width, floori(float(goal) / _width))
@@ -123,15 +140,19 @@ func chase(player: Vector3) -> void:
 		goal = _approach(player, local, player.y * player.y + (LOCAL_RADIUS * CELL) ** 2)
 		if goal < 0:
 			goal = _approach(player, grid, INF)
-	if _goal != goal:
-		_flood(goal)
+	return goal
 
-func _flood(goal: int) -> void:
+func _flood(goal: int, second := -1) -> void:
 	_goal = goal
+	_second = second
 	distance.fill(-1)
 	distance[goal] = 0
 	_queue[0] = goal
 	var count := 1
+	if second >= 0 and second != goal:
+		distance[second] = 0
+		_queue[1] = second
+		count += 1
 	var cursor := 0
 	while cursor < count:
 		var current := _queue[cursor]
@@ -185,6 +206,8 @@ func towards(p: Vector3, player: Vector3) -> Vector3:
 				best = points[neighbor].distance_squared_to(p)
 		i = nearest
 	if distance[i] <= 1 or (distance[i] == 2 and _nearby[i].is_empty()):
+		if _second >= 0:
+			return _last_player if p.distance_squared_to(_last_player) < p.distance_squared_to(_alternate) else _alternate
 		return player
 	var step := 0
 	for offset in _sides:
@@ -223,11 +246,18 @@ func _candidates(a: Vector3, b: Vector3) -> Array:
 		return _rows.get(z, EMPTY)
 	return _solids
 
+func _incline_hit(shape: CollisionShape3D, a: Vector3, b: Vector3) -> Variant:
+	var size: Vector3 = shape.shape.size
+	var hit = AABB(-size*0.5,size).intersects_segment(shape.to_local(a),shape.to_local(b))
+	return shape.to_global(hit) if hit != null else null
+
 func landing(start: Vector3, end: Vector3) -> Vector3:
 	var floor_start := Vector3(start.x, 0.18, start.z)
 	var floor_end := Vector3(end.x, 0.18, end.z)
 	for solid: AABB in _candidates(floor_start, floor_end):
 		var hit = solid.intersects_segment(floor_start, floor_end)
+		if hit != null and _inclines.has(solid):
+			hit = _incline_hit(_inclines[solid],floor_start,floor_end)
 		if hit != null:
 			floor_end = hit.move_toward(floor_start, 0.22)
 	floor_end.y = end.y
@@ -236,5 +266,6 @@ func landing(start: Vector3, end: Vector3) -> Vector3:
 func clear(a: Vector3, b: Vector3) -> bool:
 	for solid: AABB in _candidates(a, b):
 		if solid.intersects_segment(a, b) != null:
-			return false
+			if not _inclines.has(solid) or _incline_hit(_inclines[solid],a,b) != null:
+				return false
 	return true

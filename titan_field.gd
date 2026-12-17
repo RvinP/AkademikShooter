@@ -55,7 +55,7 @@ func _dawn() -> void:
 	env.sky.sky_material = dawn
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("aec7dc")
-	env.ambient_light_energy = 0.57
+	env.ambient_light_energy = 0.34
 	env.fog_enabled = true
 	env.fog_density = 0.0058
 	env.fog_sky_affect = 0.0

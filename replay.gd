@@ -191,7 +191,7 @@ func _run() -> void:
 	_press(KEY_LEFT)
 	_expect(game.model.identity == 4, "Ostatnia postać")
 	_press(KEY_TAB)
-	_press(KEY_ENTER)
+	_press(KEY_K)
 	await _hold(0.85)
 	await _look(game.actors[0].position + Vector3.UP * 1.38, 0.4)
 	_click()

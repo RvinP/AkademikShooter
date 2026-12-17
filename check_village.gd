@@ -28,7 +28,7 @@ func _run() -> void:
 	shape.radius = 0.29
 	shape.height = 1.8
 	body.shape = shape
-	for group in Waves.PLAZA.drops.values():
+	for group in Waves.VILLAGE.drops.values():
 		for drop: Vector3 in group:
 			body.transform.origin = drop + Vector3.UP * 0.91
 			_expect(space.intersect_shape(body, 1).is_empty() and routes.distance[routes.cell(drop)] >= 0, "Zablokowany przedmiot: %s" % drop)

@@ -1,6 +1,6 @@
 extends "res://horde_replay.gd"
 
-func _night() -> void:
+func _ground() -> void:
 	var start: Vector3 = game.player.position
 	var strafe := InputEventKey.new()
 	strafe.physical_keycode = KEY_A
@@ -25,7 +25,7 @@ func _night() -> void:
 	_press(KEY_ESCAPE)
 	await _hold(0.1)
 	var end: Vector3 = game.player.position
-	_expect(end.distance_to(start + Vector3.FORWARD*3) < 0.02 and game.bars == 1, "Trzy metry w 0,15 s i podniesienie łomu")
+	_expect(end.distance_to(start + Vector3.FORWARD*3) < 0.02 and game.unlocked[game.Props.CLAWS], "Trzy metry w 0,15 s i podniesienie szponów")
 	_event(KEY_Q, true)
 	await _hold(1.45)
 	var echo := InputEventKey.new()
@@ -96,10 +96,10 @@ func _air() -> void:
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
 	await scene_changed
-	if await _enter(KEY_N):
-		await _night()
+	if await _siege():
+		await _ground()
 		_press(KEY_ESCAPE)
-		if await _enter(KEY_M) and await _enter(KEY_F):
+		if await _enter(KEY_M) and await _siege():
 			await _wall()
 			if await _enter(KEY_ENTER):
 				await _air()

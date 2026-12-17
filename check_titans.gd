@@ -86,5 +86,12 @@ func _run() -> void:
 		if index > 0 or not restored:
 			await _load_titans()
 		await _titan_run(index)
+	var finish: float = game.elapsed
+	await _hold(10)
+	_expect(game.camera.global_position.y > 24 and not game.gear.visible,"Fala unosi gracza nad stocznię")
+	await _hold(14.5)
+	_expect(game.camera.global_position.y < 24 and game.flood.deep.visible and game.elapsed == finish and game.giants.defeated == 26,"Zanurzenie nie zmienia wyniku bitwy")
+	if await _enter(KEY_M):
+		_expect(game.state == "title","Z potopu można wrócić do menu")
 	print("CHECK_TITANS: failed=%d" % failures)
 	quit(int(failures != 0))

@@ -28,5 +28,6 @@ void fragment() {
 	ROUGHNESS = mix(0.92 - 0.33 * stain, 0.19, COLOR.a);
 	SPECULAR = 0.23;
 	ALBEDO = mix(hide, tint, COLOR.a);
-	EMISSION = mix(hide * 0.13, tint * 1.37, COLOR.a);
+	float rim = pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 3.0);
+	EMISSION = mix(hide * 0.24 + vec3(0.07, 0.09, 0.10) * rim, tint * 1.37, COLOR.a);
 }

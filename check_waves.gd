@@ -17,49 +17,90 @@ func _loss() -> bool:
 func _ring(count: int) -> void:
 	var index := 0
 	for zombie in game.swarm.zombies:
-		if zombie.dead:
+		if zombie.dead or zombie.arrival:
 			continue
 		var radius := 2.0 if index < count else 8.0
 		zombie.position = Vector3(0,0,game.player.position.z - signf(game.player.position.z)*radius)
 		index += 1
 	game.charges += 1
 	game._supernova()
+	if game.hunt.boss:
+		_beat_boss()
 	await physics_frame
+
+func _beat_boss() -> void:
+	var hunt = game.hunt
+	_expect(not game.props.exit_light.visible and hunt.health > 0, "Próg przywołał żywego bossa, nie otworzył bramy")
+	for step in 480:
+		if hunt.boss.target().is_finite():
+			break
+		hunt.boss.advance(1.0/60,game.player.position)
+	var point: Vector3 = hunt.boss.target()
+	if not point.is_finite():
+		_expect(false, "Boss musi wyjść z ukrycia")
+		return
+	var before: int = hunt.health
+	_expect(not hunt.strike(game.Props.PISTOLS,point+Vector3.BACK,Vector3.BACK) and hunt.health == before, "Strzał w drugą stronę nie rani bossa")
+	var start: Vector3 = game.player.position
+	var rooftop := false
+	var worm: bool = game.wave == 1
+	for n in 16:
+		if not hunt.boss:
+			break
+		var aim: Vector3 = hunt.boss.target()
+		var eye: Vector3 = game.camera.global_position
+		if game.wave == 1:
+			eye = aim + Vector3.BACK
+		hunt.strike(game.Props.STAKE,eye,eye.direction_to(aim))
+		if game.roof:
+			if not rooftop and not game.unlocked[game.Props.HARPOON]:
+				game.player.position += Vector3.FORWARD*4
+				game._collect()
+				_expect(game.unlocked[game.Props.HARPOON],"Na dachu bez amunicji można zdobyć harpun")
+			rooftop = true
+			_expect(game.player.position.y == hunt.ROOF.y and hunt.health <= hunt.maximum/2 and not game.bodies.visible,"W drugiej fazie gracz walczy na dachu bez ataków przez strop")
+	if worm:
+		_expect(rooftop and not game.roof and game.player.position == start and game.bodies.visible,"Po robaku powrót z dachu w miejsce walki")
+	_expect(not hunt.boss, "Śmierć bossa kończy falę")
 
 func _camp_gate() -> void:
 	game.player.position = game.course.gate
 	game.player.velocity = Vector3.ZERO
 	await physics_frame
-	await _ring(20)
-	var victim: Vector3 = game.swarm.zombies[60].position
+	await _ring(55 if game.checkpoint else 20)
+	var victim: Vector3 = game.swarm.zombies[120 if game.checkpoint else 60].position
 	var hit: String = game.swarm.spark(victim + Vector3(0,1.63,0.3),Vector3.FORWARD)
 	_expect(hit == "head" and game.bodies._remnants.back().start.distance_to(victim + Vector3.UP*1.63) < 0.6, "Pierwsze trafienie posiłków przy postaci")
-	await _ring(35)
-	await _ring(50)
+	await _ring(60 if game.checkpoint else 35)
+	await _ring(70 if game.checkpoint else 50)
 	await _hold(0.1)
 	_expect(current_scene == game and game.state == "play" and game.props.exit_light.visible and game.must_reenter, "Odblokowanie bramy pod graczem wymaga ponownego wejścia")
 
 func _two_actions() -> void:
 	await _ring(19)
-	game.unlocked[5] = true
-	_press(KEY_6)
+	game._pickup(game.Props.PISTOLS)
+	_press(KEY_1 + game.hotbar.find(game.Props.PISTOLS))
 	game.charges = 1
-	game.swarm.zombies[19].position = game.player.position + Vector3.FORWARD*2
-	game.swarm.zombies[20].position = game.player.position + Vector3.FORWARD*5
+	game.swarm.zombies[19].position = game.player.position + Vector3.FORWARD*7
+	game.swarm.zombies[20].position = game.player.position + Vector3.RIGHT*2
 	_primary(true)
 	await _pulse()
 	_primary(false)
-	_expect(game.previous == 20 and game.defeated() == 21, "Dzwon domyka falę, Supernowa liczy się do nowej w tej samej klatce")
+	_expect(game.swarm.zombies[19].dead and game.swarm.zombies[20].dead and game.hunt.boss and game.wave == 0 and game.defeated() == 21, "Strzał poza zasięg Supernowej i wybuch w tej samej klatce przywołują tylko jednego bossa")
+	_press(KEY_ESCAPE)
+	var target: Vector3 = game.hunt.boss.target()
+	var hp: int = game.hunt.health
+	_click()
+	await _hold(0.75)
+	_expect(game.hunt.boss.target() == target and game.hunt.health == hp, "Pauza zatrzymuje walkę z bossem")
+	_press(KEY_ESCAPE)
+	_beat_boss()
+	_expect(game.previous == 21 and game.wave == 1, "Nadwyżka z walki nie przechodzi do następnej fali")
 
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
 	await scene_changed
-	if not await _enter(KEY_N):
-		quit(1)
-		return
-	var sprint := _accessible()
-	_press(KEY_ESCAPE)
-	if not await _enter(KEY_M) or not await _enter(KEY_F):
+	if not await _siege():
 		quit(1)
 		return
 	var dorm := _accessible()
@@ -75,7 +116,7 @@ func _run() -> void:
 	if not await _loss():
 		quit(1)
 		return
-	_expect(game.wave == 0 and game.life == 100 and not game.unlocked.has(true) and not game.bars and not game.charges, "Porażka w akademiku zeruje sprzęt")
+	_expect(game.wave == 0 and game.life == 100 and not game.unlocked.has(true) and not game.gear.sword_level and not game.charges, "Porażka w akademiku zeruje sprzęt")
 	await _ring(19)
 	_expect(game.wave == 0 and game.swarm.living == 41, "Jeden przed progiem pierwszej fali")
 	_press(KEY_ESCAPE)
@@ -94,7 +135,7 @@ func _run() -> void:
 	await _ring(49)
 	_expect(not game.props.exit_light.visible, "Jeszcze jeden przed otwarciem bramy")
 	await _ring(1)
-	_expect(game.props.exit_light.visible and game.swarm.living == 132 and game.state == "play", "Próg 50 odblokowuje wyjście, ale nie kończy gry")
+	_expect(game.props.exit_light.visible and game.swarm.living == 132 and game.state == "play", "Trzeci boss odblokowuje wyjście, ale nie kończy gry")
 	_event(KEY_SHIFT, true)
 	_event(KEY_W, true)
 	for tick in 420:
@@ -106,28 +147,28 @@ func _run() -> void:
 	await _hold(0.15)
 	game = current_scene
 	if not game or not game.checkpoint:
-		_expect(false, "Dotarcie na kampus")
+		_expect(false, "Dotarcie do wsi")
 		quit(1)
 		return
-	var plaza := _accessible()
-	print("CHECK_WAVES: grid 0.75 m | N=%d | F dorm=%d | F plaza=%d" % [sprint,dorm,plaza])
-	_expect(plaza > sprint and not game.unlocked[5] and game.unlocked[4], "Większy plac i wyposażenie wyłącznie z trasy głównej")
-	var bars: int = game.bars
+	var village := _accessible()
+	print("CHECK_WAVES: grid 0.75 m | dorm=%d | village=%d" % [dorm,village])
+	_expect(village > 3600 and not game.unlocked[5] and game.unlocked[4], "Co najmniej 2000 m² grywalnej wsi i wyposażenie wyłącznie z trasy głównej")
+	var level: int = game.gear.sword_level
 	var charges: int = game.charges
 	_event(KEY_SHIFT, true)
 	await _dash(0, 29)
 	await _dash(-19, 28, false, KEY_6)
 	_event(KEY_SHIFT, false)
 	await _pulse()
-	_expect(game.unlocked[5] and bars < game.bars and charges > game.charges, "Zmiany po punkcie kontrolnym")
+	_expect(game.unlocked[5] and level < game.gear.sword_level and charges > game.charges, "Zmiany po punkcie kontrolnym")
 	await _camp_gate()
 	if not await _loss():
 		quit(1)
 		return
-	_expect(game.checkpoint != null and game.life == 100 and not game.unlocked[5] and game.unlocked[4] and game.charges == charges and game.bars == bars and game.swarm.living == 60 and game.wave == 0, "Odtworzenie dokładnie stanu wejścia na kampus")
+	_expect(game.checkpoint != null and game.life == 100 and not game.unlocked[5] and game.unlocked[4] and game.charges == charges and game.gear.sword_level == level and game.swarm.living == 120 and game.wave == 3 and not game.props.exit_light.visible, "Porażka we wsi przywraca czwartą falę i zamyka wyjście do stoczni")
 	_press(KEY_ESCAPE)
-	if await _enter(KEY_M) and await _enter(KEY_F):
-		_expect(not game.checkpoint and not game.unlocked.has(true) and not game.bars and not game.charges, "Porzucenie punktu kontrolnego w menu")
+	if await _enter(KEY_M) and await _siege():
+		_expect(not game.checkpoint and not game.unlocked.has(true) and not game.gear.sword_level and not game.charges, "Porzucenie punktu kontrolnego w menu")
 		await _two_actions()
 	print("CHECK_WAVES: failed=%d" % failures)
 	quit(int(failures != 0))

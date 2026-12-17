@@ -1,6 +1,6 @@
 extends SceneTree
 
-const Runner = preload("res://runner.gd")
+const Siege = preload("res://waves.gd")
 const Swarm = preload("res://swarm.gd")
 const Sound = preload("res://sound.gd")
 var failures := 0
@@ -50,18 +50,17 @@ func _run() -> void:
 	var capture := AudioEffectCapture.new()
 	capture.buffer_length = 0.25
 	AudioServer.add_bus_effect(0, capture)
-	var game := Runner.new()
-	game.hud = Control.new()
-	game.add_child(game.hud)
-	game.add_child(game.player)
-	game.player.add_child(game.camera)
-	game.add_child(game.sound)
-	root.add_child(game)
+	var game := Siege.new()
 	var audio := game.sound
 	audio._audible = true
 	var start := Time.get_ticks_usec()
-	audio.start_siege(true)
-	var cold := Time.get_ticks_usec() - start
+	root.add_child(game)
+	game.set_physics_process(false)
+	var level := Time.get_ticks_usec() - start
+	_expect(audio._music.playing and audio._music.stream.loop,"Muzyka w pętli od wejścia do akademika")
+	game._set_state("pause")
+	_expect(audio._music.stream_paused,"Pauza zatrzymuje muzykę")
+	game._set_state("play")
 	for cue in Sound.SIEGE_DB:
 		_check_sample(cue)
 	for cue in ["scuff", "pipe", "groan", "grunt", "ward"]:
@@ -108,6 +107,8 @@ func _run() -> void:
 	zombie.dead = true
 	audio.advance_siege(0.2, Vector3.ZERO, crowd)
 	_expect(not audio._voice.playing, "Śmierć ucisza głos")
+	audio.advance_siege(5, Vector3(0, 24, 14), crowd, true)
+	_expect(players.wind.volume_db > wind and players.vent.volume_db < vent and not audio._pipe.playing,"Dach: wiatr zamiast rur i wentylacji")
 	audio.advance_siege(5, Vector3(0, 0, -26), crowd)
 	audio.play("step")
 	_expect(players.gravel.playing and players.vent.volume_db < vent and players.wind.volume_db > wind, "Podwórze: żwir i wiatr")
@@ -153,7 +154,25 @@ func _run() -> void:
 	_expect(players.wind.playing and players.hull.playing and not players.vent.playing, "Stocznia: wiatr i jęk stali bez hordy")
 	var ambience := await _mix(capture)
 	_expect(ambience > 0.005 and ambience < 0.2, "Poziom tła w stoczni: %f" % ambience)
+	for cue in Sound.FLOOD_DB:
+		_check_sample(cue)
+	shipyard.flood("alarm")
+	_expect(players.alarm.playing and not players.hull.playing, "Syrena przerywa odgłosy portu")
+	shipyard.flood("abyss")
+	shipyard.flood("dive")
+	_expect(not shipyard._music.playing,"Pod wodą słychać puls zamiast muzyki")
+	_expect(players.dive.playing and not players.wind.playing and not players.abyss.playing, "Zanurzenie odcina odgłosy z powierzchni")
 	shipyard.free()
+	var forest := Sound.new()
+	root.add_child(forest)
+	forest._audible = true
+	forest.forest()
+	_expect(forest._music.playing and forest._music.stream.loop and forest._players.wind.playing,"Muzyka i wiatr od przebudzenia w lesie")
+	_expect(not forest._voice.playing and not forest._scuff.playing,"Przed spotkaniem nie słychać jeszcze wołania i kroków łowców")
+	forest.watcher(Vector3.LEFT*4,true)
+	forest.watcher(Vector3.RIGHT*3,false)
+	_expect(forest._voice.playing and forest._scuff.playing and forest._voice.position.x == -4 and forest._scuff.position.x == 3,"Wołanie i tupot z różnych kierunków")
+	forest.free()
 	var restart := Sound.new()
 	root.add_child(restart)
 	restart._audible = true
@@ -164,5 +183,5 @@ func _run() -> void:
 	_expect(AudioServer.bus_count == buses, "Zmiana poziomów zwalnia miksy")
 	await _mix(capture)
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
-	print("AUDIO: failed=%d cold_us=%d warm_us=%d peak=%.3f ambience=%.3f" % [failures, cold, warm, peak, ambience])
+	print("AUDIO: failed=%d level_us=%d warm_us=%d peak=%.3f ambience=%.3f" % [failures, level, warm, peak, ambience])
 	quit(int(failures > 0))

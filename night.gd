@@ -1,24 +1,22 @@
+@abstract
 extends "res://runner.gd"
 
-const Campus = preload("res://campus.gd")
-const Gear = preload("res://night_gear.gd")
 const Props = preload("res://night_props.gd")
 const Trails = preload("res://night_trails.gd")
 const Bodies = preload("res://revenants.gd")
-const Hud = preload("res://night_hud.gd")
 const REACH := 1.35
 
-var intervals: Array[float] = [0.42, 0.51, 0.33, 0.095, 0.65, 1.3, 0.85]
+const INTERVALS := [0.24, 0.36, 0.49, 0.13, 0.66, 1.32, 0.91, 0.72]
+const CONTACT := [0.30, 0.32, 0.25, 0.0, 0.18, 0.45, 0.20, 0.0]
 var props := Props.new()
 var trails := Trails.new()
 var capacity := 0
 var swarm
 var bodies
-var coven
-var seals := 0
-var bars := 0
+var roof: Node3D
 var charges := 0
 var unlocked: Array[bool] = []
+var hotbar: Array[int] = []
 var next_use: Array[float] = []
 var pulse := false
 var nova := 0.0
@@ -31,7 +29,7 @@ func _ready() -> void:
 	_setup_level()
 	next_use.resize(unlocked.size())
 	if unlocked[slot]:
-		gear.hold(slot,step_phase,0,elapsed)
+		gear.hold(slot,step_phase,1,elapsed)
 	gear.visible = unlocked[slot]
 	add_child(swarm)
 	bodies = Bodies.new()
@@ -49,29 +47,11 @@ func _ready() -> void:
 	props.pose(0.0,player.position,0.0)
 	_set_state("play")
 
-func _setup_level() -> void:
-	gear = Gear.new()
-	hud = Hud.new()
-	var campus := Campus.new()
-	add_child(campus)
-	_spawn(Props.GATE)
-	_demons(campus)
-	swarm = load("res://swarm.gd").new()
-	swarm.setup(campus)
-	unlocked.resize(Props.RIFLE + 1)
-	props.setup(gear)
-
-func _demons(campus: Node3D) -> void:
-	coven = load("res://coven.gd").new()
-	add_child(coven)
-	coven.setup(campus)
-	coven.damage.connect(_hurt)
+@abstract func _setup_level() -> void
 
 func _set_state(next: String) -> void:
 	pulse = false
 	super(next)
-	if coven:
-		coven.warning.visible = state == "play"
 
 func _unhandled_input(event: InputEvent) -> void:
 	super(event)
@@ -82,14 +62,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_Q and evade_queued:
 			return
-		var choice: int = event.keycode - KEY_1
-		if choice < 0 or choice >= unlocked.size():
+		var index: int = event.keycode - KEY_1
+		if index < 0 or index >= hotbar.size():
 			return
-		if unlocked[choice]:
-			slot = choice
+		if slot != hotbar[index]:
+			slot = hotbar[index]
 			swing = 0
-		else:
-			_notice("Znajdź sprzęt: " + gear.names[choice])
 
 func _physics_process(delta: float) -> void:
 	if state != "play":
@@ -103,37 +81,39 @@ func _physics_process(delta: float) -> void:
 	_collect()
 	if state != "play":
 		return
+	trails.advance(delta)
 	if click_slot >= 0:
 		_attack(click_slot)
-	elif attacking and slot == Props.RIFLE:
+	elif attacking and slot == Props.PISTOLS:
 		_attack(slot)
 	if pulse:
 		_supernova()
 	click_slot = -1
 	pulse = false
-	trails.advance(delta)
-	swing = maxf(0,swing-delta/minf(0.26,intervals[slot]))
 	if gear.visible:
-		gear.hold(slot,step_phase,sin(swing*PI),elapsed)
+		var before := 1.0 - swing
+		swing = maxf(0,swing-delta/minf(0.26,INTERVALS[slot]))
+		var phase := 1.0 - swing
+		var contact: bool = before < CONTACT[slot] and phase >= CONTACT[slot]
+		if contact and slot in [Props.SWORD, Props.CLAWS]:
+			trails.previous_tip = gear.muzzle_world()
+		gear.hold(slot,step_phase,phase,elapsed)
+		if contact:
+			_contact(slot)
 	props.pose(elapsed,player.position,nova)
-	swarm.advance(delta,player.position)
-	bodies.pose(delta,swarm.zombies,player.position)
-	if coven and state == "play":
-		coven.advance(delta,player.position)
+	if not roof:
+		swarm.advance(delta,player.position)
+		bodies.pose(delta,swarm.zombies,player.position)
 	hud.queue_redraw()
 
 func _collect() -> void:
 	var foot := Vector3(player.position.x,0,player.position.z)
-	var closest := INF
 	for item in props.drops:
-		if not item.visible:
+		if not item.visible or absf(player.position.y - item.floor_y) > 2.0:
 			continue
 		var pos := Vector3(item.position.x,0,item.position.z)
 		var distance := foot.distance_squared_to(pos)
 		if distance > REACH*REACH:
-			if item.kind == Props.SEAL and distance < closest:
-				waypoint = pos
-				closest = distance
 			continue
 		match item.kind:
 			Props.KIT:
@@ -145,33 +125,27 @@ func _collect() -> void:
 			Props.NOVA:
 				charges += 1
 				_notice("Supernowa   +1")
-			Props.SEAL:
-				seals += 1
-				props.exit_light.visible = seals == Props.SEALS.size()
-				_notice("Wróć do bramy" if props.exit_light.visible else "Pieczęć   %d / 3" % seals)
 			_:
 				_pickup(item.kind)
 		item.visible = false
 		sound.play("key")
-	_check_exit(foot)
+	if not roof:
+		_check_exit(foot)
 
 func _pickup(kind: int) -> void:
-	if kind == Props.BAR:
-		bars += 1
+	if kind == Props.SWORD and unlocked[kind]:
+		gear.sword_level = mini(Props.MAX_LEVEL,gear.sword_level+1)
+		_notice("%s +%d    /    Zasięg %.1f m" % [gear.names[kind],gear.sword_level,Props.reach(kind,gear.sword_level)])
+		return
 	if not unlocked[slot]:
 		slot = kind
 	unlocked[kind] = true
+	if not hotbar.has(kind):
+		hotbar.append(kind)
 	gear.visible = true
-	_notice("Szybszy zamach" if kind == Props.BAR and bars > 1 else "%d    %s" % [kind+1,gear.names[kind]])
+	_notice("%d    %s" % [hotbar.find(kind)+1,gear.names[kind]])
 
-func _check_exit(foot: Vector3) -> void:
-	if seals == Props.SEALS.size():
-		waypoint = Vector3(0,0,8) if foot.z < 7 else Props.GATE
-		if foot.distance_squared_to(Props.GATE) <= REACH*REACH:
-			sound.play("win")
-			_set_state("won")
-	elif foot.z > 6:
-		waypoint = Vector3(0,0,5)
+@abstract func _check_exit(foot: Vector3) -> void
 
 func _attack(tool: int) -> void:
 	if not unlocked[tool]:
@@ -179,36 +153,24 @@ func _attack(tool: int) -> void:
 		return
 	if elapsed < next_use[tool]:
 		return
-	next_use[tool] = elapsed + intervals[tool]
+	next_use[tool] = elapsed + INTERVALS[tool]
+	swing = 1
+	if CONTACT[tool] == 0:
+		_contact(tool)
+
+func _contact(tool: int) -> void:
 	trails.begin(tool,camera)
+	if not trails.ballistic:
+		trails.start = gear.muzzle_world()
 	var hit := _use(tool,camera.global_position,-camera.global_basis.z)
 	trails.finish()
-	if tool == slot:
-		swing = 1
 	if not hit.is_empty():
 		hit_time = 0.17
-		if tool != Props.RIFLE or trails.ballistic:
-			sound.play("crack")
+		if tool == Props.CLAWS:
+			life = mini(100,life+4)
+		sound.play("crack")
 
-func _use(tool: int, origin: Vector3, direction: Vector3) -> String:
-	sound.play("flash" if tool >= Props.RIFLE else "slide")
-	match tool:
-		Props.BAR:
-			next_use[tool] -= 0.075*(bars-1)
-			return swarm.strike(origin,direction,false)
-		Props.SWORD:
-			return swarm.slash(origin,direction)
-		Props.STARS:
-			return swarm.stars(origin,direction)
-		Props.RIFLE:
-			return swarm.spark(origin,direction)
-		Props.PRISM:
-			return swarm.prism(origin,direction)
-		Props.BELL:
-			return swarm.bell(origin,direction)
-		Props.COMET:
-			return swarm.comet(origin,direction)
-	return ""
+@abstract func _use(tool: int, origin: Vector3, direction: Vector3) -> String
 
 func _supernova() -> void:
 	if charges == 0:
@@ -219,7 +181,7 @@ func _supernova() -> void:
 	props.pulse.position = player.position + Vector3.UP*0.68
 	sound.play("flash")
 	sound.play("door")
-	var hit: String = swarm.strike(props.pulse.position,-camera.global_basis.z,true)
+	var hit: String = swarm.strike(props.pulse.position,-camera.global_basis.z,true) if not roof else ""
 	if not hit.is_empty():
 		hit_time = 0.3
 		sound.play("crack")

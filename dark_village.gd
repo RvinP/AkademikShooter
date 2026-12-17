@@ -49,7 +49,7 @@ func _sky() -> void:
 	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("b7c8fa")
-	env.ambient_light_energy = 0.51
+	env.ambient_light_energy = 0.31
 	env.fog_enabled = true
 	env.fog_density = 0.012
 	env.fog_light_color = Color("947985")

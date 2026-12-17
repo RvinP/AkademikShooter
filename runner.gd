@@ -18,6 +18,7 @@ var swing := 0.0
 var pitch := 0.0
 var step_phase := 0.0
 var jump_held := false
+var jump_speed := 7.1
 var jump_buffer := 0.0
 var evade_queued := false
 var evade_direction := Vector3.ZERO
@@ -58,11 +59,27 @@ func _set_state(next: String) -> void:
 		emitter.stream_paused = state == "pause"
 	if DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--shots"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if state == "play" else Input.MOUSE_MODE_VISIBLE
+	hud.sync_actions()
 	hud.queue_redraw()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play" and is_node_ready() and not OS.get_cmdline_user_args().has("--shots"):
 		_set_state("pause")
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		menu_action(KEY_ESCAPE)
+
+func menu_action(key: Key) -> void:
+	if key == KEY_ESCAPE and state in ["play","pause"]:
+		_set_state("pause" if state == "play" else "play")
+	elif key == KEY_M or key == KEY_ESCAPE:
+		_menu()
+	elif key == KEY_X:
+		get_tree().quit()
+	elif key == KEY_ENTER and state in ["won","lost"]:
+		_restart()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state == "play":
@@ -83,13 +100,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			jump_buffer = 0.12
 	if not event.pressed:
 		return
-	if key == KEY_ESCAPE and state in ["play", "pause"]:
-		_set_state("pause" if state == "play" else "play")
-	elif key == KEY_M and state != "play":
-		_menu()
-	elif key == KEY_ENTER and state in ["won", "lost"]:
-		_restart()
-	elif state == "play" and event.physical_keycode == KEY_Q and is_zero_approx(evade_wait):
+	if state != "play":
+		menu_action(key)
+	elif event.physical_keycode == KEY_Q and is_zero_approx(evade_wait):
 		evade_direction = _direction()
 		if evade_direction == Vector3.ZERO:
 			evade_direction = -player.basis.z
@@ -133,7 +146,7 @@ func _move(delta: float) -> void:
 	var velocity := motion
 	if remaining > 0:
 		velocity = motion.lerp(evade_direction * EVADE_SPEED, minf(1,remaining/delta))
-	velocity.y = 7.1 if jump else player.velocity.y - delta*24
+	velocity.y = jump_speed if jump else player.velocity.y - delta*24
 	player.velocity = velocity
 	player.move_and_slide()
 	if remaining > 0:

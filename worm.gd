@@ -163,7 +163,7 @@ func _stalk(delta: float, player: Vector3, center: Vector3, time: float) -> void
 		else:
 			goal = _flank
 	if not goal.is_finite():
-		_routes.chase(player)
+		_routes.chase_ground(player)
 		goal = _routes.towards(head - Vector3.UP, center - Vector3.UP) + Vector3.UP
 	var step := goal - head
 	var speed := 11.6 if distance > 7.0 else 9.0

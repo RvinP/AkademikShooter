@@ -9,6 +9,7 @@ const SIEGE_DB := {
 	"roar": -4.0, "stomp": -3.0, "spit": -7.0, "toll": -6.0, "snare": -7.0,
 	"wind": -18.0, "vent": -18.0
 }
+const FLOOD_DB := {"alarm": -6.0, "breaker": -2.0, "abyss": -3.0, "dive": -3.0, "pulse": -6.0}
 static var _bank: Dictionary[String, AudioStreamWAV] = {}
 static var _pitch_state: int
 var _players: Dictionary[String, AudioStreamPlayer] = {}
@@ -19,6 +20,7 @@ var _siege := false
 var _dorm: bool
 var _outside: bool
 var _wind: float
+var _music: AudioStreamPlayer
 var _voice: AudioStreamPlayer3D
 var _scuff: AudioStreamPlayer3D
 var _pipe: AudioStreamPlayer3D
@@ -53,7 +55,7 @@ func _player(cue: String, voices: int) -> void:
 
 func _emitter(reach: float, level: float) -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
-	player.bus = _bus
+	player.bus = _bus if not _bus.is_empty() else &"Master"
 	player.max_distance = reach
 	player.unit_size = 3.8
 	player.volume_db = level
@@ -61,6 +63,39 @@ func _emitter(reach: float, level: float) -> AudioStreamPlayer3D:
 	player.attenuation_filter_cutoff_hz = 6800
 	add_child(player)
 	return player
+
+func score(offset: float, track: AudioStream = preload("res://nocturne.ogg"), gain := -14.0) -> void:
+	if not _audible:
+		return
+	_music = AudioStreamPlayer.new()
+	_music.stream = track
+	_music.volume_db = gain
+	_music.bus = _bus if not _bus.is_empty() else &"Master"
+	add_child(_music)
+	_music.play(offset)
+
+func forest() -> void:
+	if not _audible:
+		return
+	var samples := Samples.new(_rng)
+	for cue in ["wind", "scuff", "call"]:
+		if not _bank.has(cue):
+			_bank[cue] = samples.synthesize(cue)
+	_player("wind",1)
+	_players.wind.volume_db = -25
+	_players.wind.play()
+	_players.step.volume_db = -10
+	score(0.0,preload("res://vigil.ogg"),-6.0)
+	_voice = _emitter(38,-3)
+	_scuff = _emitter(29,-6)
+
+func watcher(from: Vector3, voice: bool) -> void:
+	if not _audible:
+		return
+	if voice:
+		_emit(_voice,"call",from)
+	else:
+		_emit(_scuff,"scuff",from)
 
 func start_siege(indoors: bool, shipyard := false) -> void:
 	if not _audible:
@@ -78,6 +113,9 @@ func start_siege(indoors: bool, shipyard := false) -> void:
 			for cue in ["scuff", "pipe", "groan", "grunt"]:
 				_bank[cue] = samples.synthesize(cue)
 		_bank[distant] = samples.synthesize(distant)
+		if shipyard:
+			for cue in FLOOD_DB:
+				_bank[cue] = samples.synthesize(cue)
 		_rng.state = _pitch_state
 	_bus = StringName("Siege %d" % get_instance_id())
 	var index := AudioServer.bus_count
@@ -98,6 +136,10 @@ func start_siege(indoors: bool, shipyard := false) -> void:
 	_players.win.pitch_scale = 0.72
 	if shipyard:
 		_players.wind.pitch_scale = 0.78
+		for cue in FLOOD_DB:
+			_player(cue, 1)
+			_players[cue].bus = _bus
+			_players[cue].volume_db = FLOOD_DB[cue]
 	_voice = _emitter(18, -6)
 	_scuff = _emitter(10, -13)
 	_pipe = _emitter(24, -10)
@@ -105,6 +147,7 @@ func start_siege(indoors: bool, shipyard := false) -> void:
 	_players.wind.play()
 	if _dorm:
 		_players.vent.play()
+	score(0.0 if indoors else (32.0 if shipyard else 16.0))
 	set_process(true)
 
 func _process(delta: float) -> void:
@@ -119,6 +162,19 @@ func _process(delta: float) -> void:
 func _exit_tree() -> void:
 	if not _bus.is_empty():
 		AudioServer.remove_bus(AudioServer.get_bus_index(_bus))
+
+func flood(cue: String) -> void:
+	if not _audible:
+		return
+	if cue == "alarm":
+		set_process(false)
+		_distant.stop()
+		_players.wind.volume_db = -11
+	elif cue == "dive":
+		_music.stop()
+		_players.wind.stop()
+		_players.abyss.stop()
+	play(cue)
 
 func play(cue: String) -> void:
 	if not _audible:
@@ -145,14 +201,16 @@ func _mix_air() -> void:
 	_players.wind.volume_linear = db_to_linear(SIEGE_DB.wind) * (0.12 + 0.88 * _wind)
 	_players.vent.volume_linear = db_to_linear(SIEGE_DB.vent) * (1.0 - 0.99 * _wind)
 
-func advance_siege(delta: float, listener: Vector3, zombies: Array) -> void:
+func advance_siege(delta: float, listener: Vector3, zombies: Array, rooftop := false) -> void:
 	if not _siege:
 		return
 	if _dorm:
-		_outside = listener.z < -22 and absf(listener.x) < 18
+		_outside = rooftop or (listener.z < -22 and absf(listener.x) < 18)
 		if _wind != float(_outside):
 			_wind = move_toward(_wind, float(_outside), delta * 1.7)
 			_mix_air()
+		if rooftop:
+			return
 		if not _outside:
 			_pipe_in -= delta
 			if _pipe_in <= 0:

@@ -43,10 +43,12 @@ vec3 eye(vec2 uv, float pixel) {
 }
 
 void fragment() {
-	vec3 tint = COLOR.rgb;
+	vec3 tint = OUTPUT_IS_SRGB ? sqrt(COLOR.rgb) : COLOR.rgb;
 	vec2 pixel = fwidth(UV);
 	if (UV.x > 9.5) {
 		ALBEDO = face(UV, tint, pixel);
+		float bounce = max(0.0, dot(NORMAL, vec3(-0.54, 0.67, 0.51)));
+		EMISSION = ALBEDO * vec3(0.46, 0.41, 0.36) * bounce;
 		ROUGHNESS = 0.68;
 		SPECULAR = 0.26;
 	} else if (UV.x > 7.0) {
