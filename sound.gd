@@ -1,6 +1,8 @@
 extends Node
 
 const Samples = preload("res://sound_samples.gd")
+const Pilgrimage = preload("res://pilgrimage.gd")
+const Elders = preload("res://forest_elders.gd")
 const RATE = Samples.RATE
 const COMMON := ["flash", "slide", "load", "step", "crack", "door", "key", "hurt", "win", "loss", "near"]
 const SIEGE_DB := {
@@ -24,6 +26,9 @@ var _music: AudioStreamPlayer
 var _voice: AudioStreamPlayer3D
 var _scuff: AudioStreamPlayer3D
 var _pipe: AudioStreamPlayer3D
+var _trail: AudioStreamPlayer3D
+var _trail_in := 0.0
+var _village_turn := 0
 var _distant: AudioStreamPlayer
 var _distant_in := 1.6
 var _speaker
@@ -78,7 +83,7 @@ func forest() -> void:
 	if not _audible:
 		return
 	var samples := Samples.new(_rng)
-	for cue in ["wind", "scuff", "call"]:
+	for cue in ["wind", "scuff", "call", "belfry", "pipe", "bark", "lapping", "bough", "elder"]:
 		if not _bank.has(cue):
 			_bank[cue] = samples.synthesize(cue)
 	_player("wind",1)
@@ -88,6 +93,41 @@ func forest() -> void:
 	score(0.0,preload("res://vigil.ogg"),-6.0)
 	_voice = _emitter(38,-3)
 	_scuff = _emitter(29,-6)
+	_trail = _emitter(130, -12)
+	_trail.unit_size = 45
+
+func trail(delta: float, listener: Vector3) -> void:
+	if not _audible or _players.wind.stream_paused or _trail.playing:
+		return
+	_trail_in -= delta
+	if _trail_in > 0:
+		return
+	for town: Vector3 in Pilgrimage.TOWNS:
+		if listener.distance_squared_to(town) < 84 * 84:
+			match _village_turn:
+				0: _emit(_trail, "belfry", town + Vector3.UP * 12)
+				1: _emit(_trail, "pipe", town + Vector3(-16, 2, 4))
+				2: _emit(_trail, "bark", town + Vector3(19, 1, -14))
+			_village_turn = (_village_turn + 1) % 3
+			_trail_in = _rng.randf_range(1.7, 3.6)
+			return
+	for lake: Vector3 in Pilgrimage.LAKES:
+		if listener.distance_squared_to(lake) < 92 * 92:
+			_emit(_trail, "lapping", lake + Vector3(0, 0, _rng.randf_range(-12, 12)))
+			_trail_in = _rng.randf_range(0.2, 1.1)
+			return
+	for i in range(3, Elders.POSITIONS.size()):
+		var foot: Vector3 = Elders.POSITIONS[i]
+		if listener.distance_squared_to(foot) < 86 * 86:
+			_emit(_trail, "elder", foot + Vector3.UP * 18)
+			_trail_in = _rng.randf_range(3.6, 6.2)
+			return
+	if listener.z < Pilgrimage.TOWNS[0].z:
+		var side := 1 if _rng.randi() % 2 else -1
+		_emit(_trail, "bough", listener + Vector3(side * 26, 9, _rng.randf_range(-35, 18)))
+		_trail_in = _rng.randf_range(3.2, 7.5)
+	else:
+		_trail_in = 0.25
 
 func watcher(from: Vector3, voice: bool) -> void:
 	if not _audible:
@@ -118,9 +158,11 @@ func start_siege() -> void:
 	if not _bank.has("ward"):
 		var samples := Samples.new(_rng)
 		for cue in SIEGE_DB:
-			_bank[cue] = samples.synthesize(cue)
+			if not _bank.has(cue):
+				_bank[cue] = samples.synthesize(cue)
 		for cue in ["scuff", "pipe", "groan", "grunt", "ward"]:
-			_bank[cue] = samples.synthesize(cue)
+			if not _bank.has(cue):
+				_bank[cue] = samples.synthesize(cue)
 		_rng.state = _pitch_state
 	_bus = StringName("Siege %d" % get_instance_id())
 	var index := AudioServer.bus_count

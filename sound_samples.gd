@@ -206,6 +206,38 @@ func _siege(cue: String) -> AudioStreamWAV:
 				_tone(data, at, 1.41, level * 0.24, 246, 243)
 				_tone(data, at, 1.15, level * 0.12, 731, 725)
 				_tone(data, at, 0.57, level * 0.07, 1717, 1713)
+		"bark":
+			data.resize(RATE)
+			for at: float in [0.0, 0.37]:
+				_throat(data, at, 0.26, 203 - at * 91)
+				_noise(data, at, 0.18, 0.56, 430, 2700, 0.017)
+				_tone(data, at, 0.29, 0.34, 385, 116, 0.023)
+			_noise(data, 0.53, 0.45, 0.18, 180, 980, 0.085)
+		"lapping":
+			data.resize(3 * RATE)
+			for at: float in [0.0, 1.26]:
+				_noise(data, at, 1.67, 1.42, 75, 710, 0.41, 3.7)
+				_noise(data, at + 0.32, 1.16, 0.42, 420, 3450, 0.22, 8)
+				for i in 12:
+					var drop := at + _rng.randf_range(0.38, 1.11)
+					var hz := _rng.randf_range(320, 1290)
+					_tone(data, drop, 0.052, 0.086, hz, hz * 1.47, 0.004)
+					_noise(data, drop, 0.1, 0.13, 590, 4700, 0.007)
+		"bough":
+			data.resize(3 * RATE)
+			_noise(data, 0, 2.85, 0.87, 130, 760, 0.73, 16)
+			_tone(data, 0.09, 2.87, 0.27, 419, 238, 0.81)
+			_tone(data, 0.18, 2.58, 0.15, 843, 474, 0.74)
+			for at: float in [0.72, 0.83, 0.91, 1.34]:
+				_noise(data, at, 0.18, 0.27, 460, 2700)
+				_tone(data, at, 0.31, 0.23, 151, 94)
+		"elder":
+			data.resize(4 * RATE)
+			_noise(data, 0, 1.92, 1.58, 90, 1060, 0.65, 5)
+			_throat(data, 0.91, 2.34, 49)
+			_tone(data, 0.91, 3, 0.65, 72, 31, 0.46)
+			_tone(data, 1.04, 2.83, 0.35, 146, 63, 0.37)
+			_noise(data, 1.03, 2.94, 1.62, 42, 490, 0.42, 19)
 		"call":
 			data.resize(2 * RATE)
 			_throat(data, 0, 0.39, 169)
