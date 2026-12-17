@@ -18,13 +18,27 @@ func _run() -> void:
 	camera.look_at(eye.aim+Vector3.RIGHT*12)
 	_expect(not gear.fire_at(Gear.HARPOON,eye,camera,trails,0,3),"Sam środkowy promień omija źrenicę")
 	_expect(gear.fire_at(Gear.SCATTER,eye,camera,trails,0,4),"Boczny grot trafia mimo chybienia środkiem")
+	_expect(gear._darts.visible_instance_count == 0,"Po salwie wszystkie lufy są puste")
+	gear.hold(gear.kind_slot(Gear.SCATTER),0,1,5.2)
+	_expect(gear._darts.visible_instance_count == 7,"Po przeładowaniu widać siedem grotów")
 	camera.look_at(eye.aim)
 	_expect(not gear.fire_at(Gear.LANCE,eye,camera,trails,0,6) and eye.health == eye.maximum-1,"Zamknięte oko odbija lancę")
+	var lance := gear.kind_slot(Gear.LANCE)
+	gear.charge = 0.5
+	gear.hold(lance,0,1,8.0)
+	var partial := gear._jewels.visible_instance_count
+	_expect(partial > 0 and not gear._dawn.is_visible_in_tree(),"W połowie ładowania świecą kamienie, ale nie gwiazda")
+	gear.charge = 1.0
+	gear.hold(lance,0,1,8.0+Gear.CHARGE_TIME/2)
+	_expect(gear._jewels.visible_instance_count > partial and gear._dawn.is_visible_in_tree(),"Przy pełnym ładunku rozbłyska gwiazda")
+	gear.charge = 0.0
+	gear.hold(lance,0,1,8.5)
+	_expect(gear._jewels.visible_instance_count == 0 and not gear._dawn.is_visible_in_tree(),"Anulowanie gasi koronę")
 	eye.free()
 	var surface := preload("res://breakwater.gd").new()
 	root.add_child(surface)
 	camera.position = Vector3(0,26.1,24)
-	var time := 8.0
+	var time := 9.0
 	for kind in [Gear.SCATTER,Gear.PULSE,Gear.LANCE,Gear.HARPOON]:
 		var before := surface.health
 		camera.look_at(surface.aim)
