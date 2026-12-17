@@ -1,8 +1,10 @@
 extends "res://room_fittings.gd"
 
-const AMBER := 0xffb556
-const ICE := 0x7bcfee
-const EXIT := 0x66f6be
+const Scenery = preload("res://ward_scenery.gd")
+const AMBER := 0xf2bc73
+const ICE := 0x92c6cb
+const EXIT := 0x8cdfb7
+const ALARM := 0xff3926
 const HEIGHT := 4.8
 const BOUNDS := Rect2(-55.5, -47.25, 111, 121.5)
 const GATE := Vector3(0, 0, -43)
@@ -23,7 +25,10 @@ var _shards: Array[Shard] = []
 var _batch: Node3D
 var _copies: Dictionary[Node3D, Array] = {}
 var _torch: SpotLight3D
-static var _surface: ShaderMaterial
+static var _grain: ImageTexture
+var _surface := ShaderMaterial.new()
+var _emergency: Array[OmniLight3D] = []
+var _voltage := 1.0
 
 func _piece(host: Node3D, pos: Vector3, size: Vector3, tint: int, finish: int = PAINT, turn: Basis = Basis.IDENTITY, profile: int = BLOCK) -> void:
 	if _batch:
@@ -32,16 +37,16 @@ func _piece(host: Node3D, pos: Vector3, size: Vector3, tint: int, finish: int = 
 		super(host, pos, size, tint, finish, turn, profile)
 
 func _finish_meshes() -> void:
-	if not _surface:
+	if not _grain:
 		var pixels := PackedByteArray()
 		pixels.resize(256 * 256)
 		for i in pixels.size():
 			pixels[i] = _rng.randi() & 255
 		var image := Image.create_from_data(256, 256, false, Image.FORMAT_L8, pixels)
 		image.generate_mipmaps()
-		_surface = ShaderMaterial.new()
-		_surface.shader = preload("res://ward.gdshader")
-		_surface.set_shader_parameter("grain", ImageTexture.create_from_image(image))
+		_grain = ImageTexture.create_from_image(image)
+	_surface.shader = preload("res://ward.gdshader")
+	_surface.set_shader_parameter("grain", _grain)
 	for host in _streams:
 		var visual := MeshInstance3D.new()
 		visual.mesh = _streams[host].commit()
@@ -87,7 +92,7 @@ func _layout() -> void:
 	_reception()
 	_wards()
 	for z in [-15, -8, 0, 8, 16, 23, 35, 44, 58, 69]:
-		_fluorescent(0, z, 0xb5e7ff)
+		_fluorescent(0, z, ALARM if z in [-8, 8, 23, 44, 69] else 0xc3e6ee)
 	_common_room()
 	_laundry()
 	_entrance()
@@ -95,9 +100,11 @@ func _layout() -> void:
 	_ruins()
 	preload("res://eclipse.gd").apply_to(self)
 	var world: WorldEnvironment = find_children("*", "WorldEnvironment", false, false)[0]
-	world.environment.ambient_light_energy = 0.17
-	world.environment.fog_light_color = Color("456477")
-	world.environment.fog_light_energy = 0.39
+	world.environment.ambient_light_color = Color("96b4c6")
+	world.environment.ambient_light_energy = 0.27
+	world.environment.fog_light_color = Color("465361")
+	world.environment.fog_light_energy = 0.37
+	world.environment.fog_density = 0.018
 
 func _slab(x: float, start: float, width: float, end: float, height: float) -> void:
 	_solid(Vector3(x, height + 0.1, (start + end) / 2), Vector3(width, 0.2, end - start))
@@ -114,13 +121,13 @@ func _partition(x: float, z: float, width: float, depth: float, doorway := false
 	var h := height - 3 if doorway else height
 	var size := Vector3(width, h, depth)
 	var wall := _solid(Vector3(x, height - h / 2, z), size)
-	_piece(wall, Vector3.ZERO, size, 0x647677 if doorway else 0xb0b3a5, PLASTER)
+	_piece(wall, Vector3.ZERO, size, 0x636f65 if doorway else 0xbbb5a2, PLASTER)
 	if doorway:
 		return
 	var normal := Vector3.RIGHT if width < depth else Vector3.BACK
 	var span := Vector3(width, 0, depth)
 	var foot := Vector3.DOWN * h * 0.5
-	_piece(wall, foot + Vector3.UP * 0.68, span + normal * 0.012 + Vector3.UP * 1.36, 0x3e706c, PLASTER)
+	_piece(wall, foot + Vector3.UP * 0.68, span + normal * 0.012 + Vector3.UP * 1.36, 0x45625a, PLASTER)
 	_piece(wall, foot + Vector3.UP * 1.36, span + normal * 0.02 + Vector3.UP * 0.052, TRIM, STEEL)
 	_piece(wall, foot + Vector3.UP * 0.09, span + normal * 0.045 + Vector3.UP * 0.18, INK, PAINT)
 	_piece(wall, foot + Vector3.UP * 0.86, span + normal * 0.07 + Vector3.UP * 0.123, 0x614d39, WOOD)
@@ -133,7 +140,7 @@ func _wing(side: int, tint: int, bedrooms: Array) -> void:
 	_sign(Vector3(x, 2.17, -14.12), hall, tint, PI)
 	_sign(Vector3(side * 11, 2.1, -22), "WYJŚCIE   →" if side < 0 else "←   WYJŚCIE", EXIT)
 	for z in [-16, -8, 0, 8, 16]:
-		_fluorescent(side * 11, z, tint)
+		_fluorescent(side * 11, z, ALARM if z == -8 else tint)
 	for z in [-14, -2, 2]:
 		_partition(x, z, 5.64, 0.24)
 	for z: int in [-8, 8]:
@@ -192,7 +199,7 @@ func _study(side: int, z: float) -> void:
 func _infirmary(side: int, z: float) -> void:
 	var x := side * 6.0
 	_dispatch(x + 0.9, z - 2.34)
-	_gurney(x - 0.76, z + 1.95)
+	_gurney(x - 0.76, z + 1.95, true)
 	_screen(x + 0.59, z + 1.3, 2.68, PI / 2)
 	_trail(x - 0.48, z, 0.23)
 
@@ -220,10 +227,39 @@ func _sign(pos: Vector3, text: String, tint: int, yaw := 0.0, width := 3.72) -> 
 func _fluorescent(x: float, z: float, tint: int) -> void:
 	var lamp := _group(self, Vector3(x, 3.93, z))
 	_piece(lamp, Vector3.ZERO, Vector3(2.42, 0.12, 0.43), TRIM, STEEL)
+	var emergency := tint == ALARM
 	for side in [-1, 1]:
 		_rod(lamp, Vector3(side * 0.86, 0, 0), Vector3(side * 0.86, 0.87, 0), 0.014, INK)
-		_rod(lamp, Vector3(-1.16, -0.08, side * 0.11), Vector3(1.16, -0.08, side * 0.11), 0.043, tint, GLOW)
-	_light(Vector3(x, 3.51, z), String.num_int64(tint, 16), 5.2, 7.4, x == 0 and z == 16)
+		_piece(lamp, Vector3(side * 1.16, -0.072, 0), Vector3(0.094, 0.14, 0.413), INK, STEEL)
+		_rod(lamp, Vector3(-1.16, -0.08, side * 0.11), Vector3(1.16, -0.08, side * 0.11), 0.043, tint, Scenery.EMERGENCY if emergency else GLOW)
+	if emergency:
+		for i in range(-4, 5):
+			_piece(lamp, Vector3(i * 0.242, -0.132, 0), Vector3(0.027, 0.021, 0.41), INK, STEEL)
+		_alarm_lamp(lamp, Vector3.DOWN * 0.48, 7.5)
+	else:
+		_light(Vector3(x, 3.51, z), String.num_int64(tint, 16), 5.6, 7.2, x == 0 and z == 16)
+
+func _alarm_lamp(host: Node3D, pos: Vector3, radius: float) -> void:
+	var light := OmniLight3D.new()
+	light.position = pos
+	light.light_color = Color("ff2c18")
+	light.light_energy = 3.1
+	light.omni_range = radius
+	light.omni_attenuation = 1.04
+	host.add_child(light)
+	_emergency.append(light)
+
+func _trail(x: float, z: float, yaw := 0.0) -> void:
+	super(x, z, yaw)
+	var host := _batch if _batch else self
+	Scenery.spill(_streams[host], Vector3(x, 0.008, z), yaw, Vector2(0.42, 0.91))
+
+func _growth(at: Vector3, yaw: float, size: float) -> void:
+	var breach := _group(self, at, yaw)
+	for i in 9:
+		var chip := Vector3(sin(i * 42.0) * 0.71 * size, 0.02 - at.y, 0.23 + 0.21 * sin(i * 14.0))
+		_piece(breach, chip, Vector3(0.06 + 0.024 * (i % 4), 0.037, 0.087), 0xa59a86, PLASTER, Basis(Vector3.UP, i))
+	Scenery.rupture(_streams[breach], Vector3.ZERO, 0, size)
 
 func _reception() -> void:
 	_partition(0, 22.12, 14, 0.24)
@@ -244,8 +280,8 @@ func _reception() -> void:
 	_partition(0, 14, 6.36, 0.24, true)
 	_sign(Vector3(0, 3.4, 14.12), "↑   PODWÓRZE", EXIT, 0, 3.12)
 	_piece(self, Vector3(-5.65, 1.02, 14.31), Vector3(4.44, 0.085, 0.52), OAK, WOOD)
-	for size in [Vector3(0.55, 0.16, 0.05), Vector3(0.16, 0.55, 0.06)]:
-		_piece(self, Vector3(-7.3, 2.84, 14.16), size, 0xe85322, GLOW)
+	for size in [Vector3(0.83, 0.25, 0.05), Vector3(0.25, 0.83, 0.06)]:
+		_piece(self, Vector3(-4.48, 3.84, 14.16), size, ALARM, Scenery.EMERGENCY)
 	for i in 4:
 		var turn := Basis(Vector3.BACK, [-0.31, 0.11, 0.35, -0.065][i])
 		var plank := Vector3(5.27, 1.32 + i * 0.27, 14.17 + i * 0.06)
@@ -254,9 +290,21 @@ func _reception() -> void:
 			_piece(self, plank + turn * Vector3(end, 0.03, 0.035), Vector3.ONE * 0.036, INK, STEEL, turn)
 	for i in 5:
 		_piece(self, Vector3(-4.3, 1.072 + 0.018 * i, 14.35), Vector3(0.27, 0.018, 0.33), WALL if i % 2 else OAK, FABRIC, Basis(Vector3.UP, 0.28 * i))
-	_light(Vector3(-4.8, 2.35, 14.68), "ff9c4a", 3.6, 4.2)
-	_light(Vector3(4.1, 1.91, 14.68), "88bfe5", 2.8, 3.6)
-	_gurney(3.43, 15.18)
+	_rod(self, Vector3(-6.48, 2.45, 14.31), Vector3(-3.17, 2.45, 14.31), 0.029, TRIM)
+	Scenery.curtain(_streams[self], Vector3(-4.09, 2.46, 14.31), 1.54, 1.28)
+	Scenery.curtain(_streams[self], Vector3(-6.03, 2.46, 14.31), 0.66, 1.19)
+	_growth(Vector3(4.47, 1.81, 14.29), 0, 0.94)
+	_growth(Vector3(-2.56, 3.72, 14.125), 0, 0.71)
+	_growth(Vector3(3.17, 1.87, -7.5), -PI / 2, 0.91)
+	Scenery.spill(_streams[self], Vector3(2.93, 0.003, 15.21), -0.34, Vector2(1.35, 0.73))
+	Scenery.spill(_streams[self], Vector3(-1.16, 0.004, 12.93), 0.21, Vector2(0.74, 1.1))
+	_rod(self, Vector3(-3.1, 2.06, 14.32), Vector3(-3.1, 2.71, 14.32), 0.068, ALARM, Scenery.EMERGENCY)
+	for band in 6:
+		var y := 2.05 + band * 0.131
+		_rod(self, Vector3(-3.1, y, 14.32), Vector3(-3.1, y + 0.029, 14.32), 0.091, INK)
+	_alarm_lamp(self, Vector3(-3.04, 2.28, 14.91), 5.7)
+	_light(Vector3(3.42, 2.18, 15.03), "c1e0e7", 4.1, 4.45)
+	_gurney(3.43, 15.18, true)
 	_board(Vector3(-3.165, 1.68, 7.94), PI / 2)
 	_poster(Vector3(3.165, 1.68, 7.94), -PI / 2, true)
 	for i in 15:
@@ -278,13 +326,21 @@ func _glazing(x: float, z: float, width: float, barred: bool, height := HEIGHT) 
 	for i in count + 1:
 		_piece(frame, foot + Vector3((i / float(count) - 0.5) * (width - 0.06), 1.7, 0), Vector3(0.052, 1.4, 0.24), INK, STEEL)
 
-func _gurney(x: float, z: float) -> void:
+func _gurney(x: float, z: float, occupied := false) -> void:
 	var bed := _solid(Vector3(x, 0.49, z), Vector3(2.16, 0.98, 0.88))
 	_piece(bed, Vector3(0, 0.121, 0), Vector3(2.14, 0.096, 0.86), 0x837e66, STEEL)
 	_piece(bed, Vector3(0, 0.235, 0), Vector3(2.04, 0.145, 0.835), 0xb9b59f, FABRIC)
-	_piece(bed, Vector3(0.71, 0.356, 0), Vector3(0.47, 0.177, 0.71), WALL, FABRIC, Basis(Vector3.UP, 0.14), SOFT)
-	_piece(bed, Vector3(-0.32, 0.33, 0), Vector3(1.29, 0.065, 0.895), 0x59726d, FABRIC)
-	_piece(bed, Vector3(-0.32, 0.179, 0.432), Vector3(1.29, 0.34, 0.04), 0x59726d, FABRIC)
+	if occupied:
+		var top := Vector3.UP * 0.31
+		Scenery.shroud(_streams[_batch if _batch else bed], bed.position + top if _batch else top)
+		_rod(bed, Vector3(-1.05, 0.49, 0.26), Vector3(-1.085, 0.27, 0.27), 0.005, IVORY)
+		_piece(bed, Vector3(-1.089, 0.193, 0.27), Vector3(0.012, 0.162, 0.106), IVORY, PAINT, Basis(Vector3.RIGHT, 0.12))
+		for i in 4:
+			_piece(bed, Vector3(-1.096, 0.177 + 0.016 * i, 0.27), Vector3(0.003, 0.005, 0.079), INK)
+	else:
+		_piece(bed, Vector3(0.71, 0.356, 0), Vector3(0.47, 0.177, 0.71), WALL, FABRIC, Basis(Vector3.UP, 0.14), SOFT)
+		_piece(bed, Vector3(-0.32, 0.33, 0), Vector3(1.29, 0.065, 0.895), 0x59726d, FABRIC)
+		_piece(bed, Vector3(-0.32, 0.179, 0.432), Vector3(1.29, 0.34, 0.04), 0x59726d, FABRIC)
 	for side in [-1, 1]:
 		var end: float = side * 1.045
 		_rod(bed, Vector3(end, 0.49, -0.395), Vector3(end, 0.49, 0.395), 0.033, WALL)
@@ -298,8 +354,14 @@ func _gurney(x: float, z: float) -> void:
 	_rod(bed, Vector3(0.87, 0.1, -0.4), Vector3(0.87, 1.61, -0.4), 0.017, IVORY)
 	_rod(bed, Vector3(0.64, 1.61, -0.4), Vector3(0.96, 1.61, -0.4), 0.017, IVORY)
 	_piece(bed, Vector3(0.7, 1.44, -0.4), Vector3(0.155, 0.334, 0.071), IVORY, PAINT)
-	_piece(bed, Vector3(0.7, 1.39, -0.4), Vector3(0.16, 0.169, 0.074), 0x6a2f21, PAINT)
-	_rod(bed, Vector3(0.7, 1.27, -0.4), Vector3(0.55, 0.14, -0.42), 0.007, IVORY, PAINT)
+	_piece(bed, Vector3(0.7, 1.39, -0.4), Vector3(0.16, 0.169, 0.074), 0x6a101b, Scenery.BLOOD)
+	_piece(bed, Vector3(0.7, 1.426, -0.358), Vector3(0.104, 0.062, 0.008), IVORY)
+	for side in [-1, 1]:
+		_piece(bed, Vector3(0.7, 1.426, -0.352), Vector3(0.029 + side * 0.016, 0.029 - side * 0.016, 0.006), 0x981e17)
+	var tube := Vector3(0.7, 1.275, -0.4)
+	for point: Vector3 in [Vector3(0.7, 1.16, -0.4), Vector3(0.59, 0.67, -0.43), Vector3(0.51, 0.37, -0.429), Vector3(0.38, 0.28, -0.435), Vector3(0.18, 0.32, -0.39)]:
+		_rod(bed, tube, point, 0.008, 0x872227, Scenery.BLOOD)
+		tube = point
 
 func _annex(side: int) -> void:
 	var tint := AMBER if side < 0 else ICE
@@ -323,10 +385,13 @@ func _annex(side: int) -> void:
 		_sign(Vector3(side * 36, 3.39, edge * 2.78), "MAGAZYN   /   A" if side < 0 else "MAGAZYN   /   B", tint, PI if edge > 0 else 0, 3.45)
 		_lockers(side * (36 + 2.21 * edge), edge * 2.47, 3, PI if edge > 0 else 0.0)
 	for x in [18, 26, 36, 45, 52]:
-		_fluorescent(side * x, 0, tint)
+		_fluorescent(side * x, 0, ALARM if x == 26 else tint)
 	for z in [-17, -8, 9, 17, 26, 37, 46, 55, 66]:
-		_fluorescent(side * 36, z, 0xb2d9ed if z % 3 else 0xffc478)
+		_fluorescent(side * 36, z, ALARM if z in [-8, 26, 55] else 0xb2d9ed)
 		_window(Vector3(side * 55, 1.77, z), -side * PI / 2)
+	_growth(Vector3(side * 33.71, 1.83, -2.78), 0, 0.71)
+	for z in [-12, 22, 52]:
+		_growth(Vector3(side * 54.99, 2.17, z), -side * PI / 2, 1.16)
 	for x in [23, 36, 48]:
 		var pos := Vector3(x * side, 3.25, -34.35)
 		_piece(self, pos, Vector3(2.44, 0.14, 0.42), TRIM, STEEL)
@@ -437,7 +502,7 @@ func _enclosure(depth: float, doors: Vector4) -> void:
 func _observation() -> void:
 	_screen(0.65, -1.08, 5.6, PI / 2)
 	_gurney(-2.66, -3.4)
-	_gurney(-2.66, -1.35)
+	_gurney(-2.66, -1.35, true)
 	_gurney(2.85, 2.72)
 	_dispatch(-1.7, 3.25)
 	_trail(-2.51, 1.18, 0.16)
@@ -476,8 +541,9 @@ func _changing() -> void:
 func _isolation() -> void:
 	_screen(-0.61, 0, 7.68, PI / 2)
 	_screen(1.4, -1.98, 3.94)
-	_gurney(-2.98, 2.41)
-	_gurney(2.69, -3.32)
+	_gurney(-2.98, 2.41, true)
+	_gurney(2.69, -3.32, true)
+	Scenery.rupture(_streams[_batch], Vector3(-0.69, 1.11, 0.46), -PI / 2, 0.61)
 	_dispatch(1.74, 3.26, PI)
 	_trail(0.78, 0.6, 0.12)
 
@@ -509,7 +575,7 @@ func _recovery() -> void:
 func _dressings() -> void:
 	_dispatch(-2.85, -1.85)
 	_dispatch(-0.99, -0.97, PI / 2)
-	_gurney(2.49, 1.7)
+	_gurney(2.49, 1.7, true)
 	_lockers(1.6, -1.86, 7)
 
 func _ruins() -> void:
@@ -584,7 +650,7 @@ func _laundry() -> void:
 		_rod(self, Vector3(3.42, 3.73, line_z), Vector3(8.58, 3.73, line_z), 0.014, IVORY)
 		for i in 5:
 			var length := _rng.randf_range(0.45, 0.78)
-			_piece(self, Vector3(4.04 + i * 0.97, 3.75 - length / 2, line_z), Vector3(0.61, length, 0.036), [IVORY, GREEN, 0x975655][i % 3], FABRIC)
+			Scenery.curtain(_streams[self], Vector3(4.04 + i * 0.97, 3.74, line_z), 0.78, length + (0.63 if i % 2 else 0.19))
 
 func _entrance() -> void:
 	for side: int in [-1, 1]:
@@ -685,17 +751,24 @@ func advance(delta: float) -> void:
 		if camera:
 			_torch = SpotLight3D.new()
 			_torch.position = Vector3(0.16, -0.11, -0.29)
-			_torch.light_color = Color("fff3d4")
-			_torch.light_energy = 2.6
-			_torch.spot_angle = 24
+			_torch.light_color = Color("fff1d7")
+			_torch.light_energy = 3.4
+			_torch.spot_angle = 28
 			_torch.spot_angle_attenuation = 1.7
 			_torch.spot_range = 23
 			_torch.spot_attenuation = 0.65
 			_torch.shadow_enabled = true
 			_torch.shadow_normal_bias = 0.025
 			camera.add_child(_torch)
+	_phase += delta
+	var dip := fmod(_phase + 2.9, 6.7) - 4.0
+	var voltage := 1.0 - 0.84 * (1.0 - smoothstep(0.05, 0.34, absf(dip))) - 0.57 * (1.0 - smoothstep(0.0, 0.12, absf(dip - 0.61)))
+	if voltage != _voltage:
+		_voltage = voltage
+		_surface.set_shader_parameter("voltage", voltage)
+		for lamp in _emergency:
+			lamp.light_energy = 3.1 * voltage
 	if rune.visible:
-		_phase += delta
 		_glyph.position.y = 1.2 + sin(_phase * 3) * 0.09
 		_glyph.rotation.y = sin(_phase * 2) * 0.52
 	for i in range(_shards.size() - 1, -1, -1):
