@@ -9,7 +9,7 @@ const Dorm = preload("res://night_dorm.gd")
 const Form = preload("res://outbreak_form.gd")
 const WINDUP := 0.62
 const SPORE_RANGE := 3.5
-const BITE_HINT := "Odskocz, gdy rozwiera szczęki"
+const Worm = preload("res://worm.gd")
 
 var title: String
 var hint: String
@@ -24,7 +24,9 @@ var _cooldown := 0.45
 var _charge := 0.0
 var _window: Vector3
 var _landing: Vector3
+var _through := Vector3.INF
 var _entering := false
+var _worm: Worm
 var _aim: Vector3
 var _mouth: Vector3
 var _flight := 0.0
@@ -54,6 +56,8 @@ func setup(wave: int, spawn: Vector3, routes: Routes, dorm: Dorm) -> void:
 			_choose_window()
 			center = _window + Vector3.RIGHT * signf(_window.x) * 0.8
 			_entering = true
+			_worm = Worm.new(routes, center)
+			_worm.attack.connect(attack.emit)
 		3:
 			title = "Zaraza ścienna"
 			hint = "Oddal się od narośli i rdzenia"
@@ -75,9 +79,24 @@ func flash() -> void:
 
 func advance(delta: float, player: Vector3) -> void:
 	_time += delta
-	if _entering:
-		_emerge(delta)
-		_form.pose(delta, _time, true, 0.86)
+	if _worm:
+		if _entering:
+			_emerge(delta)
+			_worm.follow(_form.head.position)
+		else:
+			var harm := _worm.advance(delta, player, _time)
+			var direction := _worm.facing
+			if _worm.head.y - _form.head.position.y > delta * 3.5:
+				direction = (direction + Vector3.UP * 2.5).normalized()
+			_form.head.position = _worm.head
+			var up := Vector3.RIGHT if absf(direction.y) > 0.99 else Vector3.UP
+			var facing := Basis.looking_at(direction, up, true)
+			_form.head.basis = _form.head.basis.slerp(facing, minf(1, delta * 11.0))
+			hint = _worm.hint
+			if harm:
+				damage.emit(harm)
+		_form.coil(_worm.spine, _worm.barbs, _time)
+		_form.pose(delta, _time, true, 0.72 if _entering else _worm.charge)
 		return
 	_cooldown -= delta
 	var ground := Vector3(player.x, 0, player.z)
@@ -89,7 +108,7 @@ func advance(delta: float, player: Vector3) -> void:
 	if moving:
 		_routes.chase(player)
 		var step := _routes.towards(_foot, ground) - _foot
-		var speed := 11.6 if distance > 12.0 else (9.0 if _wave == 2 else 6.8)
+		var speed := 11.6 if distance > 12.0 else 6.8
 		_foot = _routes.slide(_foot, step.limit_length(speed * delta))
 		if not clear:
 			direction = step
@@ -99,7 +118,6 @@ func advance(delta: float, player: Vector3) -> void:
 	_form.head.position.z = _foot.z
 	match _wave:
 		1: _acid(delta, player, clear)
-		2: _bite(delta, player, clear and distance <= 2.55)
 		3: _infect(delta, player)
 	_form.pose(delta, _time, moving, _charge)
 
@@ -170,7 +188,7 @@ func _choose_window() -> void:
 		if d < gap:
 			gap = d
 			_window = window + Vector3.UP * 1.05
-	_landing = Vector3(door.x, 1.08, door.z - 1.18)
+	_landing = Vector3(door.x, 1, door.z - 1.18)
 
 func _emerge(delta: float) -> void:
 	var head := _form.head
@@ -181,33 +199,23 @@ func _emerge(delta: float) -> void:
 		var t := (_time - 0.25) / 0.85
 		var start := _window - Vector3.RIGHT * signf(_window.x) * 1.45
 		head.position = start.lerp(_landing, t) + Vector3.UP * (2.2 * t * (1.0 - t))
+	elif _through.is_finite():
+		head.position = head.position.move_toward(_through, 14.0 * delta)
+		_entering = head.position != _through
 	else:
 		if not _dorm.panels.is_empty():
 			_landing.x = _dorm.panels.front().position.x
 		head.position = head.position.move_toward(_landing, 22.0 * delta)
 		if head.position == _landing:
-			if not _dorm.panels.is_empty():
+			if _dorm.panels.is_empty():
+				_entering = false
+			else:
+				_through = _landing + Vector3.BACK * 2.4
 				breach.emit(_dorm.panels.front())
-			_foot = Vector3(_landing.x, 0, _landing.z)
-			_entering = false
-			hint = BITE_HINT
-			_cooldown = 0.35
 	if not old.is_equal_approx(head.position):
 		head.look_at(head.position + (head.position - old), Vector3.UP, true)
 	if not _entering:
-		head.rotation = Vector3.ZERO
-
-func _bite(delta: float, player: Vector3, near: bool) -> void:
-	_form.head.position.y = 1.08 + 0.09 * sin(_time * 6.2) + _charge * 0.17
-	if _cooldown > 0 or (not near and _charge == 0):
-		return
-	_charge += delta / WINDUP
-	if _charge >= 1:
-		_charge = 0.0
-		_cooldown = 1.1
-		attack.emit("stomp")
-		if target().distance_to(player + Vector3.UP) < 2.75 and _routes.clear(target(), player + Vector3.UP):
-			damage.emit(16)
+		hint = _worm.hint
 
 func _find_surfaces() -> void:
 	for collision: CollisionShape3D in _dorm.find_children("*", "CollisionShape3D", true, false):
