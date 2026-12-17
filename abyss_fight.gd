@@ -41,9 +41,11 @@ func _ready() -> void:
 func shoot(origin: Vector3, direction: Vector3, lethal := false) -> bool:
 	if not vulnerable:
 		return false
-	var radius := Maw.RADIUS if phase == 3 else 7.9
-	var offset := aim - origin
-	if offset.dot(direction) <= 0.0 or offset.cross(direction).length_squared() > radius * radius:
+	if phase == 3:
+		var offset := aim - origin
+		if offset.dot(direction) <= 0.0 or offset.cross(direction).length_squared() > Maw.RADIUS * Maw.RADIUS:
+			return false
+	elif not _floor.hits_pupil(origin, direction):
 		return false
 	vulnerable = false
 	_recoil = 1.0

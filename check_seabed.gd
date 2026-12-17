@@ -38,9 +38,25 @@ func _run() -> void:
 			_expect(not route.advance(0.0, arrival), "Bez upływu czasu nie ma wyniku")
 			_expect(route.advance(0.6, arrival), "Wynik po przebudzeniu")
 		route.free()
+	_pupil(camera)
 	camera.free()
 	print("CHECK_SEABED: failed=", failures)
 	quit(int(failures != 0))
+
+func _pupil(camera: Camera3D) -> void:
+	var fight := preload("res://abyss_fight.gd").new()
+	root.add_child(fight)
+	camera.look_at_from_position(START, fight.aim)
+	var iris := fight.aim + camera.basis.x * 9.5
+	var upper := fight.aim + camera.basis.y * 9.5
+	_expect(not fight.shoot(START, START.direction_to(iris), true) and fight.phase == 0, "Superstrzał w tęczówkę nie trafia w źrenicę")
+	_expect(fight.shoot(START, START.direction_to(upper)) and fight.phase == 1, "Trafienie w górę źrenicy budzi kolosa")
+	fight.advance(2.4, START)
+	camera.look_at(fight.aim)
+	var lid := fight.aim + camera.basis.y * 11.0
+	_expect(fight.vulnerable and not fight.shoot(START, START.direction_to(lid), true), "Powieka osłania górę otwierającej się źrenicy")
+	_expect(fight.shoot(START, START.direction_to(fight.aim), true) and fight.phase == 2, "Superstrzał w odsłonięty środek zabija tylko kolosa")
+	fight.free()
 
 func _lit(route: Route, point: Vector3) -> bool:
 	for lamp: SpotLight3D in route.find_children("*", "SpotLight3D", true, false):

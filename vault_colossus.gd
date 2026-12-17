@@ -7,12 +7,17 @@ const BONE := Color("c4b397")
 const GILL := Color("36a699")
 const MUSCLE := Color("683b34")
 
+var _globe: MeshInstance3D
 var _shell := Tissue.new()
 var _claws: Array[MeshInstance3D] = []
 var _sway := 0.0
 
 func _ready() -> void:
 	super()
+	for child in get_children():
+		if child is MeshInstance3D and child.material_override == _iris:
+			_globe = child
+			break
 	unseal(7.6)
 	_shell.material.shader = preload("res://vault_chitin.gdshader")
 	_shell.material.set_shader_parameter("patina", preload("res://siege_patina.png"))
@@ -44,6 +49,24 @@ func pose(t: float, aperture: float, recoil: float, alarm: float, sink: float) -
 	_shell.material.set_shader_parameter("alarm", alarm)
 	_shell.material.set_shader_parameter("wound", recoil)
 	_shell.material.set_shader_parameter("sink", sink)
+
+func hits_pupil(origin: Vector3, direction: Vector3) -> bool:
+	var radius := (_globe.mesh as SphereMesh).radius
+	var offset := origin - _globe.global_position
+	var along := -offset.dot(direction)
+	var chord := radius * radius - offset.cross(direction).length_squared()
+	if chord < 0.0 or along <= 0.0:
+		return false
+	var distance := along - sqrt(chord)
+	var hit := _globe.to_local(origin + direction * distance)
+	if distance <= 0.0 or hit.z <= 0.0:
+		return false
+	var gaze: Vector2 = _iris.get_shader_parameter("gaze")
+	var pupil: Vector2 = _iris.get_shader_parameter("pupil")
+	var gap: float = _iris.get_shader_parameter("gap")
+	var p := Vector2(hit.x, hit.y) - gaze
+	var lid := absf(p.y + 0.3 * sin(p.x * 0.33)) + 0.019 * hit.x * hit.x * gap / 12.6
+	return lid < gap and (p / pupil).length_squared() < 1.0
 
 func rake(at: Vector3, vertical: bool, wind: float, snap: float) -> void:
 	var frame := global_basis.slerp(Basis.IDENTITY, wind)
