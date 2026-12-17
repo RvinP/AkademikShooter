@@ -87,12 +87,16 @@ func _fight() -> bool:
 		if game.stage.health <= 0 or game.state != "play":
 			break
 		if game.stage.danger > 0 and not dodge:
-			dodge = KEY_D if game.player.position.x <= 0 else KEY_A
 			life = game.life
-			_event(dodge,true)
-			_press(KEY_Q)
+			if dodges == 0:
+				dodge = KEY_Q
+				_press(KEY_Q)
+			else:
+				dodge = KEY_D if game.player.position.x <= 0 else KEY_A
+				_event(dodge,true)
 		elif dodge and game.stage.danger == 0:
-			_event(dodge,false)
+			if dodge != KEY_Q:
+				_event(dodge,false)
 			dodge = 0
 			dodges += 1
 			_expect(game.life == life,"Odejście od wskazanego miejsca chroni przed ciosem")
@@ -108,7 +112,7 @@ func _fight() -> bool:
 			var after: int = game.stage.health
 			await physics_frame
 			_expect(game.stage.health == after,"Szybkie drugie kliknięcie nie omija przeładowania")
-	if dodge:
+	if dodge and dodge != KEY_Q:
 		_event(dodge,false)
 	print("OCEAN: deep=%s hits=%d dodges=%d life=%d" % [underwater,hits,dodges,game.life])
 	if game.stage.health > 0 or hits < 2 or game.immortal:
