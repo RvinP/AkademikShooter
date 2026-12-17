@@ -136,6 +136,25 @@ func _run() -> void:
 	var ambience := await _mix(capture)
 	_expect(ambience > 0.001 and ambience < 0.4, "Poziom tła w chmurach: %f" % ambience)
 	upper.free()
+	var sea := Sound.new()
+	root.add_child(sea)
+	sea._audible = true
+	sea.start_ocean(false)
+	players = sea._players
+	for cue in ["abyss", "dive", "pulse"]:
+		_check_sample(cue)
+	sea.play("abyss")
+	_expect(players.wind.playing and sea._music.playing and players.abyss.playing, "Ryk na tle wiatru i muzyki")
+	sea.submerge()
+	_expect(not players.wind.playing and not sea._music.playing and not players.abyss.playing, "Zanurzenie ucisza powierzchnię")
+	_expect(players.vent.playing and players.dive.playing, "Szum głębi i bąble powietrza")
+	for cue in ["pulse", "toll", "snare", "marksman", "impact"]:
+		sea.play(cue)
+	var sea_peak := await _mix(capture)
+	_expect(sea_peak > 0.2 and sea_peak < 1.0, "Harpun podczas ataku oka: %f" % sea_peak)
+	sea.play("win")
+	_expect(players.win.playing and not players.vent.playing and not players.dive.playing, "Po zwycięstwie milknie ocean")
+	sea.free()
 	var forest := Sound.new()
 	root.add_child(forest)
 	forest._audible = true

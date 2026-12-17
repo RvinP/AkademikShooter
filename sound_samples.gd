@@ -147,6 +147,26 @@ func _siege(cue: String) -> AudioStreamWAV:
 			_tone(data, 0, 2.4, 0.14, 313, 313, 0.09)
 			_tone(data, 0.56, 4.4, 0.15, 77, 77, 0.48)
 
+		"abyss":
+			data.resize(4 * RATE)
+			_throat(data, 0, 3.9, 42)
+			_throat(data, 0.17, 3.27, 55)
+			_tone(data, 0.45, 3.5, 1.2, 88, 31, 1.23)
+			_tone(data, 0.68, 3.2, 0.59, 319, 142, 1.07)
+		"dive":
+			data.resize(5 * RATE)
+			_noise(data, 0, 1.5, 0.48, 147, 1560, 0.037, 9.0)
+			_noise(data, 0, 5, 2.15, 22, 185, 0.06, 3.5)
+			_tone(data, 0.07, 3.8, 0.4, 100, 34, 0.12)
+			for i in 29:
+				var hz := _rng.randf_range(210, 840)
+				_tone(data, _rng.randf_range(0.06, 1.63), 0.094, 0.039, hz, hz * 1.41, 0.004)
+		"pulse":
+			data.resize(3 * RATE)
+			_tone(data, 0, 2.82, 0.33, 54, 35, 0.185)
+			_tone(data, 0.03, 1.12, 0.36, 132, 47, 0.022)
+			_tone(data, 0.34, 0.76, 0.18, 99, 56, 0.04)
+			_noise(data, 0, 2.9, 1.35, 27, 133, 0.12)
 		"rifle", "marksman":
 			_report(data, cue == "marksman")
 		"blade", "heavy":

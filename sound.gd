@@ -13,6 +13,11 @@ const SIEGE_DB := {
 	"wind": -18.0, "vent": -18.0
 }
 
+const OCEAN_DB := {
+	"wind": -14.0, "vent": -12.0, "lapping": -10.0, "abyss": -3.0, "dive": -3.0,
+	"pulse": -4.0, "marksman": -6.0, "snare": -7.0, "impact": -4.0, "toll": -6.0, "slide": -12.0
+}
+
 static var _bank: Dictionary[String, AudioStreamWAV] = {}
 static var _pitch_state: int
 var _players: Dictionary[String, AudioStreamPlayer] = {}
@@ -189,19 +194,10 @@ func start_siege() -> void:
 			if not _bank.has(cue):
 				_bank[cue] = samples.synthesize(cue)
 		_rng.state = _pitch_state
-	_bus = StringName("Siege %d" % get_instance_id())
-	var index := AudioServer.bus_count
-	AudioServer.add_bus()
-	AudioServer.set_bus_name(index, _bus)
-	var limiter := AudioEffectHardLimiter.new()
-	limiter.ceiling_db = -1.5
-	AudioServer.add_bus_effect(index, limiter)
 	for cue in SIEGE_DB:
 		_player(cue, 4 if cue == "rifle" else 2)
 	_player("ward", 1)
-	for cue in _players:
-		_players[cue].bus = _bus
-		_players[cue].volume_db = SIEGE_DB.get(cue, -5.0)
+	_combat_mix(SIEGE_DB)
 	_distant = _players.ward
 	_distant.volume_db = -21
 	_players.key.pitch_scale = 0.62
@@ -215,6 +211,51 @@ func start_siege() -> void:
 	_players.vent.play()
 	score(0.0)
 	set_process(true)
+
+func _combat_mix(levels: Dictionary) -> void:
+	_bus = StringName("Combat %d" % get_instance_id())
+	var index := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(index, _bus)
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.5
+	AudioServer.add_bus_effect(index, limiter)
+	for cue in _players:
+		_players[cue].bus = _bus
+		_players[cue].volume_db = levels.get(cue, -5.0)
+
+func start_ocean(deep: bool) -> void:
+	if not _audible:
+		return
+	var samples := Samples.new(_rng)
+	for cue in OCEAN_DB:
+		if not _bank.has(cue):
+			_bank[cue] = samples.synthesize(cue)
+		if not _players.has(cue):
+			_player(cue,1)
+	_combat_mix(OCEAN_DB)
+	_players.abyss.pitch_scale = 1.25
+	if deep:
+		submerge()
+	else:
+		score(0.0)
+		_players.wind.play()
+		_players.lapping.play()
+
+func submerge() -> void:
+	if not _audible:
+		return
+	if _music:
+		_music.stop()
+		_players.wind.stop()
+		_players.lapping.stop()
+		_players.abyss.stop()
+		_players.dive.play()
+	_players.vent.pitch_scale = 0.68
+	_players.vent.play()
+	_players.snare.pitch_scale = 0.72
+	_players.slide.pitch_scale = 0.8
+	_players.toll.pitch_scale = 0.67
 
 func _process(delta: float) -> void:
 	if _players.wind.stream_paused:
@@ -234,13 +275,13 @@ func _exit_tree() -> void:
 func play(cue: String) -> void:
 	if not _audible:
 		return
-	if _siege:
+	if not _bus.is_empty() and cue in ["win", "loss"]:
+		_siege = false
+		set_process(false)
+		for emitter in get_children():
+			emitter.stop()
+	elif _siege:
 		match cue:
-			"win", "loss":
-				_siege = false
-				set_process(false)
-				for emitter in get_children():
-					emitter.stop()
 			"step":
 				cue = "gravel" if _outside else "tile"
 			"crack":
