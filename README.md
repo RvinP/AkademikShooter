@@ -1,6 +1,6 @@
 # Ponad koronami
 
-Z kapsuły w ciemnym lesie biegniesz do jaskini. Pokonaj sześć fal, przejdź przez rozświetloną bramę i wzleć wzdłuż olbrzymiej łodygi do zamku nad chmurami. Przetrwaj siedem uderzeń na Złotym placu, a potem zmierz się z sześcioma bestiami w drodze na dno oceanu. Gra zawiera intensywne błyski światła i sceny przemocy.
+Z kapsuły w ciemnym lesie biegniesz do jaskini. Pokonaj sześć fal, przejdź przez rozświetloną bramę i wzleć wzdłuż olbrzymiej łodygi do zamku nad chmurami. Przetrwaj siedem uderzeń na Złotym placu, a potem zmierz się z sześcioma bestiami w drodze przez ocean. Na dnie czekają jeszcze dwie. Gra zawiera intensywne błyski światła i sceny przemocy.
 
 ## Uruchomienie
 
@@ -19,11 +19,13 @@ Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/M
 
 ## Wybór poziomu i testy
 
-W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę, wybierz ją strzałkami i zatwierdź **Enterem** albo naciśnij **1** (las), **2** (podziemny las), **3** (kraina nad chmurami), **4** (Oblężenie), **5** (Wielki Potop, od razu na oceanie) lub **6** (Złoty plac).
+W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę, wybierz ją strzałkami i zatwierdź **Enterem** albo naciśnij **1** (las), **2** (podziemny las), **3** (kraina nad chmurami), **4** (Oblężenie), **5** (Wielki Potop, od powierzchni oceanu), **6** (Złoty plac) lub **7** (Dno otchłani).
+
+**T → 7** przenosi cię prosto do chwili, gdy otwiera się oko na dnie. Masz cały arsenał: **1** Gwóźdź Arki, **2** Siedem Trąb, **3** Pieczęć Ciszy, **4** Sąd Ostateczny.
 
 - **I** przełącza nieśmiertelność w wyborze poziomu i podczas gry testowej. Ochrona przechodzi na kolejne poziomy i działa po powtórzeniu walki.
 - **Oblężenie:** **U** ulepsza broń bez odłamka, a **B** wystrzeliwuje czarną dziurę. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
-- **Wielki Potop:** **B** włącza superstrzał niezależnie od nieśmiertelności. Jedno trafienie dowolną bronią w słaby punkt zabija bestię. Nadal musisz wycelować. Ponowne **B** przywraca zwykłe obrażenia.
+- **Wielki Potop i Dno otchłani:** **B** włącza superstrzał niezależnie od nieśmiertelności. Jedno trafienie dowolną bronią w słaby punkt zabija tylko trafioną bestię. Na dnie musisz trafić każdą z osobna. Ponowne **B** przywraca zwykłe obrażenia.
 
 **Nowa gra** zawsze rozpoczyna zwykłą kampanię bez ułatwień testowych.
 
@@ -37,13 +39,20 @@ W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę, wybierz ją strzałka
 4. **Wyspy.** Po szóstej walce biegnij do światła. Po wyjściu z tunelu możesz latać. Wypatruj dwóch olbrzymów po bokach zamku i skrzydeł nad wyspami. Przytrzymaj **Spację**, wzleć powyżej 52 m i leć w stronę złotego znacznika. Puść klawisze, aby zawisnąć. **Shift** przyspiesza, **Ctrl** obniża lot. Wyląduj przed bramą zamku.
 5. **Złoty plac.** Na ekranie wyniku pod zamkiem naciśnij **Enter** albo kliknij **Na plac**. Na dźwięk każdej z siedmiu trąb biegnij za strzałką do jasnego kręgu (**WASD**, **Shift**, unik **Q**). Gdy odliczanie dobiegnie końca, musisz być w środku. Skok poza kręgiem nie ochroni cię przed pękającą posadzką, falą uderzeniową ani ogniem. Po porażce **Enter** powtarza tylko plac.
 6. **Wielki Potop.** Po siódmej trąbie woda zalewa plac i walka na oceanie zaczyna się automatycznie. Celuj myszą w świecące oczy bestii i strzelaj harpunem (**LPM**). Amunicja się nie kończy, ale po strzale poczekaj na przeładowanie. Pancerz zatrzymuje harpun. Gdy usłyszysz ostrzeżenie, zejdź z drogi mackom (**WASD** i **Q**).
-7. **Głębia.** Po każdym starciu płyń do błękitnego światła. **Ctrl** zanurza, **Spacja** wynurza, **Shift** przyspiesza. W głębi traf w otwartą źrenicę Oka. Przed cięciem Płaszcza odpłyń w górę lub w dół. Przed Wstęgą i Dzwonem uciekaj w bok. Gdy uderza Korona, szukaj luki w fali. Po ostatnim starciu popłyń na dno.
+7. **Głębia.** Po każdym starciu płyń do błękitnego światła. **Ctrl** zanurza, **Spacja** wynurza, **Shift** przyspiesza. Traf w otwartą źrenicę Oka. Przed cięciem Płaszcza odpłyń w górę lub w dół. Przed Wstęgą i Dzwonem uciekaj w bok. Gdy uderza Korona, szukaj luki w fali. Uważaj na zmyłki: po uniku nasłuchuj kolejnego ostrzeżenia i obserwuj, czy bestia zmienia kierunek lub głębokość. Po pokonaniu Korony popłyń na dno.
 
    **Wyciek.** Po trafieniu pod wodą masz około 20 sekund na uszczelnienie skafandra. Przytrzymaj **R** przez 2 sekundy zamiast strzelać albo dopłyń do złotego zbiornika. W każdej podwodnej walce masz jeden. Przy wrakach też odzyskasz powietrze.
 
-   **Sprzęt.** Przy złotych lampach na pierwszych trzech wrakach znajdziesz rozrzutnik grotów, który strzela wachlarzem, szybkostrzelny miotacz impulsów i ciężką lancę, która po trafieniu uszczelnia skafander. **1–4** wybierają broń w kolejności zebrania. Przytrzymaj **LPM**, by strzelać po każdym przeładowaniu. Możesz też ominąć wraki i pokonać wszystkie bestie samym harpunem.
+   **Sprzęt.** Zaczynasz z Gwoździem Arki. Pozostałe bronie znajdziesz przy złotych lampach na pierwszych trzech wrakach. **1–4** wybierają broń w kolejności zebrania. Możesz też ominąć wraki i pokonać wszystkie bestie samym Gwoździem. Przytrzymaj **LPM**, by strzelać po każdym przeładowaniu. Wyjątkiem jest lanca.
 
-   **Powrót.** Po porażce **Enter** powtarza starcie z pełnym zdrowiem, powietrzem i sprzętem z początku walki. Po zwycięstwie **Enter** rozpoczyna Wielki Potop od powierzchni, a **M** wraca do menu. Wyjście do menu kasuje punkt kontrolny i ekwipunek z oceanu.
+   - **Gwóźdź Arki** strzela precyzyjnie. Trafienie przywraca część powietrza, ale nie zatrzymuje wycieku.
+   - **Siedem Trąb** wystrzeliwuje wachlarz grotów. Odrzut wyrywa cię z paszczy nawet wtedy, gdy chybisz.
+   - **Pieczęć Ciszy** na krótko spowalnia trafioną bestię i jej ataki.
+   - **Sąd Ostateczny** to lanca. Przytrzymaj **LPM** do pełnego naładowania i puść, by strzelić. Jeśli puścisz wcześniej, strzał nie padnie. Trafienie uszczelnia skafander i chroni przed następnym ciosem.
+
+8. **Dno otchłani.** Traf w otwarte oko. Gdy dno zacznie się poruszać, walcz z kolosem. Po jego śmierci muzyka ucichnie. Przeszukaj mrok latarką, aż zobaczysz zęby. Dopiero gdy pokonasz drugiego drapieżnika, wygrasz.
+
+   **Powrót.** Po porażce **Enter** powtarza starcie z pełnym zdrowiem, powietrzem i sprzętem z początku walki. Na dnie wracasz do oka, nawet jeśli zabiła cię druga bestia. Po zwycięstwie **Enter** rozpoczyna Wielki Potop od powierzchni, a **M** wraca do menu. Wyjście do menu kasuje punkt kontrolny i ekwipunek z oceanu.
 
 ### Jak porównać dwie wersje postaci
 
@@ -102,7 +111,7 @@ godot --headless --path . --fixed-fps 30 --script res://check_ocean.gd -- --shot
 godot --headless --path . --fixed-fps 30 --quit-after 27000 --script res://waves_replay.gd -- --shots
 ```
 
-Szukaj `failed=0` oraz `WAVES: won`. `check_plaza.gd` sprawdza porażkę, powtórkę i przejście przez siedem uderzeń. `check_ocean.gd` sprawdza sześć starć i zejście na dno. Wersja z `--skip-loot` omija dodatkowe bronie. Ostatni skrypt przechodzi oba szlaki z włączoną nieśmiertelnością, wyłącza ją przed pierwszą falą, leci do zamku i przez Złoty plac dociera na ocean. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
+Szukaj `failed=0` oraz `WAVES: won`. `check_menu.gd` sprawdza wybór poziomu myszą i strzałkami, a `check_trials.gd` między innymi skrót **T → 7** i powrót do gry bez ułatwień. `check_plaza.gd` sprawdza porażkę, powtórkę i przejście przez siedem uderzeń. `check_ocean.gd` sprawdza sześć starć w drodze na dno i obie bestie na dnie. Wersja z `--skip-loot` omija dodatkowe bronie. Ostatni skrypt przechodzi oba szlaki z włączoną nieśmiertelnością, wyłącza ją przed pierwszą falą, leci do zamku i przez Złoty plac dociera na ocean. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
 
 Na maszynie z grafiką możesz z tej samej trasy nagrać film. Zostaw miejsce na duży plik AVI. FFmpeg jest potrzebny tylko do konwersji.
 

@@ -54,19 +54,24 @@ func _gallery() -> void:
 	_press(KEY_TAB)
 	_expect(game.state == "title" and hud.menu.visible,"Ponowny Tab zamyka galerię")
 
+func _frame(label: String) -> void:
+	if not OS.get_cmdline_user_args().has("--frames"):
+		return
+	if DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.ai")) != OK:
+		_expect(false,"--frames wymaga renderowania z grafiką i zapisu do .ai/")
+		return
+	RenderingServer.force_draw(false)
+	var image := root.get_texture().get_image()
+	var path := "res://.ai/menu-%s.png" % label
+	_expect(image != null and not image.is_empty() and image.save_png(path) == OK,"Zapis klatki: " + path)
+
 func _levels() -> void:
 	_press(KEY_T)
 	await _hold(0.1)
 	var hud = current_scene.hud
-	_expect(hud.levels.get_child_count() == 7 and hud.immunity.is_visible_in_tree(),"Sześć poziomów i przełącznik ochrony")
+	_expect(hud.levels.get_child_count() == current_scene.LEVELS.size()+1 and hud.immunity.is_visible_in_tree(),"Każdy poziom ma przycisk obok przełącznika ochrony")
 	_expect(hud.immunity.get_global_rect().end.y < hud.back.position.y and hud.back.get_global_rect().end.y <= hud.size.y,"Widoczny powrót pod listą poziomów")
-	if OS.get_cmdline_user_args().has("--frames"):
-		if DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.ai")) != OK:
-			_expect(false,"--frames wymaga renderowania z grafiką i zapisu do .ai/")
-		else:
-			RenderingServer.force_draw(false)
-			var image := root.get_texture().get_image()
-			_expect(image != null and not image.is_empty() and image.save_png("res://.ai/menu-levels.png") == OK,"Zapis wyboru poziomu")
+	_frame("levels")
 	for button in hud.levels.get_children():
 		_expect(button.has_focus(),"Kolejność wyboru: " + button.text)
 		_press(KEY_DOWN)
@@ -75,7 +80,7 @@ func _levels() -> void:
 	_press(KEY_ENTER)
 	await _hold(0.1)
 	_expect(current_scene.state == "title" and hud.menu.get_child(1).has_focus(),"Enter wraca do wyboru poziomu w menu")
-	for route in [[3,"Oblężenie","waves"],[5,"Złoty plac","plaza"],[4,"Wielki Potop","ocean"]]:
+	for route in [[3,"Oblężenie","waves"],[5,"Złoty plac","plaza"],[6,"Dno otchłani","ocean"],[4,"Wielki Potop","ocean"]]:
 		_press(KEY_T)
 		await _hold(0.1)
 		hud = current_scene.hud
@@ -84,6 +89,10 @@ func _levels() -> void:
 		_expect(level.text == route[1],"Nazwa poziomu: " + route[1])
 		await _select(level.get_global_rect().get_center())
 		_expect(current_scene.scene_file_path == "res://%s.tscn" % route[2] and current_scene.testing and current_scene.immortal,"Kliknięcie z ochroną: " + route[1])
+		if route[0] == 6:
+			_expect(current_scene.crossing and current_scene.route.revealing and current_scene.inventory == [0,1,2,3],"Dno otchłani otwiera oko z całym arsenałem")
+		elif route[0] == 4:
+			_expect(not current_scene.deep and current_scene.encounter == 0 and current_scene.inventory == [0],"Wielki Potop po teście dna zaczyna się na powierzchni z jedną bronią")
 		_press(KEY_ESCAPE)
 		if not await _enter(KEY_M):
 			return
@@ -99,6 +108,7 @@ func _run() -> void:
 	_expect(current_scene == game and game.state == "title","Usunięty tryb i kliknięcie poza menu nie uruchamiają rozgrywki")
 	await _select(hud.menu.get_child(2).get_global_rect().get_center())
 	_expect(game.state == "help" and hud.back.is_visible_in_tree() and not hud.menu.visible,"Kliknięcie Pomocy")
+	_frame("help")
 	await _select(hud.back.get_global_rect().get_center())
 	_expect(game.state == "title" and hud.menu.visible,"Powrót do menu myszą")
 	_press(KEY_F1)

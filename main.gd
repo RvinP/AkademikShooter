@@ -77,7 +77,8 @@ const LEVELS := {
 	KEY_3: "res://canopy.tscn",
 	KEY_4: "res://waves.tscn",
 	KEY_5: "res://ocean.tscn",
-	KEY_6: "res://plaza.tscn"
+	KEY_6: "res://plaza.tscn",
+	KEY_7: "res://ocean.tscn"
 }
 var immortal := false
 
@@ -87,6 +88,8 @@ func menu_action(key: Key) -> void:
 			var level = load(LEVELS[key]).instantiate()
 			level.testing = true
 			level.immortal = immortal
+			if key == KEY_7:
+				level.abyss_test = true
 			get_tree().change_scene_to_node(level)
 		elif key == KEY_I:
 			immortal = not immortal

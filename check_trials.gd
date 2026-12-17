@@ -45,6 +45,26 @@ func _test_fight() -> void:
 				_press(KEY_U)
 				_expect(game.gear.levels[kind] == mini(7,step+1) and not game.shards,"Podnoszenie poziomu właściwej broni aż do limitu")
 
+func _test_abyss() -> void:
+	_press(KEY_T)
+	_press(KEY_I)
+	if not await _enter(KEY_7):
+		return
+	_expect(game.scene_file_path == "res://ocean.tscn" and game.testing and game.immortal and not game.smite,"T i 7 otwierają dno z wybraną ochroną, bez superstrzału")
+	_expect(game.deep and game.crossing and game.route.revealing,"Bezpośrednie zejście zaczyna się od otwarcia oka")
+	_press(KEY_ESCAPE)
+	var clock: float = game.elapsed
+	await _hold(0.2)
+	_expect(game.state == "pause" and game.elapsed == clock,"Pauza zatrzymuje odsłonięcie dna")
+	_press(KEY_ESCAPE)
+	await _hold(7.8)
+	_expect(game.state == "play" and not game.crossing and game.encounter == 6 and game.gear.visible,"Po otwarciu oka zaczyna się walka, nie ekran zwycięstwa")
+	_expect(game.weapon == 0 and game.inventory == [0,1,2,3],"Na dnie zaczynasz z Gwoździem Arki i trzema dodatkowymi broniami")
+	_press(KEY_4)
+	_press(KEY_B)
+	_expect(game.weapon == 3 and game.smite and game.immortal,"Można wybrać lancę i włączyć superstrzał niezależnie od ochrony")
+	_press(KEY_ESCAPE)
+
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
 	await scene_changed
@@ -100,14 +120,23 @@ func _run() -> void:
 			_expect(game.scene_file_path == "res://plaza.tscn" and game.state == "play" and game.testing and game.immortal,"Przycisk pod wynikiem prowadzi na Złoty plac z ochroną")
 			_press(KEY_ESCAPE)
 	if await _enter(KEY_M):
+		await _test_abyss()
+	if await _enter(KEY_M):
+		_press(KEY_T)
+		if await _enter(KEY_5):
+			_expect(game.encounter == 0 and not game.deep and game.inventory == [0] and not game.immortal and not game.smite,"Powrót przez menu usuwa arsenał, ochronę i superstrzał z dna")
+			_press(KEY_ESCAPE)
+	if await _enter(KEY_M):
 		_press(KEY_T)
 		_press(KEY_I)
 		_press(KEY_ESCAPE)
+		_press(KEY_7)
+		_expect(game.state == "title","Skrót na dno działa tylko w wyborze poziomu")
 		if await _siege():
 			_press(KEY_I)
 			_press(KEY_B)
 			await _hold(0.1)
 			game.hunt.damage.emit(150)
-			_expect(not game.hole and game.state == "lost","Nowa gra nie dziedziczy testowej broni ani ochrony")
+			_expect(not game.testing and not game.hole and game.state == "lost","Nowa gra nie dziedziczy testowej broni ani ochrony")
 	print("TRIALS: failed=",failures)
 	quit(int(failures != 0))

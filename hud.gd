@@ -68,7 +68,7 @@ func setup_menu() -> void:
 	_option(menu,"Galeria postaci",KEY_TAB)
 	_option(menu,"Wyjdź",KEY_ESCAPE)
 	levels = VBoxContainer.new()
-	levels.position = Vector2(80,167)
+	levels.position = Vector2(80,120)
 	levels.add_theme_constant_override("separation",6)
 	add_child(levels)
 	_option(levels,"Las i obozy",KEY_1)
@@ -77,6 +77,7 @@ func setup_menu() -> void:
 	_option(levels,"Oblężenie",KEY_4)
 	_option(levels,"Wielki Potop",KEY_5)
 	_option(levels,"Złoty plac",KEY_6)
+	_option(levels,"Dno otchłani",KEY_7)
 	immunity = _option(levels,"",KEY_I)
 	sync_immunity()
 	back = _option(self,"Wróć do menu",KEY_ESCAPE)
@@ -153,7 +154,7 @@ func sync_menu(previous: String = "") -> void:
 		return
 	var lab: bool = game.state == "lab"
 	back.text = "Wróć" if lab else "Wróć do menu"
-	back.position = Vector2(26,555) if lab else Vector2(80,638 if levels.visible else 604)
+	back.position = Vector2(26,555) if lab else Vector2(80,638)
 	back.custom_minimum_size.x = 220 if lab else 422
 	back.reset_size()
 	if levels.visible:
@@ -166,13 +167,14 @@ func sync_immunity() -> void:
 
 func _levels() -> void:
 	_panel(Rect2(0,0,600,720),Color(0.018,0.029,0.035,0.90))
-	_text("TRYB TESTOWY",82,71,16,GOLD,true)
-	draw_string(title_font,Vector2(78,143),"Wybór poziomu",HORIZONTAL_ALIGNMENT_LEFT,-1,50,TEXT)
-	_text("Oblężenie",80,565,17,GOLD,true)
-	_text("B   Czarna dziura",224,565,17)
-	_text("U   Ulepszenie bez odłamka",224,592,17)
-	_text("Wielki Potop",80,617,17,GOLD,true)
-	_text("B   Włącz lub wyłącz superstrzał",224,617,17)
+	draw_string(title_font,Vector2(78,67),"Wybór poziomu",HORIZONTAL_ALIGNMENT_LEFT,-1,50,TEXT)
+	_text("TRYB TESTOWY",82,99,16,GOLD,true)
+	_text("Oblężenie",80,574,17,GOLD,true)
+	_text("B   Czarna dziura     U   Ulepsz za darmo",224,574,17)
+	_text("Potop i dno",80,598,17,GOLD,true)
+	_text("B   Superstrzał w słaby punkt",224,598,17)
+	_text("Dno otchłani",80,622,17,GOLD,true)
+	_text("1–4   Pełny arsenał od początku",224,622,17)
 
 func _cover() -> void:
 	if game.state == "help":
@@ -208,29 +210,39 @@ func _help() -> void:
 	_text("Na dźwięk każdej z siedmiu trąb biegnij za strzałką.",80,459,19)
 	_text("W chwili uderzenia stój w jasnym kręgu.",80,487,19)
 	_text("Wielki Potop",80,523,25,MINT,true)
-	_text("Celuj w oczy bestii. Nurkuj od wraku do wraku.",80,555,19)
-	_text("Wyciek? Przytrzymaj %s albo płyń do zbiornika." % Controls.label(KEY_R),80,583,19)
-	_text("Sterowanie",653,161,25,MINT,true)
+	_text("Celuj w słabe punkty. Broni szukaj przy wrakach.",80,555,19)
+	_text("Po uniku wypatruj kolejnego ataku.",80,583,19)
+	_text("Wyciek? Przytrzymaj %s albo płyń do zbiornika." % Controls.label(KEY_R),80,611,19)
+	_text("Sterowanie",653,92,25,MINT,true)
 	var controls := [
 		[Controls.movement() + " / mysz","Ruch i celowanie"],
 		["Shift / Spacja","Sprint i skok"],
 		[Controls.label(KEY_Q),"Unik w kierunku ruchu"],
-		["1–8","Broń w kolejności zebrania"],
+		["1–8","Wybór broni w kolejności zebrania"],
 		["LPM","Atak. Przytrzymaj, by strzelać serią."],
 		["PPM","Supernowa"],
 		[Controls.label(KEY_R),"Przeładuj pistolety lub gwoździarkę"],
 		[Controls.label(KEY_G),"Krwawy żer: wyssij życie z wrogów"],
 		["Spacja / Ctrl","W górę i w dół w locie i w głębi"],
-		["Shift w locie","Przyspiesz"],
+		["Shift","Przyspiesz w locie i w wodzie"],
 		["Esc / M","Pauza, potem powrót do menu"]
 	]
 	for i in controls.size():
-		_text(controls[i][0],653,199+i*37,18,GOLD,true)
-		_text(controls[i][1],820,199+i*37,18)
-	_text("T    Wybór poziomu w menu głównym",653,607,16,GOLD,true)
-	_text("I    Nieśmiertelność w testach",653,634,16,DIM)
-	_text("B   Oblężenie: czarna dziura. Wielki Potop: superstrzał.",653,661,16,DIM)
-	_text("     Włącz go, by jednym trafieniem w słaby punkt zabić bestię.",653,688,16,DIM)
+		_text(controls[i][0],653,133+i*30,18,GOLD,true)
+		_text(controls[i][1],820,133+i*30,18)
+	_text("Broń w głębi   /   1–4",653,473,25,MINT,true)
+	_text("Gwóźdź Arki",653,505,18,GOLD,true)
+	_text("Trafienie uzupełnia powietrze.",820,505,18)
+	_text("Siedem Trąb",653,533,18,GOLD,true)
+	_text("Wachlarz grotów. Odrzut cofa cię.",820,533,18)
+	_text("Pieczęć Ciszy",653,561,18,GOLD,true)
+	_text("Trafienie spowalnia bestię.",820,561,18)
+	_text("Sąd Ostateczny",653,589,18,GOLD,true)
+	_text("Trzymaj LPM do pełnego naładowania i puść.",820,589,18)
+	_text("Trafienie łata skafander i chroni przed ciosem.",820,617,18)
+	_text("Testy:  T   Wybór poziomu     T → 7   Dno otchłani",653,651,16,GOLD,true)
+	_text("I   Nieśmiertelność     B   Czarna dziura w Oblężeniu",653,675,16,DIM)
+	_text("B   W oceanie włącz superstrzał. Trafienie zabija jedną bestię.",653,699,16,DIM)
 
 func _lab() -> void:
 	_panel(Rect2(26,26,310,142))
