@@ -20,6 +20,11 @@ func _titan_run(index: int) -> void:
 	var giants = game.giants
 	var boss_time := 0.0
 	_event(KEY_SPACE, true)
+	await _hold(1.6)
+	_event(KEY_SPACE, false)
+	_expect(game.airborne() and game.player.position.y > 55, "Lot na wysokość rdzeni")
+	var strafe := KEY_D
+	_event(strafe, true)
 	for turn in 900:
 		if game.state != "play":
 			break
@@ -29,11 +34,22 @@ func _titan_run(index: int) -> void:
 		if giants.bosses and boss_time == 0:
 			boss_time = game.elapsed
 			_expect(giants.defeated == 24 and giants.remaining == 2 and giants.hp.size() == 2, "Dwaj władcy po pokonaniu 24 tytanów")
+			_event(KEY_SHIFT, true)
+			_event(KEY_SPACE, true)
+		if giants.bosses and Input.is_key_pressed(KEY_SPACE) and game.player.position.y >= 146:
+			_event(KEY_SPACE, false)
+			_event(KEY_SHIFT, false)
+		if (strafe == KEY_D and game.player.position.x > 36) or (strafe == KEY_A and game.player.position.x < -36):
+			_event(strafe, false)
+			strafe = KEY_A if strafe == KEY_D else KEY_D
+			_event(strafe, true)
 		await _look(game.nearest(), 0.07)
 		if game.airborne() and game.cooldown == 0:
 			_click()
 			await physics_frame
+	_event(strafe, false)
 	_event(KEY_SPACE, false)
+	_event(KEY_SHIFT, false)
 	_expect(boss_time > 0 and giants.defeated == 26 and giants.remaining == 0 and game.state == "won" and game.life > 0, "Ocalenie stoczni: " + game.Gear.NAMES[index])
 	print("TITANS: %s | %s | bosses=%.2f | seconds=%.2f | hp=%d | defeated=%d" % [game.Gear.NAMES[index],game.state,boss_time,game.elapsed,game.life,giants.defeated])
 
@@ -45,6 +61,61 @@ func _ground_shot(label: String) -> void:
 	_click()
 	await physics_frame
 	_expect(aimed and game.cooldown > 0 and game.giants.hp == health, label)
+
+func _flight() -> void:
+	await _look(game.camera.global_position + Vector3.FORWARD, 0.07)
+	_event(KEY_SPACE, true)
+	await _hold(1.5)
+	var position: Vector3 = game.player.position
+	_expect(position.y > 50 and game.airborne(), "Trzymanie Spacji wznosi w locie ciągłym")
+	_press(KEY_ESCAPE)
+	_event(KEY_SPACE, false)
+	await _hold(0.5)
+	_expect(game.state == "pause" and game.player.position == position, "Pauza w czasie wznoszenia")
+	_press(KEY_ESCAPE)
+	await _hold(2)
+	_expect(game.state == "play" and game.player.position == position, "Puszczenie Spacji na pauzie utrzymuje zawis")
+	_event(KEY_D, true)
+	await _hold(0.5)
+	var normal: float = game.player.position.x - position.x
+	_expect(normal > 10 and game.player.position.y == position.y, "Skręt w zawisie bez utraty wysokości")
+	_event(KEY_SHIFT, true)
+	await _hold(0.5)
+	_event(KEY_SHIFT, false)
+	_event(KEY_D, false)
+	var boosted: float = game.player.position.x - position.x - normal
+	_expect(boosted > normal * 1.7, "Dopalacz w poziomie")
+	position = game.player.position
+	_event(KEY_A, true)
+	_press(KEY_Q)
+	await _hold(0.15)
+	_event(KEY_A, false)
+	_expect(game.evade_wait > 0 and position.x - game.player.position.x > 15 and position.y == game.player.position.y, "Unik w locie")
+	_event(KEY_SHIFT, true)
+	_event(KEY_W, true)
+	_event(KEY_SPACE, true)
+	await _hold(2.7)
+	_event(KEY_W, false)
+	_event(KEY_SPACE, false)
+	position = game.player.position
+	_expect(absf(position.y - game.Field.CEILING) < 0.1 and position.z < -53 and position.z > -54, "Dopalacz nie przebija granicy ani pułapu")
+	_event(KEY_CTRL, true)
+	await _hold(1.0)
+	_event(KEY_CTRL, false)
+	_event(KEY_SHIFT, false)
+	var hover: float = game.player.position.y
+	await _hold(0.5)
+	_expect(hover < position.y - 65 and game.player.position.y == hover and game.airborne(), "Ctrl obniża lot i pozwala znów zawisnąć")
+	_event(KEY_SHIFT, true)
+	_event(KEY_CTRL, true)
+	await _hold(2.5)
+	_event(KEY_CTRL, false)
+	_event(KEY_SHIFT, false)
+	_expect(game.player.is_on_floor() and not game.airborne() and game.giants.boots, "Lądowanie w butach")
+	_event(KEY_SPACE, true)
+	await _hold(0.25)
+	_event(KEY_SPACE, false)
+	_expect(game.airborne() and game.player.position.y > 8, "Ponowny start po lądowaniu")
 
 func _trial() -> void:
 	await _hold(1.0)
@@ -69,6 +140,8 @@ func _trial() -> void:
 	await _look(game.camera.global_position + Vector3.FORWARD, 0.07)
 	await _collect_boots()
 	await _ground_shot("Odporność tytanów na strzał z ziemi w butach")
+	await _flight()
+	await _hold(0.7)
 	game._hurt(100)
 	_expect(game.state == "lost" and game.life == 0, "Śmierć w stoczni")
 

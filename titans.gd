@@ -62,6 +62,30 @@ func _restart() -> void:
 	next.previous_time = previous_time
 	get_tree().change_scene_to_node(next)
 
+func _move(delta: float) -> void:
+	if not giants.boots:
+		super(delta)
+		return
+	var climb := int(Input.is_key_pressed(KEY_SPACE)) - int(Input.is_key_pressed(KEY_CTRL))
+	var flying := climb > 0 or player.position.y > 0.01
+	var boost := Input.is_key_pressed(KEY_SHIFT)
+	var speed := (48.0 if boost else 24.0) if flying else (10.2 if boost else 6.4)
+	var velocity := _direction() * speed
+	if evade_queued:
+		evade_wait = EVADE_COOLDOWN
+		evade_queued = false
+		sound.play("slide")
+	var remaining := evade_wait - (EVADE_COOLDOWN - EVADE_DURATION)
+	if remaining > 0:
+		velocity = velocity.lerp(evade_direction * 115.0, minf(1,remaining/delta))
+	evade_wait = maxf(0,evade_wait-delta)
+	velocity.y = climb * (70.0 if boost else 38.0)
+	player.velocity = velocity
+	player.move_and_slide()
+	var thrust := player.get_real_velocity().length_squared() > 40.0 * 40.0
+	camera.fov = move_toward(camera.fov,89 if thrust else 77,delta*76)
+	camera.position.y = 1.62
+
 func _physics_process(delta: float) -> void:
 	if state == "won":
 		flood.advance(delta)
@@ -85,13 +109,13 @@ func _physics_process(delta: float) -> void:
 	if state != "play":
 		return
 	if giants.boots and not boots:
-		jump_speed = 23.5
 		sound.play("key")
-		_notice("Przytrzymaj Spację i strzelaj w rdzenie w locie")
+		_notice("Spacja   Wznieś się do rdzeni i puść, żeby zawisnąć")
+		message_time = 3.0
 	if giants.bosses and not bosses:
 		life = mini(100,life+35)
 		sound.play("roar")
-		_notice("Dwaj władcy stoczni   /   Celuj wysoko!")
+		_notice("Dwaj władcy stoczni   /   Rdzenie na wysokości 150 m")
 	if cooldown == 0 and (attacking or click_slot >= 0):
 		_fire()
 	click_slot = -1
@@ -100,6 +124,7 @@ func _physics_process(delta: float) -> void:
 		_set_state("won")
 		gear.hide()
 		giants.hide()
+		camera.fov = 77
 		flood = Flood.new()
 		add_child(flood)
 		flood.start(camera,sound,field)

@@ -4,8 +4,8 @@ const NAMES := ["Iglica", "Rój", "Burznik"]
 const DESCRIPTIONS := ["Działo szynowe • przebija cele", "Moździerz • wybuch kasetowy", "Szybkie wyładowania w jeden cel"]
 const INTERVALS := [0.50,0.42,0.125]
 const KICK := [0.85,1.0,0.39]
-const REACH := 160.0
-const BLAST := 8.5
+const REACH := 900.0
+const BLAST := 85.0
 
 var _trail := MeshInstance3D.new()
 var _ribbon := ImmediateMesh.new()
@@ -108,15 +108,15 @@ func _shot(slot: int, point: Vector3, contact: bool, hits: Dictionary[int,int], 
 		_streak(muzzle,point,tint,0.004)
 	if slot == RAIL:
 		for i in hits:
-			_burst(targets[i].move_toward(muzzle,radius),1.45,tint)
+			_burst(targets[i].move_toward(muzzle,radius),14.5,tint)
 	if contact:
-		_burst(point,2.1 if slot == MORTAR else 0.95,tint)
+		_burst(point,21.0 if slot == MORTAR else 9.5,tint)
 		if slot == MORTAR:
 			for i in 6:
 				var axis := global_basis*Vector3.RIGHT.rotated(Vector3.BACK,TAU*i/6+_time)
 				var bomblet := point+axis*(BLAST*0.72)
 				_streak(point,bomblet,tint,0.0025)
-				_burst(bomblet,1.5,tint)
+				_burst(bomblet,15.0,tint)
 	_ribbon.surface_end()
 
 func _arc(a: Vector3, b: Vector3, tint: Color) -> void:
@@ -126,7 +126,7 @@ func _arc(a: Vector3, b: Vector3, tint: Color) -> void:
 		var angle := _time*115+i*2.41+sin(i*4.3)
 		var side := global_basis*Vector3.RIGHT.rotated(Vector3.BACK,angle)
 		var point := a.lerp(b,t)
-		var spread := minf(1.3,point.distance_to(a)*0.043)*sin(t*PI)
+		var spread := minf(13.0,point.distance_to(a)*0.043)*sin(t*PI)
 		point += side*spread
 		_streak(previous,point,tint,0.0025)
 		if i%3 == 0:
