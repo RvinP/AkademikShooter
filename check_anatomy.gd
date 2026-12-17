@@ -154,6 +154,4 @@ func _wave_pressure() -> void:
 		bodies.pose(DT, swarm.zombies, player)
 	print("ANATOMY: 240 mixed, stationary target, swarm.advance + pose (headless): %.2f ms/frame" % ((Time.get_ticks_usec() - start) / 30000.0))
 	bodies.free()
-	swarm.stream([Vector3(5, 3, 3)], 6, 2, 1.9)
-	swarm.advance(DT, player)
-	_expect(swarm.deployed == 242 and swarm.zombies[241].variant == Swarm.RUNNER and swarm.zombies.back().variant == Swarm.ASH, "Okna zachowują rytm i skład fali")
+

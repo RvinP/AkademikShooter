@@ -146,47 +146,7 @@ func _siege(cue: String) -> AudioStreamWAV:
 			_tone(data, 0, 3.7, 0.19, 184, 184, 0.12)
 			_tone(data, 0, 2.4, 0.14, 313, 313, 0.09)
 			_tone(data, 0.56, 4.4, 0.15, 77, 77, 0.48)
-		"alarm":
-			data.resize(6 * RATE)
-			for i in 2:
-				var start := i * 2.45
-				_tone(data, start, 3.4, 0.62, 156, 108, 0.53)
-				_tone(data, start, 3.4, 0.24, 315, 219, 0.42)
-				_tone(data, start, 3.5, 0.69, 78, 54, 0.46)
-		"breaker":
-			data.resize(7 * RATE)
-			_noise(data, 0, 7, 3.4, 26, 310, 2.0, 2.8)
-			_noise(data, 0.28, 5, 0.64, 280, 4300, 1.74)
-			_noise(data, 1.95, 4.8, 1.1, 84, 1250, 0.08, 6.1)
-			_tone(data, 1.97, 3.4, 0.45, 93, 26, 0.033)
-		"abyss":
-			data.resize(4 * RATE)
-			_throat(data, 0, 3.9, 42)
-			_throat(data, 0.17, 3.27, 55)
-			_tone(data, 0.45, 3.5, 1.2, 88, 31, 1.23)
-			_tone(data, 0.68, 3.2, 0.59, 319, 142, 1.07)
-		"dive":
-			data.resize(5 * RATE)
-			_noise(data, 0, 1.5, 0.48, 147, 1560, 0.037, 9.0)
-			_noise(data, 0, 5, 2.15, 22, 185, 0.06, 3.5)
-			_tone(data, 0.07, 3.8, 0.4, 100, 34, 0.12)
-			for i in 29:
-				var hz := _rng.randf_range(210, 840)
-				_tone(data, _rng.randf_range(0.06, 1.63), 0.094, 0.039, hz, hz * 1.41, 0.004)
-		"pulse":
-			data.resize(3 * RATE)
-			_tone(data, 0, 2.82, 0.33, 54, 35, 0.185)
-			_tone(data, 0.03, 1.12, 0.36, 132, 47, 0.022)
-			_tone(data, 0.34, 0.76, 0.18, 99, 56, 0.04)
-			_noise(data, 0, 2.9, 1.35, 27, 133, 0.12)
-		"hull":
-			data.resize(5 * RATE)
-			_tone(data, 0, 5, 0.63, 54, 41, 0.72)
-			_tone(data, 0, 4.8, 0.37, 109, 81, 0.64)
-			_noise(data, 0.15, 4.7, 2.6, 38, 230, 0.81, 8)
-			_tone(data, 0.61, 4.3, 0.2, 238, 151, 0.78)
-			_tone(data, 0.78, 3.2, 0.09, 437, 382, 0.64)
-			_noise(data, 1.51, 2.8, 0.64, 190, 1300, 0.34, 28)
+
 		"rifle", "marksman":
 			_report(data, cue == "marksman")
 		"blade", "heavy":

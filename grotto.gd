@@ -18,6 +18,8 @@ var _vertices := 0
 var _glints: Array[Transform3D] = []
 var _glow := PackedColorArray()
 var _fires := PackedVector3Array()
+var _seal: StaticBody3D
+var _teeth: MeshInstance3D
 
 func _ready() -> void:
 	_rng.seed = 4193
@@ -39,6 +41,12 @@ func _ready() -> void:
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_outcrops()
 	_finish(true)
+	_seal = _box(GATE + Vector3(0,3,2),Vector3(7,6,0.64))
+	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(-9,10):
+		var base := GATE + Vector3(i*0.4,6.6,2)
+		_spike(base,base + Vector3(_rng.randf_range(-0.2,0.2),-7,0),0.32,CRYSTAL if i % 4 == 0 else LIMESTONE)
+	_teeth = _finish(true)
 	_st.clear()
 	_stone.set_shader_parameter("fires", _fires)
 	_drift(flow)
@@ -46,6 +54,8 @@ func _ready() -> void:
 func open_gate() -> void:
 	_stone.set_shader_parameter("daybreak", 1.0)
 	_sunrise.light_energy = 8.0
+	_seal.queue_free()
+	create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property(_teeth,"position:y",7.0,0.84)
 
 func _lighting() -> void:
 	var env := Environment.new()
@@ -77,7 +87,7 @@ func _lighting() -> void:
 	_sunrise.omni_attenuation = 0.65
 	add_child(_sunrise)
 
-func _box(center: Vector3, size: Vector3) -> void:
+func _box(center: Vector3, size: Vector3) -> StaticBody3D:
 	var box := BoxShape3D.new()
 	box.size = size
 	var shape := CollisionShape3D.new()
@@ -86,6 +96,7 @@ func _box(center: Vector3, size: Vector3) -> void:
 	body.position = center
 	body.add_child(shape)
 	add_child(body)
+	return body
 
 func _vertex(p: Vector3, kind: int, shade := 1.0) -> void:
 	_st.set_uv(Vector2(shade, kind))
@@ -104,7 +115,7 @@ func _join(width: int, closed := true) -> void:
 		_st.add_index(b)
 		_st.add_index(b + width)
 
-func _finish(shadows: bool) -> void:
+func _finish(shadows: bool) -> MeshInstance3D:
 	_st.generate_normals()
 	var surface := MeshInstance3D.new()
 	surface.mesh = _st.commit()
@@ -113,6 +124,7 @@ func _finish(shadows: bool) -> void:
 		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(surface)
 	_vertices = 0
+	return surface
 
 func _enclosure() -> void:
 	_box(Vector3(0, -0.5, 0), Vector3(48, 1, 72))

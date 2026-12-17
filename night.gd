@@ -13,7 +13,7 @@ var trails := Trails.new()
 var capacity := 0
 var swarm
 var bodies
-var roof: Node3D
+
 var charges := 0
 var unlocked: Array[bool] = []
 var hotbar: Array[int] = []
@@ -101,9 +101,8 @@ func _physics_process(delta: float) -> void:
 		if contact:
 			_contact(slot)
 	props.pose(elapsed,player.position,nova)
-	if not roof:
-		swarm.advance(delta,player.position)
-		bodies.pose(delta,swarm.zombies,player.position)
+	swarm.advance(delta,player.position)
+	bodies.pose(delta,swarm.zombies,player.position)
 	hud.queue_redraw()
 
 func _collect() -> void:
@@ -129,8 +128,7 @@ func _collect() -> void:
 				_pickup(item.kind)
 		item.visible = false
 		sound.play("key")
-	if not roof:
-		_check_exit(foot)
+	_check_exit(foot)
 
 func _pickup(kind: int) -> void:
 	if kind == Props.SWORD and unlocked[kind]:
@@ -181,7 +179,7 @@ func _supernova() -> void:
 	props.pulse.position = player.position + Vector3.UP*0.68
 	sound.play("flash")
 	sound.play("door")
-	var hit: String = swarm.strike(props.pulse.position,-camera.global_basis.z,true) if not roof else ""
+	var hit: String = swarm.strike(props.pulse.position,-camera.global_basis.z,true)
 	if not hit.is_empty():
 		hit_time = 0.3
 		sound.play("crack")

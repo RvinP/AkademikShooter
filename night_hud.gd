@@ -10,10 +10,9 @@ func _play() -> void:
 		_panel(Rect2(0,0,1280,720), Color(MINT,game.nova*game.nova*0.24))
 	_sight(game.nova,551)
 	_evade()
-	if not game.roof:
-		_panel(Rect2(1088,24,166,72))
-		_text("NIEUMARLI", 1108, 49, 15, DIM, true)
-		_text(str(game.swarm.living), 1107, 81, 26, TEXT, true)
+	_panel(Rect2(1088,24,166,72))
+	_text("NIEUMARLI", 1108, 49, 15, DIM, true)
+	_text(str(game.swarm.living), 1107, 81, 26, TEXT, true)
 	_condition()
 	_text(str(game.life), 151, 656, 14, MINT if game.life > 40 else RED, true)
 	var left := 820 - 22 * maxi(0,game.hotbar.size() - 4)

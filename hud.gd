@@ -13,6 +13,7 @@ var title_font: SystemFont
 var menu: VBoxContainer
 var back: Button
 var actions: HBoxContainer
+var use_tape := true
 var tape := ShaderMaterial.new()
 
 func _ready() -> void:
@@ -20,8 +21,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	heavy.base_font = font
 	heavy.variation_embolden = 1.15
-	tape.shader = preload("res://vhs.gdshader")
-	overlay(tape)
+	if use_tape:
+		tape.shader = preload("res://vhs.gdshader")
+		overlay(tape)
 
 func overlay(effect: ShaderMaterial) -> void:
 	var frame := ColorRect.new()
@@ -167,7 +169,7 @@ func _help() -> void:
 	_text("i pokonaj bossów. Po ostatniej walce rusz",80,327,19)
 	_text("pieszo przez złote przejście.",80,355,19)
 	_text("Podniebne wyspy",80,417,25,MINT,true)
-	_text("Przy wyjściu z jaskini podnieś dar lotu.",80,455,19)
+	_text("Przy wyjściu z jaskini zyskasz dar lotu.",80,455,19)
 	_text("Wznieś się nad wyspy i doleć do zamku.",80,483,19)
 	_text("Puść Spację i Ctrl, żeby zawisnąć w powietrzu.",80,511,19)
 	_text("Sterowanie",653,161,25,MINT,true)

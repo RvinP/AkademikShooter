@@ -1,20 +1,19 @@
 extends Node3D
 
 signal damage(amount: int)
-signal breach(panel: StaticBody3D)
+
 signal sound(cue: String)
-signal surfaced
+
 signal cleared
 
 const Routes = preload("res://swarm_routes.gd")
 const Props = preload("res://night_props.gd")
 const Outbreak = preload("res://outbreak.gd")
-const Maw = preload("res://roof_worm.gd")
-const ROOF := Vector3(0,24,14)
+
 const Sentinels = preload("res://sentinels.gd")
 
 var boss
-var _burrowing := false
+
 var health := 0
 var maximum := 0
 var impact: Vector3
@@ -40,27 +39,19 @@ func _site(foot: Vector3, facing: Vector3) -> Vector3:
 		score = rank
 	return routes.points[best]
 
-func summon(number: int, hp: int, foot: Vector3, facing: Vector3, dorm) -> void:
-	_burrowing = number == 2
+func summon(number: int, hp: int, foot: Vector3, facing: Vector3, cave: Node3D) -> void:
 	maximum = hp
 	health = hp
 	var spawn := _site(foot, facing)
-	if dorm:
-		boss = Outbreak.new()
-		boss.breach.connect(breach.emit)
-	else:
-		boss = Sentinels.new()
-	_mount()
-	if dorm:
-		boss.setup(number, spawn, routes, dorm)
-	else:
-		boss.setup(number, spawn, routes)
-	sound.emit("roar")
-
-func _mount() -> void:
+	boss = Outbreak.new() if number <= 3 else Sentinels.new()
 	boss.damage.connect(damage.emit)
 	boss.attack.connect(sound.emit)
 	add_child(boss)
+	if number <= 3:
+		boss.setup(number, spawn, routes, cave)
+	else:
+		boss.setup(number, spawn, routes)
+	sound.emit("roar")
 
 func pistol_reach(eye: Vector3, ray: Vector3) -> float:
 	var reach := Props.reach(Props.PISTOLS)
@@ -103,15 +94,7 @@ func apply_hit(power: int) -> void:
 	impact = boss.target()
 	health = maxi(0, health - power)
 	boss.flash()
-	if _burrowing and health * 2 <= maximum:
-		_burrowing = false
-		health = maximum / 2
-		boss.queue_free()
-		boss = Maw.new()
-		boss.position = ROOF
-		_mount()
-		surfaced.emit()
-	elif health == 0:
+	if health == 0:
 		boss.queue_free()
 		boss = null
 		cleared.emit()

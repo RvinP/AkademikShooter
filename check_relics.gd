@@ -102,6 +102,11 @@ func _sweeps() -> void:
 		_expect(_cast(tool) == "", "Inne piętro: %d" % tool)
 	_expect(_cast(Props.BELLOWS, EYE, EYE.direction_to(Vector3(0, 3, -1) + EYE)) == "torso" and swarm.living == 0, "Ogień od dołu trafia najpierw w tułów")
 
+	for tool in [Props.FLAIL, Props.BELLOWS, Props.COIL]:
+		_place([Vector3(0, 0, -1), Vector3(0, 0, -3)])
+		swarm.zombies[1].head_offset = Vector3(0.26, 1.52, 0)
+		_expect(_cast(tool) == "head" and not swarm.living, "Przechylona głowa w zasięgu ataku %d" % tool)
+
 func _lightning() -> void:
 	var line: Array[Vector3] = []
 	for i in 8:

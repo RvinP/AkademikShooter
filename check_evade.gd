@@ -50,6 +50,14 @@ func _ground() -> void:
 	_expect(game.player.position.distance_to(end + diagonal) < 0.03, "Po obrocie W+A i sprint dają trzy metry po skosie")
 
 func _wall() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(6,3,1)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(0,1.5,22.5)
+	game.cave.add_child(wall)
 	game.player.position = Vector3(0,0,20.8)
 	_event(KEY_S, true)
 	_event(KEY_D, true)
@@ -58,7 +66,7 @@ func _wall() -> void:
 	_event(KEY_D, false)
 	_event(KEY_S, false)
 	var pos: Vector3 = game.player.position
-	_expect(pos.z > 21.65 and pos.z < 21.73 and pos.x > 1.35, "Unik w tył i w prawo ślizga się wzdłuż ściany akademika")
+	_expect(pos.z > 21.65 and pos.z < 21.73 and pos.x > 1.35, "Unik w tył i w prawo ślizga się wzdłuż przeszkody")
 	game.swarm.damage.emit(100)
 	_expect(game.state == "lost", "Unik nie chroni przed obrażeniami")
 

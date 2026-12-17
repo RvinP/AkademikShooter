@@ -2,7 +2,7 @@ extends "res://check_routes.gd"
 
 const Bodies = preload("res://revenants.gd")
 const HEIGHT := 4.8
-const RISE := 0.48
+
 var yard := StaticBody3D.new()
 var swarm := Swarm.new()
 
@@ -10,16 +10,12 @@ func _run() -> void:
 	root.add_child(yard)
 	root.add_child(swarm)
 	_box(yard, Vector3(0, HEIGHT - 0.14, 6), Vector3(12, 0.28, 12))
-	var ramp := StaticBody3D.new()
-	yard.add_child(ramp)
-	ramp.rotation.x = atan(RISE)
-	ramp.position = Vector3(16, HEIGHT / 2, 0)
-	_box(ramp, Vector3.DOWN * 0.12, Vector3(12, 0.24, Vector2(10, HEIGHT).length()))
+
 	swarm.prepare(yard, Rect2(-12, -12, 36, 30))
 	_fall(Vector3(0, HEIGHT, 6))
 	_fall(Vector3(0, 0, 6))
 	_fall(Vector3(0, HEIGHT, 0.3))
-	_fall(ramp.position)
+
 	_limp(0.0, 1.0)
 	_limp(PI / 2, 0.73)
 	print("CHECK_REVENANTS: failed=", failures)
@@ -51,10 +47,7 @@ func _fall(foot: Vector3) -> void:
 	var piece := bodies._remnants[0]
 	var clearance := piece.finish.y - _floor(foot, piece.finish)
 	_expect(clearance > 0.09 and clearance < 0.16, "Odcięta głowa: %s → %s" % [foot, piece.finish])
-	if foot.x == 16:
-		var normal := Vector3(0, 1, RISE).normalized()
-		_expect(bodies._drops[0].basis.y.is_equal_approx(normal), "Kałuża równoległa do biegu schodów")
-		_expect((piece.rest * Vector3.BACK).is_equal_approx(normal), "Głowa leży wzdłuż biegu schodów")
+
 	var misplaced := 0
 	var below := 0
 	for drop in bodies._drops:
@@ -66,8 +59,7 @@ func _fall(foot: Vector3) -> void:
 	bodies.free()
 
 func _floor(foot: Vector3, p: Vector3) -> float:
-	if foot.x == 16:
-		return HEIGHT / 2 - RISE * p.z if absf(p.z) <= 5 else 0.0
+
 	return HEIGHT if foot.y > 0 and p.z >= 0 else 0.0
 
 func _limp(yaw: float, width: float) -> void:

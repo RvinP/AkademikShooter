@@ -18,12 +18,11 @@ var exit_light := Node3D.new()
 var pulse := MeshInstance3D.new()
 var flash := OmniLight3D.new()
 
-func setup(gear: Node3D, gate: Vector3, layout: Dictionary, carried: Array[bool]) -> void:
+func setup(gear: Node3D, gate: Vector3, layout: Dictionary) -> void:
 	var m := M.new()
 	_gate(m,gate)
 	for kind in NOVA:
-		if kind not in [SWORD, PISTOLS, STAKE] and carried[kind]:
-			continue
+
 		for pos in layout.get(kind, []):
 			place_weapon(gear,pos,kind)
 	for pos in layout[NOVA]:

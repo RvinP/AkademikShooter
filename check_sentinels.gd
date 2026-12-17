@@ -1,24 +1,17 @@
-extends SceneTree
+extends "res://check_routes.gd"
 
 const Boss = preload("res://sentinels.gd")
-const Campus = preload("res://night_campus.gd")
-const Routes = preload("res://swarm_routes.gd")
+
 const STEP := 1.0 / 30.0
 const START := Vector3(0, 0, 24)
 const PLAYER := Vector3(0, 0, 32)
 
 var routes: Routes
-var failures := 0
+
 var harm := 0
 var cues: Array[String] = []
 
-func _initialize() -> void:
-	_run.call_deferred()
 
-func _expect(condition: bool, label: String) -> void:
-	if not condition:
-		failures += 1
-		push_error(label)
 
 func _spawn(wave: int, spawn := START) -> Boss:
 	var boss := Boss.new()
@@ -31,9 +24,11 @@ func _spawn(wave: int, spawn := START) -> Boss:
 	return boss
 
 func _run() -> void:
-	var campus := Campus.new()
-	root.add_child(campus)
-	routes = Routes.new(campus, Rect2(-24, -16, 48, 55))
+	var yard := StaticBody3D.new()
+	root.add_child(yard)
+	_box(yard, Vector3(0,1.5,37), Vector3(48,3,1))
+	_box(yard, Vector3(10,1.5,8), Vector3(10,3,1))
+	routes = Routes.new(yard, Rect2(-24, -16, 48, 55))
 	for wave in [4, 5, 6]:
 		await _direct(wave)
 		_evade(wave)

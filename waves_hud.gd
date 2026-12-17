@@ -2,10 +2,7 @@ extends "res://night_hud.gd"
 
 var _rite := preload("res://blood_rite.gd").new()
 
-func _draw() -> void:
-	super()
-	if game and game.cut > 0 and game.state == "play":
-		_panel(Rect2(0,0,1280,720),Color(0.085,0.008,0.005,smoothstep(0.0,0.92,game.cut)))
+
 
 func _play() -> void:
 	var remaining: float = game.blood_ready - game.elapsed
@@ -42,13 +39,10 @@ func _blood_meter(remaining: float) -> void:
 
 func _mission() -> void:
 	_panel(Rect2(26,24,414,72))
-	var place := "DARK VILLAGE" if game.checkpoint else ("DACH" if game.roof else "AKADEMIK")
+	var place := "JASKINIA"
 	_text("%s    /    FALA   %d  Z  %d" % [place,game.wave+1,game.WAVES.size()], 45, 49, 15, GOLD, true)
 	if game.props.exit_light.visible:
-		if game.must_reenter:
-			_text("Wyjdź z bramy i wróć", 44, 80, 20, MINT, true)
-			return
-		_text("Do stoczni przez bramę" if game.checkpoint else "Biegnij do wsi",44,80,20,MINT,true)
+		_text("Biegnij do światła",44,80,20,MINT,true)
 		_pointer()
 	elif game.hunt.boss:
 		_encounter()
@@ -81,8 +75,8 @@ func _encounter() -> void:
 func _result() -> void:
 	_panel(Rect2(0,0,1280,720), Color(0.01,0.03,0.04,0.82))
 	if game.state == "pause":
-		_center("Oblężenie", 151, 59)
-		_center("Odeprzyj hordę i pokonaj bossa. Po szóstej fali przejdź przez bramę do stoczni.",211,21,MINT)
+		_center("Jaskinia", 151, 59)
+		_center("Odeprzyj hordę i pokonaj bossa. Po szóstej fali wybiegnij na światło.",211,21,MINT)
 		_center("%s   ruch       Shift   sprint       Spacja   skok       Mysz   widok" % Keys.movement(), 262, 19)
 		_center(EVADE_TIP % Keys.label(KEY_Q), 302, 19, MINT)
 		_center("Pierwsza broń trafia pod 1, druga pod 2. Kopia nie zajmuje miejsca.",342,19,GOLD)
@@ -93,17 +87,10 @@ func _result() -> void:
 			_center("        ".join(items),378+36*row,18)
 		_center("LPM   atak (przytrzymaj dla serii)       %s   przeładuj       PPM   Supernowa" % Keys.label(KEY_R), 450, 19, MINT)
 		_center("%s   Krwawy żer działa bez broni. Wysysa życie z maks. %d widocznych wrogów do %d m. +%d za cel co %d s." % [Keys.label(KEY_G),game.BLOOD_LIMIT,game.BLOOD_REACH,game.BLOOD_HEAL,game.BLOOD_COOLDOWN],486,18,RED)
-		var tip := "We wsi szukaj broni po obu stronach drogi. Zielone skrzynki zawierają amunicję." if game.checkpoint else "Szpony leczą przy trafieniu. Każdy kolejny miecz wydłuża ostrze o 60 cm, aż do +7."
-		_center(tip,522,18,DIM)
-		if not game.checkpoint:
-			_center("Podnieś runę przy wyjściu. Podejdź do popękanej ściany, wyceluj i naciśnij %s." % Keys.label(KEY_E),554,18,MINT)
+		_center("Szpony leczą przy trafieniu. Każdy kolejny miecz wydłuża ostrze o 60 cm, aż do +7.",522,18,DIM)
+		_center("Po trzeciej fali zachowujesz wynik, sprzęt i zapasy na wypadek porażki.",554,18,MINT)
 		return
-	var place := "Dark Village" if game.checkpoint else "Akademik"
 	_center("Dopadli cię",263,57,RED)
-	var score: int = game.defeated()
-	var time: float = game.elapsed
-	if game.checkpoint:
-		score += game.checkpoint.score
-		time += game.checkpoint.time
-	_center("%s    /    Fala %d" % [place,game.wave+1],329,22,GOLD)
-	_center("Czas   %.1f s          Pokonani   %d" % [time,score], 391, 24)
+	_center("Jaskinia    /    Fala %d" % [game.wave+1],329,22,GOLD)
+	_center("Czas   %.1f s          Pokonani   %d" % [game.elapsed,game.defeated()],391,24)
+	_center("Powtórka od czwartej fali" if game.checkpoint else "Powtórka od wejścia do jaskini",433,18,MINT)

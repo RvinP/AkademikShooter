@@ -9,7 +9,7 @@ const SIEGE_DB := {
 	"roar": -4.0, "stomp": -3.0, "spit": -7.0, "toll": -6.0, "snare": -7.0,
 	"wind": -18.0, "vent": -18.0
 }
-const FLOOD_DB := {"alarm": -6.0, "breaker": -2.0, "abyss": -3.0, "dive": -3.0, "pulse": -6.0}
+
 static var _bank: Dictionary[String, AudioStreamWAV] = {}
 static var _pitch_state: int
 var _players: Dictionary[String, AudioStreamPlayer] = {}
@@ -17,7 +17,7 @@ var _rng := RandomNumberGenerator.new()
 var _audible := DisplayServer.get_name() != "headless"
 var _bus := &""
 var _siege := false
-var _dorm: bool
+
 var _outside: bool
 var _wind: float
 var _music: AudioStreamPlayer
@@ -97,25 +97,30 @@ func watcher(from: Vector3, voice: bool) -> void:
 	else:
 		_emit(_scuff,"scuff",from)
 
-func start_siege(indoors: bool, shipyard := false) -> void:
+func highland() -> void:
+	if not _audible:
+		return
+	var samples := Samples.new(_rng)
+	for cue in ["wind", "belfry"]:
+		if not _bank.has(cue):
+			_bank[cue] = samples.synthesize(cue)
+		_player(cue,1)
+	_players.wind.volume_db = -20
+	_players.wind.play()
+	_distant = _players.belfry
+	_distant.volume_db = -18
+	set_process(true)
+
+func start_siege() -> void:
 	if not _audible:
 		return
 	_siege = true
-	_dorm = indoors
-	_outside = not indoors
-	_wind = float(_outside)
-	var distant := "ward" if indoors else ("hull" if shipyard else "belfry")
-	if not _bank.has(distant):
+	if not _bank.has("ward"):
 		var samples := Samples.new(_rng)
-		if not _bank.has("vent"):
-			for cue in SIEGE_DB:
-				_bank[cue] = samples.synthesize(cue)
-			for cue in ["scuff", "pipe", "groan", "grunt"]:
-				_bank[cue] = samples.synthesize(cue)
-		_bank[distant] = samples.synthesize(distant)
-		if shipyard:
-			for cue in FLOOD_DB:
-				_bank[cue] = samples.synthesize(cue)
+		for cue in SIEGE_DB:
+			_bank[cue] = samples.synthesize(cue)
+		for cue in ["scuff", "pipe", "groan", "grunt", "ward"]:
+			_bank[cue] = samples.synthesize(cue)
 		_rng.state = _pitch_state
 	_bus = StringName("Siege %d" % get_instance_id())
 	var index := AudioServer.bus_count
@@ -126,28 +131,22 @@ func start_siege(indoors: bool, shipyard := false) -> void:
 	AudioServer.add_bus_effect(index, limiter)
 	for cue in SIEGE_DB:
 		_player(cue, 4 if cue == "rifle" else 2)
-	_player(distant, 1)
+	_player("ward", 1)
 	for cue in _players:
 		_players[cue].bus = _bus
 		_players[cue].volume_db = SIEGE_DB.get(cue, -5.0)
-	_distant = _players[distant]
+	_distant = _players.ward
 	_distant.volume_db = -21
 	_players.key.pitch_scale = 0.62
 	_players.win.pitch_scale = 0.72
-	if shipyard:
-		_players.wind.pitch_scale = 0.78
-		for cue in FLOOD_DB:
-			_player(cue, 1)
-			_players[cue].bus = _bus
-			_players[cue].volume_db = FLOOD_DB[cue]
+
 	_voice = _emitter(18, -6)
 	_scuff = _emitter(10, -13)
 	_pipe = _emitter(24, -10)
 	_mix_air()
 	_players.wind.play()
-	if _dorm:
-		_players.vent.play()
-	score(0.0 if indoors else (32.0 if shipyard else 16.0))
+	_players.vent.play()
+	score(0.0)
 	set_process(true)
 
 func _process(delta: float) -> void:
@@ -163,18 +162,7 @@ func _exit_tree() -> void:
 	if not _bus.is_empty():
 		AudioServer.remove_bus(AudioServer.get_bus_index(_bus))
 
-func flood(cue: String) -> void:
-	if not _audible:
-		return
-	if cue == "alarm":
-		set_process(false)
-		_distant.stop()
-		_players.wind.volume_db = -11
-	elif cue == "dive":
-		_music.stop()
-		_players.wind.stop()
-		_players.abyss.stop()
-	play(cue)
+
 
 func play(cue: String) -> void:
 	if not _audible:
@@ -201,22 +189,19 @@ func _mix_air() -> void:
 	_players.wind.volume_linear = db_to_linear(SIEGE_DB.wind) * (0.12 + 0.88 * _wind)
 	_players.vent.volume_linear = db_to_linear(SIEGE_DB.vent) * (1.0 - 0.99 * _wind)
 
-func advance_siege(delta: float, listener: Vector3, zombies: Array, rooftop := false) -> void:
+func advance_siege(delta: float, listener: Vector3, zombies: Array) -> void:
 	if not _siege:
 		return
-	if _dorm:
-		_outside = rooftop or (listener.z < -22 and absf(listener.x) < 18)
-		if _wind != float(_outside):
-			_wind = move_toward(_wind, float(_outside), delta * 1.7)
-			_mix_air()
-		if rooftop:
-			return
-		if not _outside:
-			_pipe_in -= delta
-			if _pipe_in <= 0:
-				_pipe_in = _rng.randf_range(8, 19)
-				var side := 1 if _rng.randi() % 2 else -1
-				_emit(_pipe, "pipe", listener + Vector3(side * 3.8, 4.1, _rng.randf_range(-6, 6)))
+	_outside = listener.z < -24 and absf(listener.x) < 6
+	if _wind != float(_outside):
+		_wind = move_toward(_wind, float(_outside), delta * 1.7)
+		_mix_air()
+	if not _outside:
+		_pipe_in -= delta
+		if _pipe_in <= 0:
+			_pipe_in = _rng.randf_range(8, 19)
+			var side := 1 if _rng.randi() % 2 else -1
+			_emit(_pipe, "pipe", listener + Vector3(side * 3.8, 4.1, _rng.randf_range(-6, 6)))
 	if _speaker:
 		if _speaker.dead or not _voice.playing:
 			_voice.stop()
@@ -237,7 +222,7 @@ func advance_siege(delta: float, listener: Vector3, zombies: Array, rooftop := f
 	var foot_range := _scuff.max_distance * _scuff.max_distance
 	for i in zombies.size():
 		var zombie = zombies[i]
-		if zombie.dead or zombie.arrival:
+		if zombie.dead:
 			continue
 		var distance := listener.distance_squared_to(zombie.position)
 		if _groan_in <= 0 and distance < voice_range:

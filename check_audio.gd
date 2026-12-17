@@ -57,7 +57,7 @@ func _run() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 	var level := Time.get_ticks_usec() - start
-	_expect(audio._music.playing and audio._music.stream.loop,"Muzyka w pętli od wejścia do akademika")
+	_expect(audio._music.playing and audio._music.stream.loop,"Muzyka w pętli od wejścia do jaskini")
 	game._set_state("pause")
 	_expect(audio._music.stream_paused,"Pauza zatrzymuje muzykę")
 	game._set_state("play")
@@ -77,11 +77,9 @@ func _run() -> void:
 	zombie.position = Vector3(21, 0, 0)
 	var dead := Swarm.Zombie.new()
 	dead.dead = true
-	var pending := Swarm.Zombie.new()
-	pending.arrival = Swarm.Arrival.new()
-	var crowd := [pending, zombie, dead]
+	var crowd := [zombie, dead]
 	audio.advance_siege(0.6, Vector3.ZERO, crowd)
-	_expect(not audio._voice.playing and not audio._scuff.playing, "Dalecy, martwi i oczekujący nie hałasują")
+	_expect(not audio._voice.playing and not audio._scuff.playing, "Dalecy i martwi nie hałasują")
 	zombie.position = Vector3(-3, 0, 2)
 	audio.advance_siege(0.2, Vector3.ZERO, crowd)
 	_expect(not audio._scuff.playing, "Bez szurania na postoju")
@@ -99,7 +97,7 @@ func _run() -> void:
 	_expect(not players.ward.playing, "Podczas pauzy nie rozlega się wycie")
 	game._set_state("play")
 	await process_frame
-	_expect(not audio._voice.stream_paused and not players.wind.stream_paused and players.ward.playing, "Wznowienie dźwięków szpitala")
+	_expect(not audio._voice.stream_paused and not players.wind.stream_paused and players.ward.playing, "Wznowienie dźwięków jaskini")
 	zombie.position.x = 2
 	zombie.stride += PI
 	audio.advance_siege(0.11, Vector3.ZERO, crowd)
@@ -107,16 +105,15 @@ func _run() -> void:
 	zombie.dead = true
 	audio.advance_siege(0.2, Vector3.ZERO, crowd)
 	_expect(not audio._voice.playing, "Śmierć ucisza głos")
-	audio.advance_siege(5, Vector3(0, 24, 14), crowd, true)
-	_expect(players.wind.volume_db > wind and players.vent.volume_db < vent and not audio._pipe.playing,"Dach: wiatr zamiast rur i wentylacji")
+
 	audio.advance_siege(5, Vector3(0, 0, -26), crowd)
 	audio.play("step")
-	_expect(players.gravel.playing and players.vent.volume_db < vent and players.wind.volume_db > wind, "Podwórze: żwir i wiatr")
+	_expect(players.gravel.playing and players.vent.volume_db < vent and players.wind.volume_db > wind, "Przy wylocie: żwir i wiatr")
 	_expect(not audio._pipe.playing, "Bez rur na zewnątrz")
-	audio.advance_siege(5, Vector3(34, 0, -26), crowd)
+	audio.advance_siege(5, Vector3(0, 0, -12), crowd)
 	await physics_frame
 	await physics_frame
-	_expect(audio._pipe.playing and players.vent.volume_db >= vent, "Powrót do skrzydła: rury i wentylacja")
+	_expect(audio._pipe.playing and players.vent.volume_db >= vent, "Powrót pod ziemię: stuki i przeciąg")
 	for cue in ["rifle", "marksman", "roar", "stomp", "snare", "spit", "toll"]:
 		audio.play(cue)
 	var peak := await _mix(capture)
@@ -125,44 +122,20 @@ func _run() -> void:
 	_expect(players.loss.playing and not players.wind.playing and not players.vent.playing and not audio._pipe.playing and not players.ward.playing, "Porażka ucisza tło")
 	game.free()
 	_expect(AudioServer.bus_count == buses, "Powrót do menu zwalnia miks")
-	var village := Sound.new()
-	root.add_child(village)
-	village._audible = true
-	village.play("step")
-	_expect(village._players.step.playing, "Po Oblężeniu stary krok działa w pozostałych trybach")
-	village.start_siege(false)
+	await _mix(capture)
+	var upper := Sound.new()
+	root.add_child(upper)
+	upper._audible = true
+	upper.highland()
 	_check_sample("belfry")
-	village._distant_in = 0
+	upper._distant_in = 0
 	await process_frame
 	await process_frame
-	village.play("step")
-	players = village._players
-	_expect(players.gravel.playing and players.wind.playing and players.belfry.playing and not players.vent.playing, "Wieś: żwir, wiatr i odległy dzwon")
-	_expect(players.belfry.volume_db < players.toll.volume_db - 10, "Dzwon wsi nie zagłusza ostrzeżenia Dzwonnika")
-	village.play("win")
-	_expect(players.win.playing and not players.wind.playing and not players.belfry.playing, "Zwycięstwo ucisza wieś")
-	village.free()
-	var shipyard := Sound.new()
-	root.add_child(shipyard)
-	shipyard._audible = true
-	shipyard.start_siege(false, true)
-	_check_sample("hull")
-	shipyard._distant_in = 0
-	await process_frame
-	await process_frame
-	players = shipyard._players
-	_expect(players.wind.playing and players.hull.playing and not players.vent.playing, "Stocznia: wiatr i jęk stali bez hordy")
+	players = upper._players
+	_expect(players.wind.playing and players.belfry.playing, "Zamkowy dzwon i wiatr po wyjściu na wyspy")
 	var ambience := await _mix(capture)
-	_expect(ambience > 0.005 and ambience < 0.2, "Poziom tła w stoczni: %f" % ambience)
-	for cue in Sound.FLOOD_DB:
-		_check_sample(cue)
-	shipyard.flood("alarm")
-	_expect(players.alarm.playing and not players.hull.playing, "Syrena przerywa odgłosy portu")
-	shipyard.flood("abyss")
-	shipyard.flood("dive")
-	_expect(not shipyard._music.playing,"Pod wodą słychać puls zamiast muzyki")
-	_expect(players.dive.playing and not players.wind.playing and not players.abyss.playing, "Zanurzenie odcina odgłosy z powierzchni")
-	shipyard.free()
+	_expect(ambience > 0.001 and ambience < 0.4, "Poziom tła w chmurach: %f" % ambience)
+	upper.free()
 	var forest := Sound.new()
 	root.add_child(forest)
 	forest._audible = true
@@ -177,7 +150,7 @@ func _run() -> void:
 	root.add_child(restart)
 	restart._audible = true
 	start = Time.get_ticks_usec()
-	restart.start_siege(true)
+	restart.start_siege()
 	var warm := Time.get_ticks_usec() - start
 	restart.free()
 	_expect(AudioServer.bus_count == buses, "Zmiana poziomów zwalnia miksy")

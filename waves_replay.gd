@@ -1,4 +1,4 @@
-extends "res://check_titans.gd"
+extends "res://horde_replay.gd"
 
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
@@ -7,85 +7,34 @@ func _run() -> void:
 	if not await _enter(KEY_F) or not await _prologue():
 		quit(1)
 		return
-	_expect(game.state == "play" and game.swarm.living == 60 and not game.unlocked.has(true), "Pierwsza fala w akademiku bez ekwipunku")
-	var start: Vector3 = game.player.position
+	_expect(game.state == "play" and game.swarm.living == 60 and not game.unlocked.has(true), "Pierwsza fala w jaskini bez ekwipunku")
 	_press(KEY_Q)
 	await _hold(0.2)
-	_expect(start.z - game.player.position.z > 2.5, "Unik w przód na początku biegu")
-	_event(KEY_SHIFT, true)
-	await _dash(0, 9, false, KEY_5)
-	await _dash(0, 0)
-	await _dash(-11, 0, false, KEY_6)
-	_click()
-	await _dash(-36, 0, false, KEY_2)
-	_click()
-	await _dash(-11, 0)
-	await _dash(11, 0, false, KEY_7)
-	await _dash(36, 0, false, KEY_8)
-	await _dash(11, 0)
-	await _dash(0, 0)
-	await _dash(0, -11, true)
-	_expect(not game.unlocked.has(false), "Osiem rodzajów broni z akademika")
-	if not await _fight(1):
+	_event(KEY_SHIFT,true)
+	await _dash(0,3,false,KEY_2)
+	_expect(not game.unlocked.has(false), "Osiem rodzajów broni na szlaku")
+	for wave in range(1,7):
+		if wave == 2:
+			await _dash(0,-8,true)
+		if wave == 4:
+			await _dash(0,-15)
+		if wave == 5:
+			await _dash(0,-23.5)
+		if not await _fight(wave):
+			quit(1)
+			return
+	var score: int = game.defeated()
+	if not await _cross(game.Grotto.GATE):
 		quit(1)
 		return
-	await _escape_dorm()
-	await _dash(-6,-19)
-	await _dash(0,-11)
-	_expect(game.player.position.z > -17, "Powrót do środka przed atakiem robaka")
-	if not await _fight(2):
-		quit(1)
-		return
-	_expect(game.dorm.panels.is_empty(), "Drugi wyłom zostawia dżdżownica")
-	await _dash(0, -33)
-	if not await _fight(3):
-		quit(1)
-		return
-	var charges: int = game.charges
-	var level: int = game.gear.sword_level
-	var selected: int = game.slot
-	var bullets := _bullets()
-	await _leave()
-	if not current_scene or not current_scene.checkpoint:
-		_expect(false, "Przejście do wsi")
-		quit(1)
-		return
-	game = current_scene
-	_expect(game.life == 100 and game.swarm.living == 120 and game.wave == 3 and not game.props.exit_light.visible, "Czwarta fala we wsi")
-	_expect(not game.unlocked.has(false) and game.slot == selected and game.charges == charges and game.gear.sword_level == level and bullets == _bullets(), "Sprzęt i naboje z akademika")
-	await _look(Vector3(0, 10, 0), 0.35)
-	await _hold(0.32)
-	await _dash(0, 30)
-	await _dash(19, 28, true)
-	if not await _fight(4):
-		quit(1)
-		return
-	await _dash(19, 12)
-	await _dash(19, 30)
-	await _dash(0, 31)
-	if not await _fight(5):
-		quit(1)
-		return
-	await _dash(0, 10, true)
-	if not await _fight(6):
-		quit(1)
-		return
-	await _dash(0,1)
-	var before: int = game.checkpoint.score + game.defeated()
-	await _leave()
 	_event(KEY_SHIFT,false)
-	game = current_scene
-	if not game or game.state != "choose":
-		_expect(false,"Brama wsi prowadzi do wyboru broni w stoczni")
-		quit(1)
-		return
-	_expect(game.previous_score == before,"Wynik przeniesiony do stoczni")
-	await _titan_run(0)
-	await _hold(26.5)
+	_expect(not game.wings and game.score >= score,"Wylot jaskini przed przyznaniem lotu, wynik przeniesiony")
+	await _ascent()
 	var result: String = game.state
-	var total: int = game.previous_score + game.giants.defeated
-	var time: float = game.previous_time + game.elapsed
-	if not OS.get_cmdline_user_args().has("--film"):
+	var time: float = game.fight_time + game.elapsed
+	var total: int = game.score
+	_expect(result == "won", "Lądowanie pod zamkiem: %s" % game.player.position)
+	if not OS.get_cmdline_user_args().has("--film") and result == "won":
 		if await _enter(KEY_ENTER):
 			_expect(game.scene_file_path == "res://prologue.tscn", "Po wygranej Enter rozpoczyna prolog")
 			_press(KEY_ESCAPE)
@@ -93,6 +42,60 @@ func _run() -> void:
 				_expect(not game.checkpoint and game.swarm.living == 60 and not game.unlocked.has(true), "Po pominięciu prologu zaczynamy bez sprzętu")
 	print("WAVES: %s | seconds=%.2f | defeated=%d | failed=%d" % [result,time,total,failures])
 	quit(int(failures != 0))
+
+func _cross(point: Vector3) -> bool:
+	await _look(point + Vector3.UP*1.62,0.52)
+	_event(KEY_W,true)
+	for tick in 780:
+		await physics_frame
+		if current_scene and current_scene != game:
+			_event(KEY_W,false)
+			game = current_scene
+			await physics_frame
+			return true
+	_event(KEY_W,false)
+	_expect(false,"Nie udało się przejść do następnej mapy: %s" % game.player.position)
+	return false
+
+func _ascent() -> void:
+	var gate: Vector3 = game.Garden.LANDING
+	_event(KEY_W,true)
+	await _hold(2.15)
+	_event(KEY_W,false)
+	_expect(game.wings,"Lot dostępny przy wyjściu")
+	await _look(gate+Vector3.UP*8,1.3)
+	await _hold(1.2)
+	print("WAVES: ascent | t=",game.elapsed)
+	_event(KEY_W,true)
+	_event(KEY_SPACE,true)
+	for tick in 420:
+		await physics_frame
+		if game.player.position.y >= gate.y+8:
+			break
+	_event(KEY_SPACE,false)
+	_event(KEY_W,false)
+	var high: Vector3 = game.player.position
+	_expect(high.y > gate.y,"Lot ponad krawędzią wyspy: %s" % high)
+	await _look(gate,1.2)
+	if not OS.get_cmdline_user_args().has("--film"):
+		_press(KEY_ESCAPE)
+		_event(KEY_CTRL,true)
+		await _hold(0.4)
+		_event(KEY_CTRL,false)
+		_press(KEY_ESCAPE)
+	_expect(game.player.position.distance_to(high) < 0.01,"Zawis i pauza w locie")
+	_event(KEY_W,true)
+	for tick in 390:
+		await physics_frame
+		if game.player.position.z <= gate.z+1:
+			break
+	_event(KEY_W,false)
+	_expect(game.state == "play", "Przelot nad bramą jeszcze nie kończy gry")
+	await _look(gate+Vector3(0,7,-12),0.7)
+	_event(KEY_CTRL,true)
+	await _hold(1.2)
+	_event(KEY_CTRL,false)
+	await _hold(1.8)
 
 func _prologue() -> bool:
 	await _hold(5.8)
@@ -125,41 +128,7 @@ func _prologue() -> bool:
 	await _look(game.watchers[0].position+Vector3.UP*1.63,1.4)
 	await _hold(1.5)
 	_expect(game.life == 100 and game.hurt == 0,"Obserwatorzy nie atakują")
-	return await _enter(KEY_E)
-
-func _bullets() -> Array:
-	var result := []
-	for slot in [game.Props.PISTOLS,game.Props.STAKE]:
-		result.append(game.ammo[slot].magazine)
-		result.append(game.ammo[slot].reserve)
-	return result
-
-func _escape_dorm() -> void:
-	await _dash(0, -19)
-	_expect(game.has_rune, "Podniesienie runy przy wyjściu")
-	await _dash(-6, -19)
-	await _look(Vector3(-6, 1.5, -22), 0.27)
-	await _hold(0.17)
-	_press(KEY_E)
-	await _hold(0.24)
-	_expect(game.dorm.panels.size() == 1, "Wyłom w zachodniej ścianie")
-	await _dash(-6, -26)
-	_expect(game.player.position.z < -24, "Ucieczka przez wyłom na podwórze")
-	await _look(Vector3(-6, 9, -46), 0.36)
-	await _hold(0.34)
-	for tick in 160:
-		for zombie in game.swarm.zombies:
-			if not zombie.arrival or zombie.arrival.window == Vector3.ZERO:
-				continue
-			var window: Vector3 = zombie.arrival.window
-			if zombie.position.y < window.y * 0.65:
-				continue
-			await _look(window - Vector3.UP, 0.29)
-			await _hold(0.65)
-			print("WAVES: window | t=%.2f | from=%s" % [game.elapsed, window])
-			return
-		await physics_frame
-	_expect(false, "Kolejna grupa wychodzi z okien nad podwórzem")
+	return await _cross(game.forest.Mouth.EXIT)
 
 func _ready_to_use(key: int) -> bool:
 	var i := key - KEY_1
@@ -181,27 +150,20 @@ func _shoot(aim: Vector3) -> void:
 func _fight(goal: int) -> bool:
 	var start: int = game.previous
 	var boss_seen := false
-	var reached_roof := false
 	for turn in 240:
 		if game.state != "play":
 			break
 		if game.wave >= goal or game.props.exit_light.visible:
-			if goal == 2:
-				_expect(reached_roof and game.player.position.y < 1 and not game.roof,"Druga faza nad akademikiem, potem powrót do środka")
 			var score: int = game.defeated()
 			_expect(boss_seen and score - start >= [20, 35, 50, 55, 60, 70][goal-1], "Próg i boss fali %d" % goal)
-			_expect(game.swarm.zombies.size() == [140, 240, 240, 260, 420, 420][goal-1], "Skład hordy po fali %d" % goal)
+			_expect(game.swarm.zombies.size() == [140, 240, 360, 500, 660, 660][goal-1], "Skład hordy po fali %d" % goal)
 			print("WAVES: %d | t=%.2f | hp=%d | defeated=%d | living=%d" % [goal,game.elapsed,game.life,score,game.swarm.living])
 			return true
 		var eye: Vector3 = game.camera.global_position
 		var best := INF
 		var aim := Vector3.ZERO
-		if game.roof and not reached_roof:
-			reached_roof = true
-			print("WAVES: roof | t=%.2f | hp=%d" % [game.elapsed,game.life])
-			await _hold(1.35)
-		for zombie in [] if game.roof else game.swarm.zombies:
-			if zombie.dead or zombie.arrival:
+		for zombie in game.swarm.zombies:
+			if zombie.dead:
 				continue
 			var point: Vector3 = zombie.position + Vector3.UP*1.25
 			var gap := eye.distance_to(point)
@@ -212,6 +174,8 @@ func _fight(goal: int) -> bool:
 		if boss and not boss_seen:
 			boss_seen = true
 			print("WAVES: %s | t=%.2f | hp=%d" % [boss.title,game.elapsed,game.life])
+		if aim != Vector3.ZERO and best < 10 and game.elapsed >= game.blood_ready:
+			_press(KEY_G)
 		if best < 3.8 and _ready_to_use(KEY_6):
 			_press(KEY_1 + game.hotbar.find(game.Props.FLAIL))
 			_click()
@@ -234,14 +198,3 @@ func _fight(goal: int) -> bool:
 			await _hold(0.2)
 	_expect(false,"Nieukończona fala %d | %s | hp=%d | wynik=%d | cel=%s" % [goal,game.player.position,game.life,game.defeated(),game.waypoint])
 	return false
-
-func _leave() -> void:
-	var gate: Vector3 = game.course.gate
-	await _look(gate + Vector3.UP*1.62, 0.28)
-	_event(KEY_W, true)
-	for tick in 150:
-		await physics_frame
-		if game != current_scene or not is_instance_valid(game) or game.state != "play":
-			break
-	_event(KEY_W, false)
-	await _hold(0.25)

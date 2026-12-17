@@ -110,11 +110,12 @@ func _run() -> void:
 	_expect(stake.magazine == 5 and pistols.magazine == 24,"Jeden strzał gwoździarki na naciśnięcie")
 	_press(KEY_R)
 	var stock: Dictionary = game.ammo.duplicate(true)
-	game._enter_village(game.Checkpoint.new(game))
-	await scene_changed
-	game = current_scene
-	await physics_frame
-	_expect(game.slot == Props.STAKE and game.ammo == stock and game.reload_left == 0,"Do wsi przechodzą naboje, nie niedokończone ładowanie")
+	game.checkpoint = game.Checkpoint.new(game)
+	game._hurt(100)
+	if not await _enter(KEY_ENTER):
+		quit(1)
+		return
+	_expect(game.slot == Props.STAKE and game.ammo == stock and game.reload_left == 0,"Do punktu kontrolnego przechodzą naboje, nie niedokończone ładowanie")
 	_collect(Props.PISTOLS)
 	_expect(game.ammo[Props.PISTOLS].reserve == stock[Props.PISTOLS].reserve + 24 and game.hotbar == [Props.SWORD,Props.PISTOLS,Props.STAKE],"Powtórny zestaw pistoletów daje zapas zamiast kolejnego miejsca")
 	for level in range(5,8):
@@ -125,7 +126,7 @@ func _run() -> void:
 	_press(KEY_4)
 	_click()
 	await physics_frame
-	_expect(game.slot == Props.COIL and game.next_use[Props.COIL] > game.elapsed,"Defibrylator ze wsi po pominięciu skrzydła")
+	_expect(game.slot == Props.COIL and game.next_use[Props.COIL] > game.elapsed,"Defibrylator w kolejnym wolnym slocie")
 	_press(KEY_3)
 	stake = game.ammo[Props.STAKE]
 	stake.magazine = 0
@@ -144,7 +145,7 @@ func _run() -> void:
 		quit(1)
 		return
 	_expect(game.ammo == stock and not game.unlocked[Props.COIL],"Porażka przywraca oba magazynki i oba zapasy z wejścia")
-	_expect(game.gear.sword_level == 4,"Porażka przywraca zasięg miecza z wejścia do wsi")
+	_expect(game.gear.sword_level == 4,"Porażka przywraca zasięg miecza sprzed czwartej fali")
 	_expect(game.hotbar == [Props.SWORD,Props.PISTOLS,Props.STAKE],"Porządek klawiszy po wczytaniu punktu kontrolnego")
 	print("ARSENAL: failed=",failures)
 	quit(int(failures != 0))

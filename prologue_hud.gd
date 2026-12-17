@@ -1,7 +1,7 @@
 extends "res://hud.gd"
 
 const Mouth = preload("res://forest_mouth.gd")
-const NEEDLE := PackedVector2Array([Vector2(0,-12), Vector2(9,9), Vector2(0,5), Vector2(-9,9)])
+var _needle := PackedVector2Array([Vector2(0,-12), Vector2(9,9), Vector2(0,5), Vector2(-9,9)])
 
 func _play() -> void:
 	var time: float = game.elapsed
@@ -26,7 +26,7 @@ func _compass() -> void:
 	var local: Vector3 = game.player.to_local(Mouth.EXIT + goal)
 	_panel(Rect2(26,24,202,48))
 	draw_set_transform(Vector2(51,48), atan2(local.x,-local.z))
-	draw_colored_polygon(NEEDLE,GOLD)
+	draw_colored_polygon(_needle,GOLD)
 	draw_set_transform(Vector2.ZERO)
 	_text("Jaskinia",76,55,18,TEXT,true)
 	_text("%d m" % ceili(p.length()),161,55,17,GOLD)

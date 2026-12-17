@@ -37,7 +37,7 @@ func reap(eye: Vector3, reach: float, limit: int, exposed: Callable) -> PackedVe
 	var victims: Array[Hit] = []
 	for i in deployed:
 		var zombie := zombies[i]
-		if zombie.dead or zombie.arrival:
+		if zombie.dead:
 			continue
 		var point := zombie.position + Vector3.UP * 1.2
 		var distance := eye.distance_squared_to(point)
@@ -68,7 +68,7 @@ func _cut(origin: Vector3, ray: Vector3, reach: float, sword: bool) -> String:
 	var result := ""
 	for i in deployed:
 		var zombie := zombies[i]
-		if zombie.dead or zombie.arrival:
+		if zombie.dead:
 			continue
 		var offset := zombie.position - origin
 		offset.y = 0
@@ -100,7 +100,7 @@ func _pierce(origin: Vector3, ray: Vector3, reach: float) -> String:
 	var result := ""
 	for i in deployed:
 		var zombie := zombies[i]
-		if zombie.dead or zombie.arrival:
+		if zombie.dead:
 			continue
 		var offset := zombie.position + Vector3.UP - origin
 		if offset.cross(ray).length_squared() > 1.44:
@@ -118,9 +118,9 @@ func _sweep(origin: Vector3, ray: Vector3, reach: float, flail: bool) -> String:
 	var result := ""
 	for i in deployed:
 		var zombie := zombies[i]
-		if zombie.dead or zombie.arrival:
+		if zombie.dead:
 			continue
-		var target := zombie.position + HEAD
+		var target := zombie.position + zombie.head_offset
 		var offset := target - origin
 		if offset.length_squared() > (reach + 0.5) * (reach + 0.5):
 			continue
@@ -152,12 +152,12 @@ func _chain(origin: Vector3, hit: Hit) -> String:
 		var next: Hit
 		for i in deployed:
 			var zombie := zombies[i]
-			if zombie.dead or zombie.arrival:
+			if zombie.dead:
 				continue
 			var gap := center.distance_squared_to(zombie.position)
 			if gap > best:
 				continue
-			var target := zombie.position + (HEAD if part == "head" else Vector3.UP * 1.14)
+			var target := zombie.position + (zombie.head_offset if part == "head" else Vector3.UP * 1.14)
 			var candidate := _trace(i, hit.point, hit.point.direction_to(target), CHAIN_REACH)
 			if candidate and routes.clear(origin, candidate.point):
 				best = gap
