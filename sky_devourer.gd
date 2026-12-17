@@ -10,6 +10,7 @@ var _wait := 0.0
 var _age := -1.0
 var _anchor: Vector3
 var _forward: Vector3
+var _target := Vector3.INF
 
 func _init(delay: float) -> void:
 	_wait = delay
@@ -50,6 +51,15 @@ func _init(delay: float) -> void:
 			_skin.grow([Vector4(0,16,2+3*k,3),Vector4(0,10-k,5+3*k,1.52),Vector4(0,6-k,3+3*k,0.03)],INK,BONE,1,6)
 		_skin.attach(petal)
 
+func approaching() -> bool:
+	return visible and _age >= 4.8 and not _target.is_finite()
+
+func dive(target: Vector3) -> bool:
+	if _age < 6.7:
+		return false
+	_target = target
+	return true
+
 func advance(delta: float, camera: Camera3D, sound) -> void:
 	if not visible:
 		_wait -= delta
@@ -58,6 +68,7 @@ func advance(delta: float, camera: Camera3D, sound) -> void:
 		visible = true
 		_age = 0
 		_anchor = camera.global_position
+		_target = Vector3.INF
 		_forward = -camera.global_basis.z
 		_forward.y = 0
 		_forward = _forward.normalized()
@@ -73,6 +84,8 @@ func advance(delta: float, camera: Camera3D, sound) -> void:
 	var gape := smoothstep(5.1,8.1,_age)
 	var climb := smoothstep(8.3,10.0,_age)
 	var eye := _anchor.lerp(camera.global_position,dive)
+	if _target.is_finite():
+		eye = eye.lerp(_target,smoothstep(6.7,7.65,_age))
 	position = eye+_forward*(454-411*dive-157*climb)+Vector3.UP*(188-147*dive+137*climb)
 	rotation.x = 0.22+0.29*dive-1.46*climb
 	_skin.material.set_shader_parameter("presence",smoothstep(0,2.3,_age)*(1.0-climb))

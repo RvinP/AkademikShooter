@@ -9,6 +9,9 @@ const FACES := [
 var _heads := MultiMesh.new()
 var _mist := MeshInstance3D.new()
 var _center: Vector3
+var _target: Vector3
+var _attack_at := -10.0
+var _duration := 1.0
 var _skin := ShaderMaterial.new()
 
 func _init(at: Vector3) -> void:
@@ -40,12 +43,21 @@ func _init(at: Vector3) -> void:
 	add_child(_mist)
 	hide()
 
+func lunge(time: float, target: Vector3, duration: float) -> void:
+	_target = target
+	_attack_at = time
+	_duration = duration
+
 func pose(time: float, eye: Vector3, rush := 0.0) -> void:
 	var gap := eye.distance_squared_to(_center)
 	visible = gap < 92*92
 	if not visible:
 		return
 	position = _center.lerp(eye,0.72*rush) + Vector3(0.56*sin(time*0.52),0.38*sin(time*0.93),0.36*cos(time*0.47))
+	var t := (time-_attack_at)/_duration
+	if t < 2:
+		var charge := smoothstep(0.13,1.0,t)*(1.0-smoothstep(1.0,2.0,t))
+		position = position.lerp(_target,charge)
 	if absf(eye.x-position.x)+absf(eye.z-position.z) > 0.01:
 		look_at(Vector3(eye.x,position.y,eye.z),Vector3.UP,true)
 	_skin.set_shader_parameter("breath",time)

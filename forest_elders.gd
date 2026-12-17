@@ -79,6 +79,41 @@ class Elder:
 				_attach(right, Regalia.orrery(), Vector3(-0.24, -8.24, 3.7), hide)
 				_attach(chest, Regalia.corona(), Vector3(0, 6.65, -1.65), hide)
 
+	func targets(shot, hit: Callable) -> void:
+		var size := base.scale.y
+		var brood := encounter == 2 or encounter == MOTH
+		var hart := encounter == 0 or encounter == BELL_RINGER
+		if brood:
+			shot.offer(base.to_global(Vector3(0,6.9,0)),3.9*size,hit)
+			shot.offer(chest.to_global(Vector3(0,2,-0.5)),3.7*size,hit)
+			shot.offer(skull.to_global(Vector3(0,0,0.8)),2.9*size,hit)
+			shot.offer(jaw.to_global(Vector3(0,-2,0.9)),2.1*size,hit)
+		else:
+			if not hart:
+				shot.offer(base.to_global(Vector3(0,0.6,0)),3.3*size,hit)
+				shot.offer(base.to_global(Vector3(0,3.8,0)),2.1*size,hit)
+			shot.offer(base.to_global(Vector3(0,5.9,0)),1.9*size,hit)
+			shot.offer(chest.to_global(Vector3(0,1.9,0)),2.1*size,hit)
+			shot.offer(chest.to_global(Vector3(0,4.4,0)),2.4*size,hit)
+			shot.offer(skull.to_global(Vector3(0,0,0.6)),(1.7 if hart else 2.45)*size,hit)
+			shot.offer(jaw.to_global(Vector3(0,-1.3,1)),1.3*size,hit)
+		for s: float in [-1.0,1.0]:
+			var arm := left if s > 0 else right
+			if brood:
+				for z: float in [-1.35,1.0]:
+					shot.offer(base.to_global(Vector3(2.4*s,0.9,z)),1.8*size,hit)
+					shot.offer(base.to_global(Vector3(2.8*s,3.7,z)),1.7*size,hit)
+				shot.offer(arm.to_global(Vector3(2.7*s,1.2,0.2)),2.25*size,hit)
+				shot.offer(arm.to_global(Vector3(3.1*s,3.8,0)),1.5*size,hit)
+			else:
+				if hart:
+					shot.offer(base.to_global(Vector3(1.6*s,0.35,0.4)),1.42*size,hit)
+					shot.offer(base.to_global(Vector3(1.6*s,2.1,0)),size,hit)
+					shot.offer(base.to_global(Vector3(1.4*s,3.9,0.7)),1.15*size,hit)
+				for j in 4:
+					var z := 1.65 if hart and j == 3 else 0.0
+					shot.offer(arm.to_global(Vector3(1.1*s,-0.6-2*j,z)),1.2*size,hit)
+
 	func observe(time: float, viewer: Vector3, distance_squared: float, cry: float) -> void:
 		var cycle := time * rate + phase
 		var breath := sin(cycle + 0.26 * sin(1.7 * cycle))
@@ -150,11 +185,22 @@ func _init() -> void:
 	_elders.append(Elder.new(trail.get_node("Brood"), MOTH, hide))
 	_elders.append(Elder.new(trail.get_node("Pilgrim"), PILGRIM, hide))
 
-func pose(time: float, viewer: Vector3, called := -1, reaction := 0.0) -> void:
+func offer(index: int, shot, hit: Callable) -> void:
+	var elder := _elders[index]
+	if elder.base.visible:
+		elder.targets(shot,hit)
+
+func pose(time: float, viewer: Vector3, called: int, reaction: float, slain: int, attacker: int, wind: float) -> void:
 	for elder in _elders:
 		var distance_squared := elder.base.position.distance_squared_to(viewer)
-		var nearby := distance_squared < 280.0 * 280.0
+		var nearby := not (slain & (1 << elder.encounter)) and distance_squared < 280.0 * 280.0
 		if elder.base.visible != nearby:
 			elder.base.visible = nearby
 		if nearby:
 			elder.observe(time, viewer, distance_squared, reaction if called == elder.encounter else 0.0)
+			if attacker == elder.encounter:
+				elder.chest.rotation.x -= wind*0.24
+				elder.skull.rotation.x -= wind*0.36
+				elder.jaw.rotation.x += wind*0.75
+				elder.right.rotation.x -= wind*1.35
+				elder.left.rotation.x -= wind*1.35

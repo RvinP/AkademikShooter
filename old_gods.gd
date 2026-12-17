@@ -18,6 +18,8 @@ class God extends Node3D:
 	var limbs: Array[Node3D] = []
 	var jaws: Array[Node3D] = []
 	var trophies: Array[Node3D] = []
+	var toes := PackedVector3Array()
+	var knees := PackedVector3Array()
 
 	func _init(site: Vector3, yaw: float, waist: float, neck: Vector3) -> void:
 		position = site
@@ -82,6 +84,8 @@ func _carrier(god: God) -> void:
 			var toe := Vector3(s*(8.1-1.86*absf(z)),0,z*3.93)
 			var hock := knee.lerp(toe,0.55)+Vector3(s*0.61,0,0.45)
 			var leg := _hinge(god,Vector3.ZERO,god.limbs)
+			god.toes.append(toe)
+			god.knees.append(knee)
 			_skin.grow([_ring(hip,1.19),_ring(hip.lerp(knee,0.21),1.48),_ring(hip.lerp(knee,0.7),0.58),_ring(knee,0.95),_ring(knee+Vector3(s,-0.84,0),0.81),_ring(hock,0.46),_ring(hock+Vector3.DOWN,0.63),_ring(toe.lerp(hock,0.18),0.19),_ring(toe+Vector3.DOWN*0.38,0.11)], HIDE, TAR, 0.82, 13)
 			_hook(knee,knee+Vector3(0.4*s,1.6,0),knee+Vector3(0,2.2,-1),0.68,TAR,HORN)
 			_hook(knee+Vector3(s,-0.5,0.38),hock+Vector3(0,1,0.65),toe.lerp(hock,0.2),0.31,SCAR,HIDE)
@@ -213,18 +217,60 @@ func _hunger(god: God) -> void:
 			_hook(Vector3(s*0.95,0,1.28),Vector3(s*1.81,-0.54,3.71),Vector3(s*1.33,-2.54,4.41),0.52,SCAR,HORN)
 		_skin.attach(jaw)
 
-func pose(time: float, viewer: Vector3, called := -1, reaction := 0.0) -> void:
+func offer(index: int, shot, hit: Callable) -> void:
+	var god := _gods[index]
+	if not god.visible:
+		return
+	var chest := god.chest
+	match index:
+		CARRIER:
+			shot.offer(god.head.global_position,3.0,hit)
+			shot.offer(chest.global_position,4.35,hit)
+			shot.offer(chest.to_global(Vector3(0,2,-4)),3.9,hit)
+			for i in god.limbs.size():
+				var leg := god.limbs[i]
+				var knee := god.knees[i]
+				for j in 10:
+					shot.offer(leg.to_global(god.toes[i].lerp(knee,j/9.0)),1.35,hit)
+				shot.offer(leg.to_global(knee.lerp(chest.position,0.25)),1.75,hit)
+				shot.offer(leg.to_global(knee.lerp(chest.position,0.46)),1.85,hit)
+		WIDOW:
+			shot.offer(god.head.global_position,3.3,hit)
+			shot.offer(chest.to_global(Vector3(0,8,0)),4.8,hit)
+			shot.offer(chest.to_global(Vector3(0,4,-0.7)),2.8,hit)
+			shot.offer(chest.global_position,3.15,hit)
+			for arm in god.limbs:
+				var s := signf(arm.position.x)
+				shot.offer(god.to_global(Vector3(4.8*s,1,1.58*s+0.6)),1.55,hit)
+				shot.offer(god.to_global(Vector3(4.5*s,3.5,1.58*s)),1.42,hit)
+				shot.offer(god.to_global(Vector3(3.85*s,6,1.58*s+0.8)),1.65,hit)
+				shot.offer(god.to_global(Vector3(3.1*s,8.7,1.58*s)),1.9,hit)
+				for j in 7:
+					var offset := Vector3(s*minf(3.8,0.7+j),-2.7*j,clampf(j-3.1,-1.0,2.5))
+					shot.offer(arm.to_global(offset),1.6,hit)
+		HUNGER:
+			shot.offer(god.head.global_position,6.7,hit)
+			shot.offer(chest.to_global(Vector3(0,11,-2)),4.4,hit)
+			shot.offer(chest.to_global(Vector3(-2.8,6,-2)),3.55,hit)
+			shot.offer(chest.global_position,3.6,hit)
+			for i in 12:
+				var coil := Vector3.RIGHT.rotated(Vector3.UP,i*TAU/12)*5.5
+				shot.offer(god.to_global(coil+Vector3.UP*2.7),3.7,hit)
+				shot.offer(god.to_global(coil*0.8+Vector3.UP*6.6),3.15,hit)
+
+func pose(time: float, viewer: Vector3, called: int, reaction: float, slain: int, attacker: int, wind: float) -> void:
 	for i in _gods.size():
 		var god := _gods[i]
 		var distance := god.position.distance_to(viewer)
-		god.visible = distance < 190.0
+		god.visible = not (slain & (1 << i)) and distance < 190.0
 		if not god.visible:
 			continue
 		var cycle := time*(0.74-0.09*i)+i*2.7
 		var breath := sin(cycle+0.29*sin(cycle*1.8))
 		var lean := sin(cycle*0.53)
 		var cry := reaction if i == called else 0.0
-		var near := 1.0-smoothstep(25.0,79.0,distance)+cry
+		var cast := wind if attacker == i else 0.0
+		var near := 1.0-smoothstep(25.0,79.0,distance)+cry+cast
 		var target := god.to_local(viewer)
 		var turn := atan2(target.x,maxf(8.0,target.z))
 		god.chest.rotation = Vector3(0.037*breath+0.29*cry+near*(0.04+0.07*i),0.19*turn,0.056*lean)
@@ -233,12 +279,14 @@ func pose(time: float, viewer: Vector3, called := -1, reaction := 0.0) -> void:
 		var pitch := -atan2(gaze.y,Vector2(gaze.x,gaze.z).length())
 		var yaw := atan2(gaze.x,maxf(8.0,gaze.z))
 		god.head.rotation = Vector3(clampf(pitch,-0.31,0.89)+0.056*breath,clampf(yaw,-1.06,1.06),0.12*sin(cycle*0.67))
+		god.chest.rotation.x -= cast*0.39
+		god.head.rotation.x -= cast*0.52
 		match i:
 			CARRIER:
 				for j in god.limbs.size():
 					var step := maxf(0.0,sin(cycle+j*2.37)-0.58)
 					var leg := god.limbs[j]
-					leg.position = Vector3(0,step*2.86,step*2.73*cos(cycle+j*2.37))
+					leg.position = Vector3(0,step*2.86+cast*2.4 if j%4 == 0 else step*2.86,step*2.73*cos(cycle+j*2.37))
 					leg.scale.y = 1.0-leg.position.y/god.chest.position.y
 				for j in god.trophies.size():
 					god.trophies[j].rotation = Vector3(0.18*sin(cycle*1.27+j),0.16*turn,0.21*sin(cycle*1.51+j*2))
