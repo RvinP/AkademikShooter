@@ -3,6 +3,8 @@ extends RefCounted
 const CELL := 0.75
 const STRIP := 4.5
 const LOCAL_RADIUS := 3
+const HEADROOM := 1.8
+const UNIT_BOX := AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE)
 const EMPTY: Array[AABB] = []
 const CAMPUS := Rect2(-16.5, -18, 33, 46.5)
 
@@ -19,6 +21,7 @@ var _links: Array[PackedInt32Array] = []
 var _nearby: Array[Array] = []
 var _solids: Array[AABB] = []
 var _inclines: Dictionary[AABB,CollisionShape3D] = {}
+var _rails: Dictionary[AABB, Array] = {}
 var _columns: Dictionary[int, Array] = {}
 var _rows: Dictionary[int, Array] = {}
 var _goal := -1
@@ -48,9 +51,7 @@ func _init(campus: Node3D, bounds := CAMPUS) -> void:
 	for collision: CollisionShape3D in campus.find_children("*", "CollisionShape3D", true, false):
 		var box: BoxShape3D = collision.shape
 		var bounds_3d := collision.global_transform * AABB(-box.size * 0.5,box.size)
-		if not collision.global_basis.y.is_equal_approx(Vector3.UP):
-			_inclines[bounds_3d] = collision
-		_set_solid(bounds_3d,true)
+		_set_solid(bounds_3d, true, collision)
 	for i in size:
 		if not _blockers[i]:
 			_connect_cell(i, false)
@@ -73,16 +74,49 @@ func _index(strips: Dictionary[int, Array], low: float, high: float, box: AABB, 
 		else:
 			strips[i].erase(box)
 
-func _set_solid(box: AABB, add: bool) -> void:
+func _rail_bounds(box: AABB, body: Node3D) -> AABB:
+	var bars: Array[Transform3D] = []
+	var frame: Transform3D = body.get_parent().global_transform
+	for bar: Transform3D in body.get_meta(&"rail_bars"):
+		var world := frame * bar
+		box = box.merge(world * UNIT_BOX)
+		bars.append(world.affine_inverse())
+	_rails[box] = bars
+	return box
+
+func _low_clearance(area: Rect2, incline: CollisionShape3D) -> Rect2:
+	var axis := incline.global_basis.z
+	if is_zero_approx(axis.y):
+		return area
+	var underside := incline.to_global(Vector3.DOWN * incline.shape.size.y * 0.5)
+	var cutoff := underside.z + (HEADROOM - underside.y) * axis.z / axis.y
+	if axis.y > 0:
+		area.end.y = minf(area.end.y, cutoff)
+	else:
+		var end := area.end.y
+		area.position.y = maxf(area.position.y, cutoff)
+		area.end.y = end
+	return area
+
+func _set_solid(box: AABB, add: bool, collision: CollisionShape3D = null) -> void:
+	var obstacle := box
+	if collision:
+		var body := collision.get_parent()
+		if body.has_meta(&"rail_bars"):
+			box = _rail_bounds(box, body)
+		if not collision.global_basis.y.is_equal_approx(Vector3.UP):
+			_inclines[box] = collision
 	if add:
 		_solids.append(box)
 	else:
 		_solids.erase(box)
 	_index(_columns, box.position.x, box.end.x, box, add)
 	_index(_rows, box.position.z, box.end.z, box, add)
-	if box.end.y <= 0.05 or box.position.y >= 1.8:
+	if obstacle.end.y <= 0.05 or obstacle.position.y >= HEADROOM:
 		return
-	var area := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+	var area := Rect2(obstacle.position.x, obstacle.position.z, obstacle.size.x, obstacle.size.z)
+	if _inclines.has(box):
+		area = _low_clearance(area, collision)
 	area = area.grow(maxf(0.32, (CELL - minf(area.size.x, area.size.y)) * 0.5))
 	var reach := area.grow(CELL)
 	var first := cell(Vector3(reach.position.x, 0, reach.position.y))
@@ -266,6 +300,10 @@ func landing(start: Vector3, end: Vector3) -> Vector3:
 func clear(a: Vector3, b: Vector3) -> bool:
 	for solid: AABB in _candidates(a, b):
 		if solid.intersects_segment(a, b) != null:
-			if not _inclines.has(solid) or _incline_hit(_inclines[solid],a,b) != null:
+			if _rails.has(solid):
+				for local: Transform3D in _rails[solid]:
+					if UNIT_BOX.intersects_segment(local * a, local * b) != null:
+						return false
+			elif not _inclines.has(solid) or _incline_hit(_inclines[solid],a,b) != null:
 				return false
 	return true

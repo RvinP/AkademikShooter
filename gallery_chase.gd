@@ -9,7 +9,7 @@ func _init(dorm: Node3D, wing: int) -> void:
 	side = wing
 	super(dorm, Rect2(side * 36 - 10.5, 12, 21, 63))
 
-func _set_solid(box: AABB, add: bool) -> void:
+func _set_solid(box: AABB, add: bool, _collision: CollisionShape3D = null) -> void:
 	if box.end.y <= Ward.HEIGHT + 0.05 or absf(box.get_center().x - side * 36) > 10:
 		return
 	box.position.y -= Ward.HEIGHT
