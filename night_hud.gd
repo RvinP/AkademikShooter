@@ -35,8 +35,9 @@ func _play() -> void:
 	if wait_time > 0:
 		_panel(Rect2(left,691,(1254-left)*(1-wait_time/game.intervals[game.slot]),3), MINT)
 	if game.elapsed < 5:
-		_panel(Rect2(437,579,406,39))
-		_center("Shift  Sprint     Spacja  Skok     %s  Unik     Esc  Pauza" % Keys.label(KEY_Q), 605, 16)
+		var hint_y := 650 if left > 843 else 579
+		_panel(Rect2(437,hint_y,406,39))
+		_center("Shift  Sprint     Spacja  Skok     %s  Unik     Esc  Pauza" % Keys.label(KEY_Q), hint_y+26, 16)
 
 func _evade() -> void:
 	var center := Vector2(640,360)

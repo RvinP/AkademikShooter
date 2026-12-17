@@ -201,7 +201,7 @@ func hold(slot: int, phase: float, swing: float, time: float) -> void:
 		_left.basis = Basis(Vector3.UP,-PI/2)
 		_left.position = support - _left.basis*Vector3(-65,-9,-11)
 		_right.basis = Basis(Vector3.RIGHT,-0.24)*Basis(Vector3.BACK,PI/2)
-		_right.position = -_right.basis*Vector3(65,-9,-11)
+		_right.position = _right.basis*Vector3(-65,9,11)
 		halo.position = _muzzles[active]
 	else:
 		pose(0,phase,0,0)

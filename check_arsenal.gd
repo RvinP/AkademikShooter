@@ -106,6 +106,7 @@ func _run() -> void:
 	game._enter_plaza(game.Checkpoint.new(game))
 	await scene_changed
 	game = current_scene
+	await physics_frame
 	_expect(game.slot == Props.MARKSMAN and game.ammo == stock and game.reload_left == 0,"Na kampus przechodzą naboje, nie niedokończone ładowanie")
 	for item in game.props.drops:
 		_expect(item.kind not in [Props.RIFLE,Props.MARKSMAN],"Brak powtórnej nagrody za zebraną broń")
