@@ -3,6 +3,7 @@ extends "res://swarm.gd"
 const Props = preload("res://night_props.gd")
 const CHAIN_REACH := 4.5
 const CHAIN_LIMIT := 7
+const PULL_RADIUS := 14.0
 
 func use(tool: int, origin: Vector3, direction: Vector3, sword_level: int, limit := INF) -> String:
 	var reach := minf(Props.reach(tool, sword_level),limit)
@@ -32,6 +33,35 @@ func use(tool: int, origin: Vector3, direction: Vector3, sword_level: int, limit
 				victim.shove = pull.normalized() * sqrt(32.0 * distance)
 			return part
 	return ""
+
+func pull(center: Vector3, delta: float, collapse: bool) -> int:
+	var ground := Vector3(center.x, 0, center.z)
+	var radius := 6.0 if collapse else 1.8
+	var kills := 0
+	for i in deployed:
+		var zombie := zombies[i]
+		if zombie.dead:
+			continue
+		var offset := ground - zombie.position
+		var gap := offset.length_squared()
+		if gap > PULL_RADIUS * PULL_RADIUS or not routes.clear(center, zombie.position + Vector3.UP * center.y):
+			continue
+		if gap > radius * radius:
+			var speed := lerpf(12.0, 7.0, gap / (PULL_RADIUS * PULL_RADIUS))
+			zombie.position = routes.slide(zombie.position, offset.normalized() * speed * delta)
+			if zombie.position.distance_squared_to(ground) > radius * radius:
+				continue
+		var point := zombie.position + zombie.head_offset
+		if not routes.clear(center, point):
+			continue
+		var hit := Hit.new()
+		hit.index = i
+		hit.part = "head"
+		hit.point = point
+		hit.ray = point.direction_to(center)
+		_impact(hit)
+		kills += 1
+	return kills
 
 func reap(eye: Vector3, reach: float, limit: int, exposed: Callable) -> PackedVector3Array:
 	var victims: Array[Hit] = []
