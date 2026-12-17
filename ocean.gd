@@ -78,7 +78,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _direction() -> Vector3:
 	var direction := super()
 	if deep:
-		direction.y = int(jump_held) - int(Input.is_key_pressed(KEY_CTRL))
+		direction.y = int(Input.is_key_pressed(KEY_SPACE)) - int(Input.is_key_pressed(KEY_CTRL))
 	return direction.normalized()
 
 func _move(delta: float) -> void:
