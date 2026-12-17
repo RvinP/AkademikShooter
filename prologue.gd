@@ -53,16 +53,17 @@ func _box(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	collider.shape = shape
 	body.add_child(collider)
 
+func _enter_cave() -> void:
+	get_tree().change_scene_to_file("res://waves.tscn")
+
 func menu_action(key: Key) -> void:
 	if state == "pause" and key == KEY_ENTER:
-		get_tree().change_scene_to_file("res://waves.tscn")
+		_enter_cave()
 	else:
 		super(key)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if state == "play" and outside >= SILENCE + 5.0 and event is InputEventKey and event.physical_keycode == KEY_E and event.pressed and not event.echo:
-		get_tree().change_scene_to_file("res://waves.tscn")
-	elif state != "play" or elapsed >= OPEN:
+	if state != "play" or elapsed >= OPEN:
 		super(event)
 
 func _physics_process(delta: float) -> void:
@@ -75,6 +76,9 @@ func _physics_process(delta: float) -> void:
 		_wake(last)
 	else:
 		_move(delta)
+		if Forest.Mouth.THRESHOLD.has_point(player.position):
+			_enter_cave()
+			return
 		if outside >= 0:
 			outside += delta
 		elif player.position.z < pod.position.z - 1.4:

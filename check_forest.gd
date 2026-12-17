@@ -34,5 +34,36 @@ func _run() -> void:
 		for i in game.watchers.size():
 			_expect(origins[i].is_equal_approx(game.watchers[i].position),"Obserwator zostaje przy drzewie")
 		_expect(game.life == 100,"Nikt nie atakuje")
+	_press(KEY_E)
+	await physics_frame
+	_expect(current_scene == game,"Po spotkaniu E nie przenosi do jaskini")
+	await _approach()
 	print("CHECK_FOREST: failed=",failures)
 	quit(int(failures != 0))
+
+func _approach() -> void:
+	change_scene_to_file("res://prologue.tscn")
+	await scene_changed
+	game = current_scene
+	await _hold(5.2)
+	_event(KEY_W,true)
+	await _hold(7.5)
+	if current_scene != game:
+		_event(KEY_W,false)
+		_expect(false,"Gra czeka na przekroczenie progu pod skałą")
+		return
+	var foot: Vector3 = game.player.position
+	var gate: AABB = game.forest.Mouth.THRESHOLD
+	_expect(foot.distance_to(Vector3(0,0,-43)) < 0.3 and not gate.has_point(foot),"Z kapsuły można przejść prosto pod łuk")
+	_press(KEY_ESCAPE)
+	await _hold(0.3)
+	_expect(game.player.position == foot,"Pauza zatrzymuje marsz przed progiem")
+	_press(KEY_ESCAPE)
+	game.set_physics_process(false)
+	for tick in 15:
+		game._move(1.0/60)
+		await physics_frame
+	_event(KEY_W,false)
+	_expect(gate.has_point(game.player.position),"Kolejne kroki w głąb jaskini przekraczają próg")
+	_expect(not gate.has_point(Vector3(25,0,-45)) and not gate.has_point(Vector3(0,0,-65)),"Można obejść skały bez zmiany mapy")
+	print("CHECK_FOREST: W=7.5s | foot=",foot," | W=7.75s | exit=",game.player.position)
