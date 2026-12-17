@@ -14,6 +14,11 @@ const HEAD := Vector3(0, 1.63, 0)
 const TORSO := AABB(Vector3(-0.215, 0.61, -0.16), Vector3(0.43, 0.84, 0.32))
 const LEFT := AABB(Vector3(0.215, 0.89, -0.11), Vector3(0.21, 0.57, 0.35))
 const RIGHT := AABB(Vector3(-0.425, 0.89, -0.11), Vector3(0.21, 0.57, 0.35))
+const CHEST := AABB(Vector3(-0.215, 0.75, -0.16), Vector3(0.43, 0.70, 0.32))
+const LEG := AABB(Vector3(0, 0, -0.105), Vector3(0.21, 0.76, 0.25))
+const HIP := Vector3(0, 0.88, 0)
+enum { STRAY, RUNNER, ACID, BRUTE, CONVICT, ASH }
+const TYPES := ["Zbłąkany", "Sprinter", "Żrący", "Siłacz", "Skazaniec", "Popielnik"]
 
 class Arrival:
 	var at: float
@@ -25,7 +30,15 @@ class Zombie:
 	var yaw: float
 	var left := true
 	var right := true
+	var left_leg := true
+	var right_leg := true
+	var variant := STRAY
+	var width := 1.0
+	var power := 4
+	var interval := 1.1
+	var reach_squared := 1.1
 	var head := true
+	var wounds := 0
 	var dead := false
 	var stride: float
 	var speed: float
@@ -34,11 +47,18 @@ class Zombie:
 	var cooldown := 0.0
 	var next: int
 
+	func step(side: int, swing: float, lift: float) -> Transform3D:
+		var rotation := Basis(Vector3.RIGHT, side * swing * 0.33)
+		var offset := HIP - rotation * HIP
+		offset.y += 0.071 * maxf(0.0, side * lift) - 0.03 * swing * swing
+		return Transform3D(rotation, offset)
+
 class Hit:
 	var index: int
 	var part: String
 	var point: Vector3
 	var ray: Vector3
+	var fatal := false
 
 var zombies: Array[Zombie] = []
 var living := 0
@@ -50,15 +70,20 @@ var _windows: Array[Vector3]
 var _next_window := 0
 var _clock := 0.0
 var _pending := 0
+var _classic := false
+var _wide := false
+var _forms := 1
 var deployed: int:
 	get: return zombies.size() - _pending
 
 func setup(campus: Node3D) -> void:
 	prepare(campus, Routes.CAMPUS)
-	_deploy(240, START, true)
+	_classic = true
+	_deploy(240, START)
 
 func prepare(campus: Node3D, bounds: Rect2) -> void:
 	_prepare_routes(Routes.new(campus, bounds))
+	_wide = bounds.get_area() >= 80.0 * 80.0
 
 func _prepare_routes(shared_routes: Routes) -> void:
 	zombies.clear()
@@ -66,15 +91,18 @@ func _prepare_routes(shared_routes: Routes) -> void:
 	_next_window = 0
 	_clock = 0.0
 	_pending = 0
+	_classic = false
+	_forms = 1
 	routes = shared_routes
 	_first.resize(routes.points.size())
 	_starts.resize(routes.points.size())
 	_rng.seed = 1904
 
-func reinforce(count: int, player_position: Vector3) -> void:
-	_deploy(count, player_position, false)
+func reinforce(count: int, player_position: Vector3, wave_number := 0) -> void:
+	_forms = maxi(1, wave_number)
+	_deploy(count, player_position)
 
-func _deploy(count: int, player_position: Vector3, classic: bool) -> void:
+func _deploy(count: int, player_position: Vector3) -> void:
 	routes.chase(player_position)
 	var player := Vector3(player_position.x, 0, player_position.z)
 	_first.fill(-1)
@@ -86,22 +114,31 @@ func _deploy(count: int, player_position: Vector3, classic: bool) -> void:
 		for offset in routes.neighbors:
 			_first[cell + offset] = 0
 	var remaining := 0
-	for i in range(0, routes.points.size(), 2 if classic else 1):
+	var distant := 0
+	for i in range(0, routes.points.size(), 2 if _classic else 1):
 		var p := routes.points[i]
 		if routes.distance[i] < 0 or _first[i] >= 0 or p.distance_squared_to(player) < 36.0:
 			continue
-		if classic and absf(p.x) < 1.2 and p.z > 15.0:
+		if _classic and absf(p.x) < 1.2 and p.z > 15.0:
 			continue
-		_starts[remaining] = i
+		if _wide and routes.distance[i] * Routes.CELL > 22.0:
+			_starts[remaining] = _starts[distant]
+			_starts[distant] = i
+			distant += 1
+		else:
+			_starts[remaining] = i
 		remaining += 1
-	assert(remaining >= count - int(classic), "Za mało miejsc dla hordy")
-	for i in range(deployed, deployed + count):
+	assert(remaining >= count - int(_classic), "Za mało miejsc dla hordy")
+	var nearby := mini(remaining - distant, roundi(count * 2.0 / 3.0))
+	var first := deployed
+	for i in range(first, first + count):
 		var zombie := Zombie.new()
-		if classic and i == 0:
+		zombie.variant = (i - first) % _forms
+		if _classic and i == 0:
 			zombie.position = Vector3(0, 0, 18)
 		else:
 			remaining -= 1
-			var index := _rng.randi_range(0, remaining)
+			var index := _rng.randi_range(distant if i - first < nearby else 0, remaining)
 			zombie.position = routes.points[_starts[index]]
 			_starts[index] = _starts[remaining]
 		var facing := player - zombie.position
@@ -113,6 +150,26 @@ func _deploy(count: int, player_position: Vector3, classic: bool) -> void:
 func _recruit(zombie: Zombie, i: int) -> void:
 	zombie.stride = _rng.randf_range(0, TAU)
 	zombie.speed = _rng.randf_range(1.25, 2.45)
+	match zombie.variant:
+		RUNNER:
+			zombie.speed += 1.4
+			zombie.width = 0.86
+			zombie.power = 2
+		ACID:
+			zombie.width = 0.73
+			zombie.reach_squared = 1.85 * 1.85
+			zombie.interval = 1.65
+		BRUTE:
+			zombie.width = 1.36
+			zombie.speed *= 0.68
+			zombie.power = 8
+			zombie.interval = 1.6
+		CONVICT:
+			zombie.interval = 0.52
+			zombie.power = 3
+		ASH:
+			zombie.width = 1.15
+			zombie.power = 5
 	if i % 3 == 1:
 		zombie.flank = 0.58 if i % 2 else -0.58
 
@@ -121,6 +178,7 @@ func stream(windows: Array[Vector3], count: int, pack: int, interval: float) -> 
 	var i := deployed
 	for n in count:
 		var zombie := Zombie.new()
+		zombie.variant = n % _forms
 		zombie.arrival = Arrival.new()
 		zombie.arrival.at = _clock + (n / pack) * interval
 		while i < zombies.size() and zombies[i].arrival.at <= zombie.arrival.at:
@@ -170,7 +228,10 @@ func advance(delta: float, player: Vector3) -> void:
 		if zombie.flank != 0 and gap > 2.25 and gap < 36 and routes.open_space(p):
 			direction = (direction + direction.cross(Vector3.UP) * zombie.flank).normalized()
 		zombie.yaw = lerp_angle(zombie.yaw, atan2(direction.x, direction.z), minf(1, delta * 10))
-		var motion := direction * zombie.speed * delta
+		var pace := zombie.speed
+		if zombie.variant == ASH and gap < 25.0:
+			pace *= 1.85
+		var motion := direction * pace * delta
 		if zombie.shove != Vector3.ZERO:
 			motion = zombie.shove * delta
 			zombie.shove = zombie.shove.move_toward(Vector3.ZERO, delta * 16)
@@ -184,17 +245,17 @@ func advance(delta: float, player: Vector3) -> void:
 			var side := pressure.cross(Vector3.UP).normalized()
 			if side.dot(motion) < 0:
 				side = -side
-			zombie.position = routes.slide(zombie.position, side * minf(delta * zombie.speed, pressure.length()))
-		zombie.stride += p.distance_to(zombie.position) * 5.0
+			zombie.position = routes.slide(zombie.position, side * minf(delta * pace, pressure.length()))
+		zombie.stride += p.distance_to(zombie.position) * (5.0 if zombie.left_leg and zombie.right_leg else 9.0)
 		zombie.cooldown -= delta
 		var arms := int(zombie.left) + int(zombie.right)
-		if arms and zombie.cooldown <= 0 and player.y < 1.0 and zombie.position.distance_squared_to(target) < 1.1:
+		if arms and zombie.cooldown <= 0 and player.y < 1.0 and zombie.position.distance_squared_to(target) < zombie.reach_squared:
 			if routes.clear(zombie.position + Vector3.UP, player + Vector3.UP):
-				zombie.cooldown = 1.1
-				_bite(arms)
+				zombie.cooldown = zombie.interval
+				_bite(arms, zombie.power)
 
-func _bite(arms: int) -> void:
-	damage.emit(4 * arms)
+func _bite(arms: int, power := 4) -> void:
+	damage.emit(power * arms)
 
 func _separate(zombie: Zombie, next: Vector3) -> Vector3:
 	var cell := routes.cell(zombie.position)
@@ -277,7 +338,7 @@ func _aim(origin: Vector3, ray: Vector3, reach: float) -> Hit:
 			continue
 		var offset := zombie.position + Vector3.UP - origin
 		var along := offset.dot(ray)
-		if along < -1 or along > reach + 1 or offset.cross(ray).length_squared() > 1:
+		if along < -1.2 or along > reach + 1.2 or offset.cross(ray).length_squared() > 1.44:
 			continue
 		var hit := _trace(i, origin, ray, reach)
 		if hit:
@@ -288,21 +349,42 @@ func _aim(origin: Vector3, ray: Vector3, reach: float) -> Hit:
 func _trace(i: int, origin: Vector3, ray: Vector3, reach: float) -> Hit:
 	var zombie := zombies[i]
 	var inverse := Basis(Vector3.UP, -zombie.yaw)
+	if zombie.width != 1.0:
+		inverse = inverse.scaled(Vector3(1.0 / zombie.width, 1, 1.0 / zombie.width))
 	var a := inverse * (origin - zombie.position)
-	var b := a + inverse * ray * reach
+	var local_ray := inverse * ray
+	var scale := local_ray.length()
+	var b := a + local_ray * reach
 	var part := ""
 	var head := Geometry3D.segment_intersects_sphere(a, b, HEAD, 0.175)
 	if not head.is_empty():
-		reach = a.distance_to(head[0])
+		reach = a.distance_to(head[0]) / scale
 		part = "head"
 	for zone: String in ZONES:
 		if (zone == "left" and not zombie.left) or (zone == "right" and not zombie.right):
 			continue
-		var box := TORSO if zone == "torso" else (LEFT if zone == "left" else RIGHT)
+		var box := TORSO if _classic else CHEST
+		if zone != "torso":
+			box = LEFT if zone == "left" else RIGHT
 		var point = box.intersects_segment(a, b)
-		if point != null and a.distance_to(point) < reach:
-			reach = a.distance_to(point)
+		if point != null and a.distance_to(point) < reach * scale:
+			reach = a.distance_to(point) / scale
 			part = zone
+	if not _classic and minf(a.y, b.y) < 0.86:
+		var swing := sin(zombie.stride)
+		var lift := cos(zombie.stride)
+		for side: int in [-1, 1]:
+			if not (zombie.left_leg if side == 1 else zombie.right_leg):
+				continue
+			var leg := zombie.step(side, swing, lift).inverse()
+			var start := leg * a
+			var end := leg * b
+			start.x *= side
+			end.x *= side
+			var point = LEG.intersects_segment(start, end)
+			if point != null and start.distance_to(point) < reach * scale:
+				reach = start.distance_to(point) / scale
+				part = "left_leg" if side == 1 else "right_leg"
 	if part.is_empty() or not routes.clear(origin, origin + ray * reach):
 		return null
 	var hit := Hit.new()
@@ -314,14 +396,21 @@ func _trace(i: int, origin: Vector3, ray: Vector3, reach: float) -> Hit:
 
 func _impact(hit: Hit) -> String:
 	var zombie := zombies[hit.index]
+	if zombie.dead or (hit.part != "torso" and not zombie.get(hit.part)):
+		return ""
 	match hit.part:
 		"left": zombie.left = false
 		"right": zombie.right = false
-		"torso": zombie.shove = Vector3(hit.ray.x, 0, hit.ray.z).normalized() * 6.5
-		"head":
-			zombie.head = false
-			zombie.dead = true
-			living -= 1
+		"torso":
+			var force := 2.0 if zombie.variant == BRUTE else 6.5
+			zombie.shove = Vector3(hit.ray.x, 0, hit.ray.z).normalized() * force
+		"head": zombie.head = false
+		"left_leg", "right_leg":
+			zombie.set(hit.part, false)
+			zombie.speed *= 0.36
+	if hit.fatal or not zombie.head or not (zombie.left_leg or zombie.right_leg):
+		zombie.dead = true
+		living -= 1
 	struck.emit(hit.index, hit.part, hit.point, hit.ray, zombie.dead)
 	return hit.part
 

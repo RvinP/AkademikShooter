@@ -7,7 +7,8 @@ const CAST = [
 	{ id = "regular", eyes = Vector4(333, 265, 420, 230), mouth = Vector2(391, 359) },
 	{ id = "student", eyes = Vector4(346, 319, 448, 290), mouth = Vector2(393, 427) },
 ]
-const HIP := Vector3(0, 0.88, 0)
+const Swarm = preload("res://swarm.gd")
+const PARTS := {"head": HEAD, "left": LEFT, "right": RIGHT, "left_leg": LEFT_LEG, "right_leg": RIGHT_LEG}
 const NECK := Vector3(0, 1.53, 0.09)
 const MAX_DROPS := 768
 const Routes = preload("res://swarm_routes.gd")
@@ -135,11 +136,13 @@ class Costume:
 	static var _patterns := {}
 	var close: Array[Batch] = []
 	var distant: Array[Batch] = []
+	var hem: float
 
 	func _init(parent: Node3D, model: Dictionary, capacity: int) -> void:
 		if not _patterns.has(model.id):
 			_patterns[model.id] = Pattern.new(model)
 		var pattern: Pattern = _patterns[model.id]
+		hem = pattern.close[CHEST].get_aabb().position.y
 		for part in pattern.close.size():
 			close.append(Batch.new(parent, pattern.close[part], pattern.material, capacity))
 			distant.append(Batch.new(parent, pattern.distant[part], pattern.material, capacity))
@@ -152,11 +155,13 @@ class Actor:
 	var down := 0.0
 	var turn := 0.0
 	var foot: Vector3
-	var joints: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY, Transform3D.IDENTITY]
+	var joints: Array[Transform3D] = []
+	var style: Color
 
 class Remnant:
-	var batch: Batch
-	var seed: float
+	var costume: Costume
+	var id: int
+	var style: Color
 	var pivot: Vector3
 	var start: Vector3
 	var finish: Vector3
@@ -180,6 +185,7 @@ var _next_drop := 0
 var _shadows: Batch
 var _spray: Batch
 var _pools: Batch
+var _caps: Batch
 var _rng := RandomNumberGenerator.new()
 
 var _routes: Routes
@@ -192,6 +198,7 @@ func setup(zombies: Array, routes: Routes, reserve := 0) -> void:
 		_costumes.append(Costume.new(self, model, capacity))
 	for i in slots:
 		var actor := Actor.new()
+		actor.joints.resize(RIGHT_LEG + 1)
 		actor.costume = _costumes[i % CAST.size()]
 		actor.seed = fmod(0.36 + i * 0.618034, 1.0)
 		actor.height = 0.974 + 0.061 * fmod(0.5 + i * 0.414214, 1.0)
@@ -222,6 +229,10 @@ func setup(zombies: Array, routes: Routes, reserve := 0) -> void:
 	bead.radial_segments = 6
 	bead.rings = 3
 	_spray = Batch.new(self, bead, red, MAX_DROPS)
+	var wound := StandardMaterial3D.new()
+	wound.albedo_color = Color("580815")
+	wound.roughness = 0.38
+	_caps = Batch.new(self, bead, wound, slots * 2)
 
 func _pivot(point: Vector3, basis: Basis) -> Transform3D:
 	return Transform3D(basis, point - basis * point)
@@ -236,7 +247,7 @@ func _turn_for_fall(foot: Vector3, yaw: float) -> float:
 
 func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 	for i in zombies.size():
-		var z = zombies[i]
+		var z: Swarm.Zombie = zombies[i]
 		if z.arrival and z.arrival.window == Vector3.ZERO:
 			break
 		var actor := _actors[i]
@@ -259,13 +270,19 @@ func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 			var shadow := base.translated_local(Vector3(0, 0.009, -fall * 0.78))
 			_shadows.put(shadow.scaled_local(Vector3(0.96, 1, 0.65 + 1.75 * fall) * (1.0 - fade)), Color.WHITE)
 		var tilt := Basis(Vector3.RIGHT, -fall * PI * 0.5)
-		var root := base * Transform3D(tilt.scaled(Vector3.ONE * actor.height), Vector3(0, fall * 0.175, 0))
-		var lean := (0.12 + 0.1 * seed + 0.04 * lift - actor.recoil * 0.45) * (1.0 - fall)
-		var slump := Basis.from_euler(Vector3(lean, 0.10 * swing, 0.06 * lift + 0.08 * (seed - 0.5)))
-		var torso := root * _pivot(HIP, slump)
-		torso.origin.y += 0.023 * absf(lift)
+		var size := Vector3(z.width, 1, z.width) * actor.height
+		var root := base * Transform3D(tilt.scaled_local(size), Vector3(0, fall * 0.175 * z.width, 0))
+		var lean := 0.12 + 0.1 * seed + 0.04 * lift - actor.recoil * 0.45
+		if z.variant == Swarm.RUNNER or z.variant == Swarm.ASH:
+			lean += 0.14
+		var limp := (float(z.right_leg) - float(z.left_leg)) * (0.14 + 0.10 * lift) * (1.0 - fall)
+		var roll := 0.06 * lift + 0.08 * (seed - 0.5) + limp
+		var slump := Basis.from_euler(Vector3(lean * (1.0 - fall), 0.10 * swing, roll))
+		var torso := root * _pivot(Swarm.HIP, slump)
+		torso.origin.y += 0.023 * absf(lift) - 0.4 * absf(limp)
 		var cut := float(not z.left) + 2.0 * float(not z.right)
-		var style := Color(seed, fade, cut / 3.0, float(not z.head))
+		var style := Color(seed, fade, cut / 4.0, (z.variant * 2.0 + float(not z.head)) / 11.0)
+		actor.style = style
 		var batches := actor.costume.close if viewer.distance_squared_to(z.position) < 81.0 else actor.costume.distant
 		batches[CHEST].put(torso, style)
 		if z.head:
@@ -274,19 +291,27 @@ func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 			batches[HEAD].put(actor.joints[HEAD], style)
 		for side: int in [-1, 1]:
 			var leg := LEFT_LEG if side == 1 else RIGHT_LEG
-			var step := _pivot(HIP, Basis(Vector3.RIGHT, side * swing * 0.33))
-			step.origin.y += 0.071 * maxf(0.0, side * lift) - 0.03 * swing * swing
-			batches[leg].put(root * step, style)
+			if (z.left_leg if side == 1 else z.right_leg):
+				actor.joints[leg] = root * z.step(side, swing, lift)
+				batches[leg].put(actor.joints[leg], style)
+			else:
+				var stump := torso.translated_local(Vector3(0.09 * side, actor.costume.hem + 0.01, 0))
+				_caps.put(stump.scaled_local(Vector3(0.17, 0.16, 0.22) * (1.0 - fade)), Color.WHITE)
 			if not (z.left if side == 1 else z.right):
 				continue
 			var arm := LEFT if side == 1 else RIGHT
 			var reach := -0.86 + side * (seed - 0.5) * 0.88 + side * 0.20 * swing
-			var shoulder := Basis.from_euler(Vector3(lerpf(reach, 0.0, fall), 0, side * (0.15 + fall * 0.52)))
+			if z.variant == Swarm.ACID:
+				reach -= 0.52
+			elif z.variant == Swarm.RUNNER:
+				reach += 0.6 + side * swing * 0.65
+			var shoulder := Basis.from_euler(Vector3(lerpf(reach, 0.0, fall), 0, side * (0.15 + fall * 0.52 + absf(limp))))
 			actor.joints[arm] = torso * _pivot(Vector3(0.19 * side, 1.43, 0), shoulder)
 			batches[arm].put(actor.joints[arm], style)
-	_fall(delta)
+	_fall(delta, viewer)
 	_blood(delta)
 	_shadows.flush()
+	_caps.flush()
 	for costume in _costumes:
 		for batch in costume.close:
 			batch.flush()
@@ -297,18 +322,22 @@ func impact(index: int, part: String, point: Vector3, direction: Vector3, dead: 
 	var actor := _actors[index]
 	actor.recoil = 1.0
 	if part != "torso":
-		var id := HEAD if part == "head" else (LEFT if part == "left" else RIGHT)
+		var id: int = PARTS[part]
 		var joint := actor.joints[id]
 		var piece := Remnant.new()
-		piece.batch = actor.costume.close[id]
-		piece.seed = actor.seed
-		piece.pivot = piece.batch.mesh.get_aabb().get_center()
+		piece.id = id
+		piece.costume = actor.costume
+		piece.style = actor.style
+		piece.style.b = 1.0
+		if id == HEAD:
+			piece.style.a += 1.0 / 11.0
+		piece.pivot = actor.costume.close[id].mesh.get_aabb().get_center()
 		piece.start = joint * piece.pivot
 		piece.finish = piece.start + direction * 1.6 + Vector3(_rng.randf_range(-0.9, 0.9), 0, _rng.randf_range(-0.9, 0.9))
-		piece.finish.y = 0.12 if id == HEAD else 0.10
-		piece.finish = _routes.landing(actor.foot, piece.finish)
-		piece.rotation = joint.basis.get_rotation_quaternion()
+		piece.rotation = joint.basis.orthonormalized().get_rotation_quaternion()
 		piece.scale = joint.basis.get_scale()
+		piece.finish.y = piece.scale.z * (0.12 if id == HEAD else 0.10)
+		piece.finish = _routes.landing(actor.foot, piece.finish)
 		piece.rest = Quaternion.from_euler(Vector3(-PI / 2, _rng.randf_range(-PI, PI), 0))
 		_remnants.append(piece)
 	for i in (54 if dead else 36):
@@ -327,7 +356,7 @@ func impact(index: int, part: String, point: Vector3, direction: Vector3, dead: 
 			drop.position.y = 0.0
 			drop.radius = 0.29 if dead else 0.19
 
-func _fall(delta: float) -> void:
+func _fall(delta: float, viewer: Vector3) -> void:
 	for i in range(_remnants.size() - 1, -1, -1):
 		var piece := _remnants[i]
 		piece.age += delta
@@ -338,8 +367,10 @@ func _fall(delta: float) -> void:
 		var center := piece.start.lerp(piece.finish, t)
 		center.y += t * (1.0 - t) * 3.5
 		var spin := piece.rotation.slerp(piece.rest, t) * Quaternion(Vector3.RIGHT, TAU * t)
-		var basis := Basis(spin).scaled(piece.scale)
-		piece.batch.put(Transform3D(basis, center - basis * piece.pivot), Color(piece.seed, smoothstep(3.3, 4.5, piece.age), 1, 1))
+		var basis := Basis(spin).scaled_local(piece.scale)
+		var batches := piece.costume.close if viewer.distance_squared_to(center) < 81.0 else piece.costume.distant
+		piece.style.g = smoothstep(3.3, 4.5, piece.age)
+		batches[piece.id].put(Transform3D(basis, center - basis * piece.pivot), piece.style)
 
 func _blood(delta: float) -> void:
 	for i in _drops.size():
