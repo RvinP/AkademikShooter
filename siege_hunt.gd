@@ -86,6 +86,10 @@ func strike(tool: int, eye: Vector3, ray: Vector3, level := 0) -> bool:
 		Props.PISTOLS, Props.CLAWS: power = 2
 		Props.STAKE: power = 6
 		Props.NOVA: power = 5
+	apply_hit(power)
+	return true
+
+func apply_hit(power: int) -> void:
 	impact = boss.target()
 	health = maxi(0, health - power)
 	boss.flash()
@@ -101,4 +105,3 @@ func strike(tool: int, eye: Vector3, ray: Vector3, level := 0) -> bool:
 		boss.queue_free()
 		boss = null
 		cleared.emit()
-	return true

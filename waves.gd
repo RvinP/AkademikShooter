@@ -6,6 +6,10 @@ const GUNS := {
 	Props.STAKE: {capacity = 6, reload_time = 2.0, kick = 0.061, cue = "marksman"}
 }
 const Hunt = preload("res://siege_hunt.gd")
+const BLOOD_REACH := 12
+const BLOOD_LIMIT := 4
+const BLOOD_HEAL := 5
+const BLOOD_COOLDOWN := 10
 const WAVES := [
 	{count = 60, target = 20, hp = 16},
 	{count = 80, target = 35, hp = 36, groups = 6, pack = 2, interval = 2.64},
@@ -73,6 +77,9 @@ var _recoil := 0.0
 var dorm: Dorm
 var has_rune := false
 var _use_rune := false
+var _use_blood := false
+var blood_ready := 0.0
+var blood_sources := PackedVector3Array()
 var wave := 0
 var previous := 0
 var must_reenter := false
@@ -130,7 +137,7 @@ func _pickup(kind: int) -> void:
 	if kind == Props.AMMO:
 		for gun in GUNS:
 			ammo[gun].reserve += GUNS[gun].capacity
-		_notice("Amunicja   /   Pistolety +24    Palownik +6")
+		_notice("Amunicja   /   %s +24    %s +6" % [gear.names[Props.PISTOLS],gear.names[Props.STAKE]])
 		return
 	if kind in GUNS:
 		if unlocked[kind]:
@@ -156,6 +163,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_use_rune = true
 		elif event.physical_keycode == KEY_R:
 			_reload()
+		elif event.physical_keycode == KEY_G:
+			_use_blood = true
 
 func _reload() -> void:
 	if slot not in GUNS or not unlocked[slot] or reload_left > 0:
@@ -187,6 +196,7 @@ func _cycle(delta: float) -> void:
 
 func _set_state(next: String) -> void:
 	_use_rune = false
+	_use_blood = false
 	super(next)
 
 func _physics_process(delta: float) -> void:
@@ -202,6 +212,9 @@ func _physics_process(delta: float) -> void:
 		if _use_rune:
 			_use_rune = false
 			_break_panel()
+	if _use_blood:
+		_use_blood = false
+		_cast_blood()
 	super(delta)
 	if state != "play":
 		return
@@ -209,6 +222,40 @@ func _physics_process(delta: float) -> void:
 		hunt.boss.advance(delta,roof.to_local(player.position) if roof else player.position)
 		waypoint = hunt.boss.target()
 	sound.advance_siege(delta,player.position,swarm.zombies,roof != null)
+
+func _blood_exposed(point: Vector3) -> bool:
+	if not camera.is_position_in_frustum(point):
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(camera.global_position,point,player.collision_mask)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+func _cast_blood() -> void:
+	if elapsed < blood_ready:
+		_notice("Krwawy żer   /   Odnowienie za %d s" % ceili(blood_ready-elapsed))
+		return
+	var eye := camera.global_position
+	var target: Vector3 = hunt.boss.target() if hunt.boss else Vector3.INF
+	var boss_hit := eye.distance_squared_to(target) <= BLOOD_REACH*BLOOD_REACH and _blood_exposed(target)
+	if roof:
+		blood_sources.clear()
+	else:
+		blood_sources = swarm.reap(eye,BLOOD_REACH,BLOOD_LIMIT-int(boss_hit),_blood_exposed)
+	if boss_hit:
+		blood_sources.append(target)
+	if blood_sources.is_empty():
+		_notice("Krwawy żer   /   Brak widocznych celów do %d m" % BLOOD_REACH)
+		return
+	blood_ready = elapsed + BLOOD_COOLDOWN
+	var healed := mini(100-life,BLOOD_HEAL*blood_sources.size())
+	life += healed
+	hit_time = 0.3
+	sound.play("toll")
+	sound.play("spit")
+	var result := "+%d kondycji" % healed if healed else "Pełna kondycja"
+	_notice("Krwawy żer   ×%d   /   %s" % [blood_sources.size(),result])
+	if boss_hit:
+		hunt.apply_hit(5)
+	_advance_wave()
 
 func _break_panel() -> void:
 	if not has_rune:
@@ -311,6 +358,7 @@ func _surface() -> void:
 
 func _relocate(pose: Transform3D) -> void:
 	cut = 1.0
+	blood_sources.clear()
 	trails.hide()
 	player.transform = pose
 	player.velocity = Vector3.ZERO
