@@ -68,9 +68,16 @@ func _retry(underwater: bool) -> bool:
 func _swim() -> void:
 	var depth: float = game.camera.global_position.y
 	_event(KEY_SPACE,true)
-	await _hold(0.45)
+	await _hold(0.2)
+	_press(KEY_ESCAPE)
+	var paused: float = game.camera.global_position.y
+	_expect(paused > depth + 1,"Wynurzanie")
+	await _hold(0.2)
+	_expect(game.state == "pause" and game.camera.global_position.y == paused,"Pauza zatrzymuje wynurzanie")
+	_press(KEY_ESCAPE)
+	await _hold(0.25)
 	_event(KEY_SPACE,false)
-	_expect(game.camera.global_position.y > depth + 1,"Wynurzanie")
+	_expect(game.camera.global_position.y > paused + 1,"Trzymana spacja wznawia wynurzanie po pauzie")
 	_event(KEY_CTRL,true)
 	await _hold(0.9)
 	_event(KEY_CTRL,false)
