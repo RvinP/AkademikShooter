@@ -88,6 +88,11 @@ func forest() -> void:
 	for cue in ["wind", "scuff", "call", "impact", "roar", "pipe", "bark", "lapping", "bough", "elder"]:
 		if not _bank.has(cue):
 			_bank[cue] = samples.synthesize(cue)
+	for cue in ["blade", "rifle", "marksman"]:
+		if not _bank.has(cue):
+			_bank[cue] = samples.synthesize(cue)
+		_player(cue, 4)
+		_players[cue].volume_db = SIEGE_DB[cue]
 	_player("wind",1)
 	_players.wind.volume_db = -25
 	_players.wind.play()
@@ -104,7 +109,7 @@ func echo(cue: String, origin: Vector3) -> void:
 	if _audible:
 		_emit(_echo,cue,origin)
 
-func trail(delta: float, listener: Vector3) -> void:
+func trail(delta: float, listener: Vector3, silenced: int = 0) -> void:
 	if not _audible or _players.wind.stream_paused or _trail.playing:
 		return
 	_trail_in -= delta
@@ -125,6 +130,8 @@ func trail(delta: float, listener: Vector3) -> void:
 			_trail_in = _rng.randf_range(0.2, 1.1)
 			return
 	for i in range(3, Elders.POSITIONS.size()):
+		if silenced & (1 << i):
+			continue
 		var foot: Vector3 = Elders.POSITIONS[i]
 		if listener.distance_squared_to(foot) < 86 * 86:
 			_emit(_trail, "elder", foot + Vector3.UP * 18)

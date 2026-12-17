@@ -21,7 +21,8 @@ var _segments: MultiMesh
 var _chain: MultiMesh
 var _fittings: Dictionary[int, MultiMesh] = {}
 var _streams: MultiMesh
-var _slot := -1
+var _knife: MeshInstance3D
+var _slot := -2
 var _level := -1
 var _drawn := -1.0
 var _shot_at := -1.0
@@ -160,6 +161,8 @@ func shoot(slot: int, phase: float, time: float) -> Vector3:
 	return halo.global_position
 
 func muzzle_world() -> Vector3:
+	if _slot == -1:
+		return _knife.to_global(Vector3.UP*260)
 	var tool := _tools[_slot]
 	match _slot:
 		Props.CLAWS:
@@ -205,25 +208,33 @@ func _arm(side: int, grip: Vector3, pose: Basis) -> void:
 	sleeve.scale = Vector3(76,wrist.distance_to(elbow) + 53,72)
 
 func hold(slot: int, phase: float, t: float, time: float) -> void:
-	var tool := _tools[slot]
+	if slot == -1 and not _knife:
+		_knife = MeshInstance3D.new()
+		_knife.mesh = preload("res://trail_flint.gd").new().build()
+		_knife.material_override = _right.material_override
+		_knife.layers = LAYER
+		_knife.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_rig.add_child(_knife)
+	var tool := _knife if slot == -1 else _tools[slot]
 	if slot != _slot:
-		if _slot >= 0:
-			_tools[_slot].hide()
+		if _slot != -2:
+			(_knife if _slot == -1 else _tools[_slot]).hide()
 			_drawn = time
 		_slot = slot
 		tool.show()
 		_offhand.visible = slot == Props.PISTOLS
-		_left.visible = slot not in [Props.CLAWS,Props.SWORD,Props.FLAIL]
+		_left.visible = slot not in [-1,Props.CLAWS,Props.SWORD,Props.FLAIL]
 		_other_cuff.visible = _left.visible
-		_fit(tool)
-	elif _level != levels[slot]:
+		if slot >= 0:
+			_fit(tool)
+	elif slot >= 0 and _level != levels[slot]:
 		_fit(tool)
 	_carry(phase,time)
 	var age := time - _shot_at if slot == _shot_slot else 1.0
 	halo.visible = age < 0.048
 	var support := Vector3.ZERO
 	match slot:
-		Props.CLAWS, Props.SWORD:
+		-1, Props.CLAWS, Props.SWORD:
 			_cut(tool,t)
 		Props.FLAIL:
 			_flail(tool,t,time)
@@ -283,6 +294,10 @@ func _cut(tool: Node3D, t: float) -> void:
 	var strike := smoothstep(0.1,0.32,t) - smoothstep(0.32,0.63,t)
 	var sweep := smoothstep(0.18,0.57,t) - smoothstep(0.57,0.98,t)
 	var recover := smoothstep(0.54,0.72,t) - smoothstep(0.72,1,t)
+	if _slot == -1:
+		tool.position = Vector3(161+32*wind-224*sweep,-121+56*strike-43*recover,-297-125*strike-48*sweep)
+		tool.rotation = Vector3(-0.74+0.29*wind-0.64*strike,0.26+0.34*sweep,0.16-0.4*wind+0.77*sweep)
+		return
 	if _slot == Props.CLAWS:
 		tool.position = Vector3(153+47*wind-284*sweep,-105+85*strike-74*recover,-265-117*strike-92*sweep)
 		var open := 1.0 - smoothstep(0.0,0.28,t) + smoothstep(0.68,1.0,t)
