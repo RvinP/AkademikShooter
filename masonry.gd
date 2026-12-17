@@ -143,15 +143,15 @@ func at(host: Node3D, origin := Vector3.ZERO, yaw := 0.0) -> void:
 	_frame = Transform3D(Basis(Vector3.UP, yaw), origin)
 	_batch = _groups.get_or_add(host, {})
 
-func put(pos: Vector3, size: Vector3, tint: int, finish := STONE, shape := BOX, turn := Basis.IDENTITY) -> void:
+func put(pos: Vector3, size: Vector3, tint: int, finish: int = STONE, shape := BOX, turn := Basis.IDENTITY) -> void:
 	var parts: Array = _batch.get_or_add(shape, [])
 	parts.append([_frame * Transform3D(turn, pos).scaled_local(size), Color.hex((tint << 8) | 255), Color(finish, 0, 0)])
 
-func beam(a: Vector3, b: Vector3, width: float, tint: int, finish := COPPER) -> void:
+func beam(a: Vector3, b: Vector3, width: float, tint: int, finish: int = COPPER) -> void:
 	var axis := b - a
 	put((a + b) * 0.5, Vector3(width, axis.length(), width), tint, finish, BOX, Basis(Quaternion(Vector3.UP, axis.normalized())))
 
-func disc(pos: Vector3, diameter: float, depth: float, tint: int, finish := COPPER) -> void:
+func disc(pos: Vector3, diameter: float, depth: float, tint: int, finish: int = COPPER) -> void:
 	put(pos, Vector3(diameter, depth, diameter), tint, finish, DRUM, Basis(Vector3.RIGHT, PI / 2))
 
 func window(pos: Vector3, radius: float, height: float, glass: int) -> void:

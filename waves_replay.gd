@@ -128,7 +128,51 @@ func _prologue() -> bool:
 	await _look(game.watchers[0].position+Vector3.UP*1.63,1.4)
 	await _hold(1.5)
 	_expect(game.life == 100 and game.hurt == 0,"Obserwatorzy nie atakują")
+	_event(KEY_SHIFT,true)
+	for i in game.Trail.BENDS.size():
+		var point: Vector2 = game.Trail.BENDS[i]
+		if i in [2,8,14]:
+			var town: Vector3 = game.Trail.TOWNS[(i-2)/6]
+			if not await _stride(town + Vector3.BACK*16):
+				return false
+			await _view(town + Vector3(-11,5,0),"Osada")
+		if i in [4,10]:
+			var lake: Vector3 = game.Trail.LAKES[(i-4)/6]
+			if not await _stride(Vector3(point.x,0,lake.z+10)):
+				return false
+			await _view(lake + Vector3.UP*2,"Jezioro")
+		if i in [5,11,15]:
+			var elder: Vector3 = game.Elders.POSITIONS[3+[5,11,15].find(i)]
+			var near_z := elder.z + 53
+			if not await _stride(Vector3(game.Trail.road(near_z),0,near_z)):
+				return false
+			await _view(elder + Vector3.UP*31,"Olbrzym")
+		if not await _stride(Vector3(point.x,0,point.y)):
+			return false
+	_event(KEY_SHIFT,false)
+	_expect(game.elapsed > 230 and game.life == 100,"Długi szlak bez ataków w prologu")
+	print("TRAIL: wejście | t=%.1f | pozycja=%s" % [game.elapsed,game.player.position])
 	return await _cross(game.forest.Mouth.EXIT)
+
+func _stride(to: Vector3) -> bool:
+	await _look(to + Vector3.UP*1.62,0.65)
+	_event(KEY_W,true)
+	var steps := ceili(game.player.position.distance_to(to)*6.0)+30
+	for tick in steps:
+		await physics_frame
+		if current_scene != game:
+			break
+		if game.player.position.distance_squared_to(to) < 0.1:
+			_event(KEY_W,false)
+			return true
+	_event(KEY_W,false)
+	_expect(false,"Nie udało się dobiec do %s z %s" % [to,game.player.position if current_scene==game else Vector3.ZERO])
+	return false
+
+func _view(at: Vector3, title: String) -> void:
+	await _look(at,1.05)
+	print("TRAIL: %s | t=%.1f | pozycja=%s" % [title,game.elapsed,game.player.position])
+	await _hold(1.6)
 
 func _ready_to_use(key: int) -> bool:
 	var i := key - KEY_1

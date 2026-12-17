@@ -3,7 +3,7 @@ extends "res://runner.gd"
 const OPEN := 5.0
 const SILENCE := 20.0
 const WATCHERS := 7
-const EXTENT := 80.0
+const Trail = preload("res://pilgrimage.gd")
 const Forest = preload("res://primeval.gd")
 const Elders = preload("res://forest_elders.gd")
 var elders := Elders.new()
@@ -22,13 +22,19 @@ func _ready() -> void:
 	add_child(forest)
 	var bounds := StaticBody3D.new()
 	forest.add_child(bounds)
-	var width := 2.0 * (EXTENT + 1.0)
-	_box(bounds,Vector3(0,-0.25,0),Vector3(width,0.5,width))
-	for side in [-EXTENT-0.5,EXTENT+0.5]:
-		_box(bounds,Vector3(side,4,0),Vector3(1,8,width))
-		_box(bounds,Vector3(0,4,side),Vector3(width,8,1))
+	var width := 2.0 * (Trail.BORDER + 1)
+	var length := float(Trail.SOUTH-Trail.NORTH+2)
+	var center := (Trail.NORTH+Trail.SOUTH)*0.5
+	_box(bounds,Vector3(0,-0.25,center),Vector3(width,0.5,length))
+	for side in [-Trail.BORDER-0.5,Trail.BORDER+0.5]:
+		_box(bounds,Vector3(side,4,center),Vector3(1,8,length))
+	for end in [Trail.NORTH-0.5,Trail.SOUTH+0.5]:
+		_box(bounds,Vector3(0,4,end),Vector3(width,8,1))
 	for foot: Vector3 in Elders.POSITIONS:
-		_box(bounds,foot + Vector3.UP*3,Vector3(5*Elders.SCALE,6,5*Elders.SCALE))
+		var footprint := Vector3(5*Elders.SCALE,6,5*Elders.SCALE)
+		if foot.z < -100:
+			footprint = Vector3(12,6,19) if foot.x < 0 else Vector3(22,6,29)
+		_box(bounds,foot + Vector3.UP*3,footprint)
 	add_child(elders)
 	pod.position.z = 5
 	forest.add_child(pod)
@@ -37,6 +43,7 @@ func _ready() -> void:
 	sound.forest()
 	gear = Node3D.new()
 	_spawn(pod.position)
+	camera.far = 150
 	hud = preload("res://prologue_hud.gd").new()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -74,8 +81,10 @@ func _physics_process(delta: float) -> void:
 	elders.pose(elapsed,camera.global_position)
 	if last < OPEN:
 		_wake(last)
+		forest.follow(player.position)
 	else:
 		_move(delta)
+		forest.follow(player.position)
 		if Forest.Mouth.THRESHOLD.has_point(player.position):
 			_enter_cave()
 			return
@@ -84,9 +93,11 @@ func _physics_process(delta: float) -> void:
 		elif player.position.z < pod.position.z - 1.4:
 			outside = 0
 		if outside >= SILENCE:
+			sound.trail(delta,player.position)
 			if watchers.is_empty():
 				_arrive()
-			_reveal()
+			if not watchers.is_empty() and player.position.distance_squared_to(_cover[0]) < 6400:
+				_reveal()
 	hud.queue_redraw()
 
 func _wake(last: float) -> void:
@@ -108,10 +119,10 @@ func _arrive() -> void:
 	var space := get_world_3d().direct_space_state
 	var sight := PhysicsRayQueryParameters3D.create(camera.global_position,center,1)
 	var sites: Array[Vector4] = []
-	for tree in forest.trunks:
+	for tree in forest.trunks_near(center):
 		var ray := Vector3(tree.x,0,tree.z) - center
 		var distance := ray.length()
-		if distance < 3.2 or distance > 29 or maxf(absf(tree.x),absf(tree.z)) > EXTENT - 2.0:
+		if distance < 3.2 or distance > 47 or absf(tree.x) > Trail.BORDER-2 or tree.z > Trail.SOUTH-2 or tree.z < Trail.NORTH+2:
 			continue
 		var rank := absf(distance-6.0) - 5.0*forward.dot(ray)/distance + 12.0*maxf(0,0.52-tree.w)
 		tree.y = rank

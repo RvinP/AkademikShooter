@@ -2,20 +2,37 @@ extends Node3D
 
 const Sprays = preload("res://primeval_sprays.gd")
 const SUN := Vector3(-0.34, 0.285, -1.0)
-const EDGE := 80
-const EXTENT := 112
-const ROW := EXTENT * 2 + 1
+const Trail = preload("res://pilgrimage.gd")
+const TILE := 32
+const ROW := TILE + 1
+const RADIUS := 4
 const Elders = preload("res://forest_elders.gd")
-const Mouth = preload("res://forest_mouth.gd")
+const Mouth = Trail.Mouth
 const WAKE := Vector2(0, 5)
 const CLIFF := Rect2(-21, Mouth.EXIT.z - 17, 42, 24)
 
-var trunks := PackedVector4Array()
+class Grove extends StaticBody3D:
+	var trunks := PackedVector4Array()
+
 var _shade := PackedFloat32Array()
 var _rng := RandomNumberGenerator.new()
 var _land := FastNoiseLite.new()
 var _patina: ImageTexture
 var _vertices := 0
+var _light_z := INF
+var _sun := DirectionalLight3D.new()
+var _env := Environment.new()
+var _center := Vector2i.MAX
+var _tiles: Dictionary[Vector2i,Grove] = {}
+var _pending: Array[Vector2i] = []
+var _tile: Grove
+var _corner: Vector3
+var _trees: Array[Mesh] = []
+var _stone: Mesh
+var _tuft: Mesh
+var _fern: Mesh
+var _earth: ShaderMaterial
+var _rows := PackedFloat32Array()
 
 func _ready() -> void:
 	_rng.seed = 48577
@@ -26,16 +43,86 @@ func _ready() -> void:
 	_patina = ImageTexture.create_from_image(image)
 	_dawn()
 	_shade.resize(ROW * ROW)
+	_rows.resize(ROW)
 	var mouth := Mouth.new()
 	mouth.material_override = _material(preload("res://forest_mouth.gdshader"))
 	add_child(mouth)
-	for z in range(int(Mouth.EXIT.z) - 12, int(Mouth.EXIT.z) + 9):
-		for x in range(-6, 7):
-			_shade[(z + EXTENT) * ROW + x + EXTENT] = 1.0 - smoothstep(-3, 8, z - Mouth.EXIT.z)
-	_woodland()
-	_valley()
-	_shade.clear()
+	mouth.light_trail(Trail.signposts())
+	add_child(Trail.Hamlets.new())
+	add_child(Trail.Tarns.new())
+	var sprays := Sprays.new()
+	var bark := _material(preload("res://primeval_bark.gdshader"))
+	_trees = [_tree(bark,sprays,4), _tree(bark,sprays,7)]
+	_earth = _material(preload("res://primeval_earth.gdshader"))
+	var stone := _material(preload("res://primeval_earth.gdshader"))
+	stone.set_shader_parameter("stone",true)
+	_stone = _rock(stone)
+	_tuft = _sedges()
+	_fern = sprays.fern()
 	_mist()
+	follow(Vector3.ZERO)
+
+func follow(foot: Vector3) -> void:
+	var center := Vector2i(roundi(foot.x/TILE),roundi(foot.z/TILE))
+	if _center != center:
+		_center = center
+		_queue_tiles()
+	if not _pending.is_empty():
+		_build(_pending.pop_back())
+	if absf(foot.z-_light_z) < 1.0:
+		return
+	_light_z = foot.z
+	var night := Trail.darkness(foot.z)
+	_sun.light_energy = lerpf(1.27,0.22,night)
+	_env.ambient_light_energy = lerpf(0.42,0.22,night)
+	_env.fog_light_color = Color("788d93").lerp(Color("36506a"),night)
+	_env.fog_light_energy = lerpf(0.71,0.42,night)
+	_env.fog_density = lerpf(0.014,0.022,night)
+	_env.sky.sky_material.set_shader_parameter("night",night)
+
+func _queue_tiles() -> void:
+	for key: Vector2i in _tiles.keys():
+		var d := (key-_center).abs()
+		if maxi(d.x,d.y) > RADIUS:
+			_tiles[key].queue_free()
+			_tiles.erase(key)
+	_pending.clear()
+	for dz in range(-RADIUS,RADIUS+1):
+		for dx in range(-RADIUS,RADIUS+1):
+			var key := _center + Vector2i(dx,dz)
+			if not _tiles.has(key):
+				_pending.append(key)
+	_pending.sort_custom(func(a:Vector2i,b:Vector2i): return a.distance_squared_to(_center) > b.distance_squared_to(_center))
+	while not _pending.is_empty() and _pending.back().distance_squared_to(_center) <= 2:
+		_build(_pending.pop_back())
+
+func _build(key: Vector2i) -> void:
+	_tile = Grove.new()
+	_tiles[key] = _tile
+	_corner = Vector3(key.x * TILE - TILE/2,0,key.y * TILE - TILE/2)
+	_rng.seed = 48577 + key.x * 751 + key.y * 15013
+	_shade.fill(0)
+	for row in ROW:
+		_rows[row] = Trail.road(_corner.z+row)
+	_grove(_corner,_trees)
+	_scree(_corner,_stone)
+	if _edge(_corner+Vector3(16,0,16)) < 16:
+		_meadow(_corner,_tuft,_fern)
+	if key == Vector2i.ZERO:
+		var near: Array[Transform3D] = []
+		for p: Vector3 in [Vector3(-3.1,0,-5),Vector3(3.35,0,-4),Vector3(-6,0,1.5),Vector3(6,0,2.1),Vector3(-4.3,0,6.1),Vector3(4.5,0,6.3)]:
+			_trunk(p,0.64)
+			near.append(_place(p,Vector3(1.14,0.92,1.14)))
+		_batch(_trees[1],near,108,true)
+	_valley()
+	add_child(_tile)
+
+func trunks_near(foot: Vector3) -> PackedVector4Array:
+	var trees := PackedVector4Array()
+	for key: Vector2i in _tiles:
+		if absf(key.x*TILE-foot.x) < 70 and absf(key.y*TILE-foot.z) < 70:
+			trees.append_array(_tiles[key].trunks)
+	return trees
 
 func _material(shader: Shader) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -46,7 +133,7 @@ func _material(shader: Shader) -> ShaderMaterial:
 func _dawn() -> void:
 	var clouds := _material(preload("res://primeval_sky.gdshader"))
 	clouds.set_shader_parameter("sun", SUN.normalized())
-	var env := Environment.new()
+	var env := _env
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	env.sky.sky_material = clouds
@@ -64,7 +151,7 @@ func _dawn() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
-	var sun := DirectionalLight3D.new()
+	var sun := _sun
 	sun.basis = Basis.looking_at(-SUN)
 	sun.light_color = Color("ffe5c2")
 	sun.light_energy = 1.27
@@ -92,52 +179,35 @@ func _join(st: SurfaceTool, width: int, closed := true) -> void:
 		st.add_index(b)
 		st.add_index(b + width)
 
+func _edge(p: Vector3) -> float:
+	return maxf(absf(p.x)-Trail.BORDER, maxf(p.z-Trail.SOUTH,Trail.NORTH-p.z))
+
 func _height(p: Vector3) -> float:
-	var edge := maxf(absf(p.x), absf(p.z)) - EDGE
+	var edge := _edge(p)
 	if edge <= 0.0:
 		return 0.0
-	return minf(edge * 0.69, 16.0) * (0.95 + _land.get_noise_2d(p.x, p.z))
+	return minf(edge*0.83,65.0) * (0.95 + _land.get_noise_2d(p.x*0.38, p.z*0.38))
 
 func _valley() -> void:
 	var earth := _start()
-	for z in range(-EXTENT, EXTENT + 1):
-		for x in range(-EXTENT, EXTENT + 1):
-			var p := Vector3(x, 0, z)
-			var stretch := (p.abs() - Vector3.ONE * 100.0).max(Vector3.ZERO)
-			p += p.sign() * stretch * stretch * 0.63
+	for z in ROW:
+		for x in ROW:
+			var p := _corner + Vector3(x,0,z)
 			p.y = _height(p)
-			earth.set_uv(Vector2(0, _shade[_vertices]))
+			var shade := _shade[_vertices]
+			if absf(p.x) < 6 and p.z < Mouth.EXIT.z + 8:
+				shade = maxf(shade, 1.0-smoothstep(-3,8,p.z-Mouth.EXIT.z))
+			earth.set_uv(Vector2(p.x-_rows[z],shade))
 			earth.add_vertex(p)
 			_vertices += 1
-		if z > -EXTENT:
-			_join(earth, ROW, false)
-	earth.set_uv(Vector2.RIGHT)
-	_crags(earth, 154.0, 35.0)
-	_crags(earth, 200.0, 73.0)
+		if z > 0:
+			_join(earth,ROW,false)
 	earth.generate_normals()
 	var valley := MeshInstance3D.new()
 	valley.mesh = earth.commit()
-	valley.material_override = _material(preload("res://primeval_earth.gdshader"))
+	valley.material_override = _earth
 	valley.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(valley)
-
-func _crags(st: SurfaceTool, distance: float, height: float) -> void:
-	const STEPS := 720
-	for j in 10:
-		var t := j / 9.0
-		for i in STEPS:
-			var ray := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / STEPS)
-			var p := ray * distance
-			var cut := _land.get_noise_2d(p.x * 0.31, p.z * 0.31)
-			var fissure := _land.get_noise_2d(p.x - t, p.z + t * 1.7)
-			var crest := 0.89 + cut * 0.85 + fissure * 0.45 + _rng.randf_range(-0.046, 0.046)
-			crest *= 0.44 + smoothstep(0.0, 0.74, ray.distance_to(SUN.normalized())) * 0.56
-			p += ray * height * (fissure * 0.29 - 0.73 * pow(1.0 - t, 3.0))
-			p.y = lerpf(-3.0, height * crest, t)
-			st.add_vertex(p)
-		_vertices += STEPS
-		if j > 0:
-			_join(st, STEPS)
+	_tile.add_child(valley)
 
 func _mist() -> void:
 	var st := _start()
@@ -150,7 +220,7 @@ func _mist() -> void:
 		_join(st, 48)
 	var banks := MeshInstance3D.new()
 	banks.mesh = st.commit()
-	banks.extra_cull_margin = EDGE
+	banks.extra_cull_margin = -Trail.NORTH
 	banks.material_override = _material(preload("res://primeval_mist.gdshader"))
 	banks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(banks)
@@ -169,7 +239,7 @@ func _batch(mesh: Mesh, poses: Array[Transform3D], distance: float, shadows := f
 	group.visibility_range_end = distance
 	if not shadows:
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(group)
+	_tile.add_child(group)
 
 func _place(p: Vector3, size: Vector3) -> Transform3D:
 	p.y += _height(p)
@@ -179,63 +249,39 @@ func _ray() -> Vector3:
 	return Vector3.RIGHT.rotated(Vector3.UP, TAU * _rng.randf())
 
 func _glade(p: Vector3) -> float:
-	var north := absf(p.x - 12.0 * sin(p.z * 0.116) - 0.28 * p.z)
-	var east := absf(p.z - 9.0 * sin(p.x * 0.149) + 0.19 * p.x)
-	var glade := minf(north, east) + 2.8 * _land.get_noise_2d(p.x * 0.42, p.z * 0.42)
-	if p.z < WAKE.y and p.z > Mouth.EXIT.z:
-		glade = minf(glade, absf(p.x))
-	return glade
+	return absf(p.x - _rows[clampi(roundi(p.z-_corner.z),0,TILE)])
 
 func _reserved(p: Vector3, radius: float) -> bool:
-	var point := Vector2(p.x, p.z)
-	if CLIFF.has_point(point) or point.length() < 9.0 + radius or _glade(p) < 3.0 + radius:
+	var point := Vector2(p.x,p.z)
+	if CLIFF.has_point(point) or point.length_squared() < 100 or _glade(p) < 3.1 + radius or Trail.clear_land(p):
 		return true
 	for base: Vector3 in Elders.POSITIONS:
+		if absf(p.z-base.z) > 102:
+			continue
 		var giant := Vector2(base.x,base.z)
-		var closest := Geometry2D.get_closest_point_to_segment(point, WAKE, giant)
-		if point.distance_to(closest) < 5.0 + radius + 0.065*point.length():
+		var opening := base.z > -100
+		var approach := WAKE if opening else Vector2(Trail.road(base.z),base.z+86)
+		var closest := Geometry2D.get_closest_point_to_segment(point,approach,giant)
+		if point.distance_squared_to(closest) < (72.0 if opening else 250.0):
+			return true
+		if not opening and absf(p.z-base.z)<24 and absf(p.x-base.x)<30:
 			return true
 	return false
-
-func _woodland() -> void:
-	var sprays := Sprays.new()
-	var bark := _material(preload("res://primeval_bark.gdshader"))
-	var trees := [_tree(bark, sprays, 4), _tree(bark, sprays, 7)]
-	var stone := _material(preload("res://primeval_earth.gdshader"))
-	stone.set_shader_parameter("stone", true)
-	var rock := _rock(stone)
-	var tuft := _sedges()
-	var fern := sprays.fern()
-	for x in range(-112, 112, 32):
-		for z in range(-112, 112, 32):
-			var corner := Vector3(x, 0, z)
-			_grove(corner, trees)
-			_scree(corner, rock)
-			if x >= -EDGE and z >= -EDGE and x < EDGE and z < EDGE:
-				for dx in [0, 16]:
-					for dz in [0, 16]:
-						_meadow(corner + Vector3(dx, 0, dz), tuft, fern)
-
-	var near: Array[Transform3D] = []
-	for p: Vector3 in [Vector3(-3.1,0,-5),Vector3(3.35,0,-4),Vector3(-6,0,1.5),Vector3(6,0,2.1),Vector3(-4.3,0,6.1),Vector3(4.5,0,6.3)]:
-		_trunk(p,0.64)
-		near.append(_place(p,Vector3(1.14,0.92,1.14)))
-	_batch(trees[1],near,108,true)
 
 func _grove(corner: Vector3, trees: Array) -> void:
 	var old: Array[Transform3D] = []
 	var young: Array[Transform3D] = []
 	for x in 8:
 		for z in 8:
-			var height := _rng.randf_range(0.64, 1.39)
+			var height := _rng.randf_range(0.64, 1.39) + 0.18 * Trail.darkness(corner.z)
 			var span := height * _rng.randf_range(0.75, 1.1)
 			var radius := span * 0.56
 			var inset := radius + 0.52
 			var p := corner + Vector3(x * 4, 0, z * 4)
 			p.x += _rng.randf_range(inset, 4.0 - inset)
 			p.z += _rng.randf_range(inset, 4.0 - inset)
-			if maxf(absf(p.x), absf(p.z)) < EDGE:
-				if _reserved(p, radius) or _rng.randf() < 0.13:
+			if _edge(p) < 0:
+				if _reserved(p, radius) or _rng.randf() < 0.32 - 0.3*Trail.darkness(p.z):
 					continue
 				_trunk(p, radius)
 			else:
@@ -246,20 +292,19 @@ func _grove(corner: Vector3, trees: Array) -> void:
 	_batch(trees[1], young, 108, true)
 
 func _trunk(p: Vector3, radius: float) -> void:
-	trunks.append(Vector4(p.x,0,p.z,radius))
-	var body := StaticBody3D.new()
-	body.position = p + Vector3.UP * 3.0
+	_tile.trunks.append(Vector4(p.x,0,p.z,radius))
 	var box := BoxShape3D.new()
 	box.size = Vector3(radius * 1.7, 6.0, radius * 1.7)
 	var collider := CollisionShape3D.new()
+	collider.position = p + Vector3.UP*3.0
 	collider.shape = box
-	body.add_child(collider)
-	add_child(body)
-	for z in range(roundi(p.z) - 2, roundi(p.z) + 3):
-		for x in range(roundi(p.x) - 2, roundi(p.x) + 3):
-			var i := (z + EXTENT) * ROW + x + EXTENT
-			var distance := Vector2(x - p.x, z - p.z).length()
-			_shade[i] = maxf(_shade[i], 1.0 - smoothstep(radius, radius + 1.75, distance))
+	_tile.add_child(collider)
+	var at := p - _corner
+	for z in range(maxi(0,roundi(at.z)-2),mini(ROW,roundi(at.z)+3)):
+		for x in range(maxi(0,roundi(at.x)-2),mini(ROW,roundi(at.x)+3)):
+			var i := z * ROW + x
+			var distance := Vector2(x-at.x,z-at.z).length()
+			_shade[i] = maxf(_shade[i],1.0-smoothstep(radius,radius+1.75,distance))
 
 func _tree(bark: Material, sprays: Sprays, crown_start: int) -> ArrayMesh:
 	var st := _start()
@@ -323,9 +368,9 @@ func _scree(corner: Vector3, rock: Mesh) -> void:
 	var poses: Array[Transform3D] = []
 	for i in 64:
 		var center := corner + Vector3(_rng.randf() * 32, 0, _rng.randf() * 32)
-		if absf(center.x) < 5 and CLIFF.has_point(Vector2(center.x, center.z)):
+		if _glade(center) < 2.2 or Trail.clear_land(center) or CLIFF.has_point(Vector2(center.x, center.z)):
 			continue
-		var edge := maxf(absf(center.x), absf(center.z)) - EDGE
+		var edge := _edge(center)
 		var width := _rng.randf_range(0.067, 0.39)
 		if edge > 1.0:
 			width = minf(edge * 0.74, _rng.randf_range(1.5, 6.4))
@@ -357,9 +402,9 @@ func _rock(stone: Material) -> ArrayMesh:
 func _meadow(corner: Vector3, tuft: Mesh, fern: Mesh) -> void:
 	var sedges: Array[Transform3D] = []
 	var ferns: Array[Transform3D] = []
-	for i in 640:
-		var p := corner + Vector3(_rng.randf() * 16, -0.024, _rng.randf() * 16)
-		if absf(p.x) < 5 and CLIFF.has_point(Vector2(p.x, p.z)):
+	for i in 1024:
+		var p := corner + Vector3(_rng.randf() * TILE, -0.024, _rng.randf() * TILE)
+		if _glade(p) < 1.75 or Trail.clear_land(p) or CLIFF.has_point(Vector2(p.x, p.z)):
 			continue
 		var edge := smoothstep(7.0, 12.0, p.length()) * smoothstep(1.2, 4.1, _glade(p))
 		var growth := _land.get_noise_2d(p.x * 2.4, p.z * 2.4) + edge * 0.49

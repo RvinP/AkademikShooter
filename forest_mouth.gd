@@ -1,6 +1,6 @@
 extends MeshInstance3D
 
-const EXIT := Vector3(0, 0, -44)
+const EXIT := Vector3(0, 0, -2440)
 const THRESHOLD := AABB(EXIT + Vector3(-5, -0.5, -3), Vector3(10, 4, 3))
 const PROFILE := [
 	Vector3(10, 0, -17), Vector3(16, 8, -14), Vector3(18, 12, -9),
@@ -14,7 +14,6 @@ func _ready() -> void:
 	position = EXIT
 	mesh = _cliff()
 	create_trimesh_collision()
-	_trail()
 
 func _cliff() -> ArrayMesh:
 	const SPAN := 64
@@ -56,7 +55,7 @@ func _cliff() -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
-func _trail() -> void:
+func light_trail(markers: Array[Vector2]) -> void:
 	var frame := StandardMaterial3D.new()
 	frame.albedo_color = Color("443427")
 	frame.metallic = 0.46
@@ -79,7 +78,8 @@ func _trail() -> void:
 	cup.material = frame
 	var posts := StaticBody3D.new()
 	add_child(posts)
-	for foot: Vector2 in [Vector2(1.9, 41), Vector2(-2.2, 33), Vector2(2.1, 25), Vector2(-2.3, 17), Vector2(-3.3, 9), Vector2(3.3, 9), Vector2(1.9, -6)]:
+	markers.append_array([Vector2(1.9,41),Vector2(-2.2,33),Vector2(2.1,25),Vector2(-2.3,17),Vector2(-3.3,9),Vector2(3.3,9),Vector2(1.9,-6)])
+	for foot in markers:
 		var base := Vector3(foot.x, 0, foot.y)
 		var scale_y := 1.44 if foot.y == 9 else 1.0
 		var pole := MeshInstance3D.new()
@@ -99,6 +99,9 @@ func _trail() -> void:
 		bowl.position = base + Vector3.UP * post.height * scale_y
 		add_child(bowl)
 		var fire := OmniLight3D.new()
+		fire.distance_fade_enabled = true
+		fire.distance_fade_begin = 20.0
+		fire.distance_fade_length = 9.0
 		fire.position = bowl.position + Vector3.UP * 0.47
 		fire.light_color = Color("ff862f")
 		fire.light_energy = 6.8 if foot.y == 9 else 3.8

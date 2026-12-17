@@ -21,7 +21,7 @@ Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/M
 
 **F** rozpoczyna grę, **F1** otwiera pomoc, **Tab** galerię. **Esc** wstrzymuje rozgrywkę. W pauzie możesz wrócić do menu (**M**) albo zamknąć grę (**X**). Poruszaj się **WASD**, rozglądaj myszą, biegnij z **Shift**, skacz **Spacją**. **Q** to unik w kierunku ruchu.
 
-1. **Las.** Po otwarciu kapsuły idź śladem pochodni. Pod skalnym łukiem wbiegnij w głąb tunelu. Jeśli zostaniesz wśród drzew przez 20 sekund, zobaczysz, kto cię obserwuje. W pauzie możesz pominąć prolog przez **Enter**.
+1. **Las.** Po otwarciu kapsuły podążaj za pochodniami i strzałką. Szlak prowadzi przez trzy wioski, wzdłuż dwóch jezior i obok ogromnych strażników. Dalej las gęstnieje, a światło gaśnie. Jaskinia jest dopiero na końcu drogi, ponad 2,4 km od kapsuły. Pod skalnym łukiem wbiegnij w głąb tunelu. Jeśli zostaniesz wśród drzew przez 20 sekund, zobaczysz, kto cię obserwuje. W pauzie możesz pominąć prolog przez **Enter**.
 2. **Jaskinia.** Zbieraj broń w biegu. Pierwsza trafia pod **1**, następna pod **2** i tak do **8**. **LPM** atakuje, **R** przeładowuje, **PPM** odpala zebraną Supernowę. Szpony leczą, każda kopia miecza wydłuża ostrze o 60 cm do +7. **G** odbiera życie widocznym wrogom, nawet bez broni. Po osiągnięciu celu fali pokonaj jej bossa. Po trzecim zapamiętujemy twój ekwipunek i wynik do powtórki od czwartej fali. Wyjście do menu kasuje punkt kontrolny.
 3. **Wyspy.** Po szóstej walce biegnij do światła. Po wyjściu z tunelu możesz latać. Przytrzymaj **Spację**, wzleć powyżej 52 m i leć w stronę złotego znacznika. Puść klawisze, aby zawisnąć. **Shift** przyspiesza, **Ctrl** obniża lot. Wyląduj przed bramą zamku.
 
@@ -72,7 +72,7 @@ Po imporcie zasobów uruchom scenariusze z katalogu projektu:
 ```sh
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_menu.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_waves.gd -- --shots
-godot --headless --path . --fixed-fps 30 --quit-after 9000 --script res://waves_replay.gd -- --shots
+godot --headless --path . --fixed-fps 30 --quit-after 13500 --script res://waves_replay.gd -- --shots
 ```
 
 Pierwszy skrypt sprawdza mysz i klawiaturę, drugi blokadę wyjścia, pauzę i porażki. Trzeci symuluje klawisze i ruchy myszą od kapsuły do lądowania przy zamku. Szukaj `failed=0` oraz `WAVES: won`. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
@@ -80,7 +80,7 @@ Pierwszy skrypt sprawdza mysz i klawiaturę, drugi blokadę wyjścia, pauzę i p
 Na maszynie z grafiką możesz z tej samej trasy nagrać film. Zostaw miejsce na duży plik AVI. FFmpeg jest potrzebny tylko do konwersji.
 
 ```sh
-godot --path . --fixed-fps 30 --write-movie ../runda.avi --quit-after 9000 --script res://waves_replay.gd -- --shots --film
+godot --path . --fixed-fps 30 --write-movie ../runda.avi --quit-after 13500 --script res://waves_replay.gd -- --shots --film
 ffmpeg -i ../runda.avi -c:v libx264 -pix_fmt yuv420p -crf 21 -c:a aac -movflags +faststart ../runda.mp4
 ```
 

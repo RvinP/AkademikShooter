@@ -34,7 +34,7 @@ void fragment() {
 	float relief_height = silt.r * 0.028 + grit.r * 0.012 + grain.r * 0.004;
 	vec3 base;
 	float wet;
-	if (stone || UV.x > 0.5) {
+	if (stone || elevation > 0.5) {
 		float cracks = smoothstep(0.09, 0.19, abs(silt.b + grain.g * 0.33));
 		base = vec3(0.275, 0.28, 0.285) * (0.95 - cracks * 0.53 + chip + strata);
 		snow = smoothstep(0.64, 0.89, up + veins * 0.8 + world.y * 0.006);
@@ -48,6 +48,12 @@ void fragment() {
 		base = mix(base, vec3(0.171, 0.213, 0.125), moss);
 		base *= (0.9 + chip * 1.29 + grain.b * 0.59) * (1.0 - UV.y * 0.79);
 		wet = smoothstep(0.169, 0.219, -strata - silt.r * 0.53 - grit.r * 0.22 - chip * 0.09);
+		float crossing = abs(UV.x + 0.44 * silt.r + 0.23 * strata);
+		float track = (1.0 - smoothstep(1.26, 2.15, crossing + veins * 0.73)) * (1.0 - smoothstep(0.0, 4.0, world.z));
+		float rut = (1.0 - smoothstep(0.05, 0.21, abs(crossing - 0.78))) * track;
+		base = mix(base, vec3(0.37,0.284,0.185) * (1.03 + chip + silt.g - rut * 0.37), track);
+		wet = max(wet, rut*0.91);
+		relief_height -= rut * 0.048;
 		relief_height *= 1.0 - wet * 0.96;
 		float reflected = pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 3.0);
 		EMISSION = vec3(0.21, 0.284, 0.32) * wet * (0.045 + reflected * 0.62) * (1.0 - UV.y);

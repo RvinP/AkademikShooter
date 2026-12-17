@@ -2,6 +2,7 @@ shader_type sky;
 
 uniform sampler2D patina : repeat_enable, filter_linear_mipmap;
 uniform vec3 sun;
+uniform float night;
 
 void sky() {
 	vec2 uv = EYEDIR.xz / (0.18 + max(0.0, EYEDIR.y));
@@ -19,5 +20,5 @@ void sky() {
 	vec3 bank = mix(air, steel, cloud * smoothstep(0.01, 0.36, EYEDIR.y));
 	vec3 halo = vec3(1.0, 0.82, 0.67) * (0.135 * glow + 0.084 * exp(-radius * 16.0));
 	float disc = 1.0 - smoothstep(0.016, 0.021, radius);
-	COLOR = bank + halo * (1.0 - 0.66 * cloud) + vec3(0.72, 0.62, 0.51) * disc;
+	COLOR = (bank + halo * (1.0 - 0.66 * cloud) + vec3(0.72, 0.62, 0.51) * disc) * mix(vec3(1.0), vec3(0.14, 0.22, 0.33),night);
 }

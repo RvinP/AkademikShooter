@@ -46,16 +46,49 @@ func _approach() -> void:
 	await scene_changed
 	game = current_scene
 	await _hold(5.2)
-	_event(KEY_W,true)
-	await _hold(7.5)
-	if current_scene != game:
-		_event(KEY_W,false)
-		_expect(false,"Gra czeka na przekroczenie progu pod skałą")
-		return
-	var foot: Vector3 = game.player.position
+	var start: Vector3 = game.player.position
+	var mouth: Vector3 = game.forest.Mouth.EXIT
 	var gate: AABB = game.forest.Mouth.THRESHOLD
-	_expect(foot.distance_to(Vector3(0,0,-43)) < 0.3 and not gate.has_point(foot),"Z kapsuły można przejść prosto pod łuk")
+	var dawn: float = game.forest._env.ambient_light_energy
+	var original := _hidden(Vector3(-3.1,0,-5))
+	_event(KEY_SHIFT,true)
+	_event(KEY_W,true)
+	await _hold(21.3)
+	_event(KEY_W,false)
+	_event(KEY_SHIFT,false)
+	_expect(current_scene == game and game.player.position.z < -208 and game.watchers.size() == 7,"Nawet sprintem najpierw spotykasz obserwatorów, nie jaskinię")
+	_expect(start.distance_to(mouth)>2400 and game.Trail.NORTH < mouth.z and game.Trail.NORTH > mouth.z-20, "Jaskinia leży dopiero na końcu mapy")
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	for center: Vector3 in game.Trail.TOWNS:
+		var solid := false
+		for dz in range(-28,29,4):
+			var origin := center + Vector3(0,1.2,dz)
+			var wall := PhysicsRayQueryParameters3D.create(origin,origin+Vector3.RIGHT*40,1)
+			if not space.intersect_ray(wall).is_empty():
+				solid = true
+				break
+		_expect(solid,"We wsi stoi zabudowa: %s" % center)
+	for center: Vector3 in game.Trail.LAKES:
+		var bank := Vector3(game.Trail.road(center.z),0.38,center.z)
+		var cast := PhysicsRayQueryParameters3D.create(bank,center+Vector3.UP*0.38,1)
+		_expect(not space.intersect_ray(cast).is_empty(),"Nie można chodzić po głębokiej wodzie: %s" % center)
+	for index in range(3,6):
+		var base: Vector3 = game.Elders.POSITIONS[index]
+		var approach := base.z+53
+		game.player.position = Vector3(game.Trail.road(approach),0,approach)
+		await _hold(1.5)
+		_expect(not _hidden(base+Vector3.UP*30),"Widać olbrzyma ze szlaku w %s" % base)
+		_expect(game.forest._env.ambient_light_energy < dawn, "Las jest coraz ciemniejszy")
+		dawn = game.forest._env.ambient_light_energy
+	game.player.position = start
+	await _hold(1.5)
+	_expect(original and _hidden(Vector3(-3.1,0,-5)),"Po powrocie te same drzewa mają kolizje")
+	game.player.position = mouth + Vector3.BACK
+	await _hold(1.5)
+	var foot: Vector3 = game.player.position
+	_expect(not gate.has_point(foot),"Przed progiem nadal jesteś w lesie")
 	_press(KEY_ESCAPE)
+	_event(KEY_W,true)
 	await _hold(0.3)
 	_expect(game.player.position == foot,"Pauza zatrzymuje marsz przed progiem")
 	_press(KEY_ESCAPE)
@@ -65,5 +98,4 @@ func _approach() -> void:
 		await physics_frame
 	_event(KEY_W,false)
 	_expect(gate.has_point(game.player.position),"Kolejne kroki w głąb jaskini przekraczają próg")
-	_expect(not gate.has_point(Vector3(25,0,-45)) and not gate.has_point(Vector3(0,0,-65)),"Można obejść skały bez zmiany mapy")
-	print("CHECK_FOREST: W=7.5s | foot=",foot," | W=7.75s | exit=",game.player.position)
+	_expect(not gate.has_point(mouth+Vector3.RIGHT*25) and not gate.has_point(mouth+Vector3.FORWARD*12),"Można obejść skały bez zmiany mapy")

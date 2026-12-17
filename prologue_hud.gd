@@ -1,6 +1,7 @@
 extends "res://hud.gd"
 
-const Mouth = preload("res://forest_mouth.gd")
+const Trail = preload("res://pilgrimage.gd")
+const Mouth = Trail.Mouth
 var _needle := PackedVector2Array([Vector2(0,-12), Vector2(9,9), Vector2(0,5), Vector2(-9,9)])
 
 func _play() -> void:
@@ -15,26 +16,28 @@ func _play() -> void:
 		_compass()
 
 func _compass() -> void:
-	var p: Vector3 = game.player.position - Mouth.EXIT
-	p.y = 0
-	var goal := Vector3.ZERO
-	var side := -1.0 if p.x < 0 else 1.0
-	if p.z < -10 and absf(p.x) < 21:
-		goal = Vector3(side * 24, 0, -19)
-	elif absf(p.x) > 5:
-		goal = Vector3(side * 24 if p.z < 6 else 0.0, 0, 12)
-	var local: Vector3 = game.player.to_local(Mouth.EXIT + goal)
-	_panel(Rect2(26,24,202,48))
-	draw_set_transform(Vector2(51,48), atan2(local.x,-local.z))
+	var foot: Vector3 = game.player.position
+	var target_z := foot.z - 14
+	var heading := Vector3(Trail.road(target_z),0,target_z)
+	var p := foot - Mouth.EXIT
+	if p.z < 24:
+		heading = Mouth.EXIT
+		if absf(p.x) > 5:
+			var side := signf(p.x)
+			heading += Vector3(side*24 if p.z < 6 else 0.0,0,12)
+	var local: Vector3 = game.player.to_local(heading)
+	var district := (Trail.turn(foot.z)+1)/2
+	_panel(Rect2(24,22,280,69))
+	draw_set_transform(Vector2(51,57),atan2(local.x,-local.z))
 	draw_colored_polygon(_needle,GOLD)
 	draw_set_transform(Vector2.ZERO)
-	_text("Jaskinia",76,55,18,TEXT,true)
-	_text("%d m" % ceili(p.length()),161,55,17,GOLD)
+	_text(Trail.PLACES[district],78,50,18,TEXT,true)
+	_text("Jaskinia   %d m" % ceili(Vector2(p.x,p.z).length()),78,74,16,GOLD)
 
 func _result() -> void:
 	_panel(Rect2(0,0,1280,720),INK)
 	_center("Przed świtem",279,52)
-	_center("Idź śladem pochodni i wejdź do jaskini.",356,21,MINT)
+	_center("Za trzecią wsią podążaj za ogniem do jaskini.",356,21,MINT)
 	_center("WASD   Ruch          Shift   Bieg          Mysz   Rozglądanie się",414,18)
 
 func _pause_actions() -> Button:
