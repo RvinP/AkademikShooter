@@ -83,7 +83,10 @@ func _physics_process(delta: float) -> void:
 	if duel:
 		surge = maxf(0,surge-delta/1.6)
 		queen.advance_fight(self,delta)
-		flood = clampf((queen.fallen-1.4)/(PERIOD-WINDUP),0,1)
+		if queen.fallen > 1.4:
+			if flood == 0:
+				sound.play("deluge")
+			flood = minf(1,(queen.fallen-1.4)/4.0)
 	else:
 		_trumpets(previous)
 	click_slot = -1

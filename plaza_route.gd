@@ -141,12 +141,16 @@ func _defeat_queen() -> bool:
 	await _hold(0.85)
 	_frame("death")
 	_expect(game.flood == 0,"Śmierć królowej przed zalaniem")
+	if frames:
+		_expect(not game.sound._players.deluge.playing,"Słychać jeszcze tylko pękanie pancerza, nie falę")
 	var flooded := false
 	for tick in 360:
 		if current_scene != game:
 			return flooded
 		if not flooded and game.flood >= 0.5:
 			flooded = true
+			if frames:
+				_expect(game.sound._players.deluge.playing,"Huk potopu towarzyszy fali")
 			_frame("flood")
 		await physics_frame
 	_expect(false,"Potop po śmierci królowej")

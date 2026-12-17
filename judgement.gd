@@ -114,7 +114,6 @@ func _fire(game, delta: float) -> void:
 		impact_in = 0
 		mark.hide()
 		game.sound.play("shatter")
-		game.sound.play("deluge")
 
 func _attack(game, delta: float) -> void:
 	attack_in -= delta

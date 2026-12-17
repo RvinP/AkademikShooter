@@ -94,7 +94,7 @@ func _colonnade(host: Node3D) -> void:
 		for j in 16:
 			if i % 3 != 0 and j >= gap - 3 and j <= gap + 2:
 				continue
-			var turn := Basis(Vector3.BACK, PI * (j + 0.5) / 16.0)
+			var turn := Basis(Vector3.BACK, PI * ((j + 0.5) / 16.0 - 0.5))
 			var center := Vector3.UP * 8.7 + turn.y * span
 			put(center, Vector3(0.88, 1.05, 1.1), SOOT, STONE, BOX, turn)
 			for edge: float in [-0.39, 0.39]:
