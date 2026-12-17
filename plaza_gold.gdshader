@@ -43,7 +43,7 @@ float fracture(vec2 p, float noise) {
 	return closest.y - closest.x;
 }
 
-vec3 gold(vec2 p, float r, float aa, float wear, float patina) {
+vec3 gold(vec2 p, float r, float aa, float wear, float patina, vec3 ray) {
 	float a = atan(p.x, p.y + 0.0001);
 	float band = floor(r * 0.75);
 	float blocks = 10.0 + 4.0 * band;
@@ -65,7 +65,6 @@ vec3 gold(vec2 p, float r, float aa, float wear, float patina) {
 	float stud = line(ring - 2.29, 0.103, aa) * smoothstep(0.85, 0.98, abs(cos(48.0 * a)));
 	float etch = max(groove, max(filigree, line(rim - 0.14, 0.068, aa)));
 	float sun = 0.33 + 0.36 * patina + 0.16 * id + 0.2 * wear;
-	vec3 ray = normalize(CAMERA_POSITION_WORLD - vec3(p.x, 0.0, p.y));
 	float bearing = dot(ray.xz, normalize(vec2(0.61, 0.82)));
 	float reflection = pow(max(0.0, bearing), 13.0) + 0.6 * pow(abs(ray.z), 48.0);
 	float hammer = abs(0.47 - wear) + 0.06 * id;
@@ -84,7 +83,8 @@ void fragment() {
 	float aa = clamp(0.48 * length(fwidth(p)), 0.001, 0.19);
 	float wear = texture(clouds, p * vec2(0.34, 1.55)).r;
 	float patina = texture(clouds, p * 0.027).r;
-	vec3 c = gold(p, r, aa, wear, patina);
+	vec3 ray = normalize(CAMERA_POSITION_WORLD - vec3(p.x, 0.0, p.y));
+	vec3 c = gold(p, r, aa, wear, patina, ray);
 	vec2 offset = p - center;
 	float d = length(offset) - radius;
 	float power = max(warning, surge);
