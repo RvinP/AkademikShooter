@@ -15,6 +15,8 @@ var _legs: Array[MeshInstance3D] = []
 var _tail: Array[MeshInstance3D] = []
 var _sting: MeshInstance3D
 var _venom := OmniLight3D.new()
+var _gait := 0.0
+var _run := 0.0
 
 func _init() -> void:
 	var shape := Carving.new()
@@ -57,21 +59,24 @@ func _span(part: MeshInstance3D, start: Vector3, end: Vector3, outside: Vector3,
 	var ridge := axis.cross(right).normalized()
 	part.transform = Transform3D(Basis(right*width,ridge*width,axis),start)
 
-func _stride(i: int, age: float, brace: float, fury: float) -> void:
+func _stride(i: int, brace: float, fury: float, ground) -> void:
 	var s := -1 if i < 4 else 1
 	var row := i % 4
 	var front := 1.0 - row/3.0
-	var phase := age*3.1 + i*2.7 + 0.36*sin(age*1.4)
+	var phase := _gait + i*2.7
 	var step := maxf(sin(phase),0.0) * (1.0-brace)
 	var spread := sin(front*PI)
 	var outward := Vector3(s,0,0)
 	var hip := _body.transform * Vector3(s*(1.44+0.38*spread),-0.2,-1.88+3.09*front)
 	var knee := Vector3(s*(2.94+1.6*spread),4.15+front*0.55,-3.35+6.01*front)
 	knee.y += 0.19*cos(phase) + 0.46*step - 0.61*brace + 0.17*fury
-	knee.z += 0.26*sin(phase) + 0.29*front*brace
+	var swing := -1.4*cos(phase)*_run
+	knee.z += 0.26*sin(phase) + 0.29*front*brace + 0.47*swing
 	var point := Vector3(s*(3.46+1.89*spread),-0.04,-4.21+8.54*front)
-	point.y += (0.32+0.32*fury)*step*step
-	point.z += 0.47*cos(phase)*step + 0.24*s
+	point.z += swing + 0.24*s
+	if ground:
+		point.y += ground.height_at(to_global(point))-position.y
+	point.y += (0.32+0.32*fury+0.61*_run)*step*step
 	var girth := 0.87+0.26*front
 	_span(_legs[2*i],hip,knee,Vector3.UP,girth)
 	_span(_legs[2*i+1],knee,point,outward,girth)
@@ -104,7 +109,7 @@ func _strike(age: float, windup: float, sting: float, target: Vector3, charge: f
 	_venom.position = bulb.lerp(tip,0.58)
 	_venom.light_energy = charge*6.2
 
-func pose(age: float, windup: float, sting: float, target: Vector3, frenzy: bool, hit: float) -> void:
+func pose(age: float, windup: float, sting: float, target: Vector3, frenzy: bool, hit: float, ground = null) -> void:
 	var fury := 1.0 if frenzy else 0.0
 	var breath := sin(age*2.82+0.31*sin(age*4.01))
 	var brace := maxf(windup,sting)
@@ -126,5 +131,5 @@ func pose(age: float, windup: float, sting: float, target: Vector3, frenzy: bool
 		var flare := 0.19*brace + (0.068+0.072*fury)*beat
 		_wings[i].rotation = Vector3(0.082*beat,s*(0.16+0.25*beat),s*(flare-back*0.47))
 	for i in 8:
-		_stride(i,age,brace,fury)
+		_stride(i,brace,fury,ground)
 	_strike(age,windup,sting,target,charge)
