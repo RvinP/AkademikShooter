@@ -37,7 +37,7 @@ func _island(meadow: Meadow, center: Vector3, radii: Vector2, depth: float) -> P
 		rim.append(ray)
 		stone.point(center + ray, Color.WHITE, Vector2.RIGHT)
 	stone.cap(SIDES, center, Color.WHITE, false, Vector2.RIGHT)
-	var layers := [Color("6d9935"), Color("467138"), Color("876644"), Color("907577"), Color("676178"), Color("4b526c"), Color("353c58")]
+	var layers := [Color("53934b"), Color("246546"), Color("4e2840"), Color("784355"), Color("493c61"), Color("343254"), Color("1e1634")]
 	for j in layers.size():
 		var t := j / 6.0
 		for i in SIDES:
@@ -70,9 +70,9 @@ func _tunnel() -> void:
 			var p := Vector3(arch.x * cos(a), arch.y * pow(sin(a), 0.75), 0) * size
 			p.z = arch.z + _rng.randf_range(-0.68, 0.68)
 			p.y -= 0.38
-			var tint := Color("605975").lerp(Color("84725e"), _rng.randf())
+			var tint := Color("463d63").lerp(Color("744555"), _rng.randf())
 			if j < 3 and sin(a) > 0.64:
-				tint = Color("547136")
+				tint = Color("205f43")
 			cave.point(p, tint.darkened(_rng.randf_range(0.06, 0.37)))
 		if j > 0:
 			cave.join_rows(ARCH, false)

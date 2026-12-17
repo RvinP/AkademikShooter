@@ -20,11 +20,11 @@ void fragment() {
 	float vein = 1.0 - smoothstep(0.013, 0.037, side * (0.47 + t));
 	float edge = smoothstep(0.92, 1.0, side);
 	float structure = max(vein, rib + 0.23 * net);
-	vec3 lime = vec3(0.89, 0.96, 0.36);
-	vec3 blade = mix(COLOR.rgb, lime, t * 0.21 + 0.045 * sin(branch * 6.283));
-	blade = mix(blade, lime, max(0.74 * structure, edge * 0.61));
+	vec3 blade = COLOR.rgb * (0.76 + 0.21 * t + 0.086 * sin(branch * 6.283));
+	blade = mix(blade, vec3(0.77, 0.95, 0.32), 0.64 * structure);
+	float bleed = smoothstep(0.82, 1.0, side + 0.077 * cos(branch * 8.1) + rib * 0.13);
+	blade = mix(blade, vec3(0.78, 0.038, 0.086), max(vein, bleed));
 	ALBEDO = blade;
-	EMISSION = blade * (0.16 + 0.24 * side + 0.14 * structure);
-	ALPHA = 0.86 + 0.12 * structure - 0.09 * side;
-	ROUGHNESS = 0.56;
+	EMISSION = blade * (0.17 + 0.47 * edge + 0.29 * structure);
+	ROUGHNESS = 0.43 - 0.21 * bleed;
 }

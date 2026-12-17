@@ -26,18 +26,23 @@ void fragment() {
 	float flecks = grain(p * 6.7);
 	float grit = grain(p * 43.0);
 	vec3 color = COLOR.rgb;
+	float blood;
 	float dusk = smoothstep(15.6, 22.0, world.z) * (1.0 - smoothstep(5.0, 8.0, abs(world.x)));
 	if (UV.x > 0.5) {
 		float edge = abs(world.x + 0.42 * sin(world.z * 0.53)) + stain * 0.7 + flecks * 0.37;
 		float trail = 1.0 - smoothstep(1.27, 2.44, edge);
-		color = mix(vec3(0.18, 0.34, 0.13), vec3(0.61, 0.68, 0.23), stain);
-		color = mix(color, vec3(0.78, 0.61, 0.37), trail * smoothstep(2.2, 7.0, world.z));
-		color = mix(color, vec3(0.42, 0.36, 0.34), smoothstep(15.0, 19.8, world.z + stain));
+		color = mix(vec3(0.076, 0.18, 0.15), vec3(0.26, 0.47, 0.22), stain);
+		color = mix(color, vec3(0.64, 0.42, 0.32), trail * smoothstep(2.2, 7.0, world.z));
+		color = mix(color, vec3(0.42, 0.36, 0.41), smoothstep(15.0, 19.8, world.z + stain));
+		blood = smoothstep(0.65, 0.72, stain + 0.25 * flecks - 0.26 * edge) * smoothstep(3.0, 6.0, world.z);
 	} else {
 		float seam = fract(world.y * 1.48 + 1.4 * stain + flecks * 0.29);
 		color *= 0.78 + 0.22 * smoothstep(0.0, 0.23, seam);
+		blood = smoothstep(0.76, 0.82, grain(world.xz * 1.41 + 0.11 * stain) + flecks * 0.14 - 0.023 * max(0.0, 50.0 - world.y) * float(world.z < 0.0));
 	}
-	color *= mix(vec3(1), vec3(0.23, 0.24, 0.35), dusk);
+	color = mix(color, vec3(0.66, 0.019, 0.043), blood);
+	color *= mix(vec3(1), vec3(0.43, 0.38, 0.53), dusk);
 	ALBEDO = color * (0.61 + 0.41 * stain + 0.22 * flecks + 0.19 * grit);
-	ROUGHNESS = 0.91;
+	EMISSION = color * (0.41 * blood + 0.06);
+	ROUGHNESS = mix(0.91, 0.19, blood);
 }

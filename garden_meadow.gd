@@ -1,6 +1,6 @@
 extends RefCounted
 
-const PETALS := [Color("ffefcf"), Color("ed5472"), Color("ffa728"), Color("bb82ff"), Color("789bff")]
+const PETALS := [Color("ffaf68"), Color("ff293a"), Color("b60330"), Color("ef3740"), Color("e9b4ff")]
 
 var _rng := RandomNumberGenerator.new()
 var _grass: ArrayMesh
@@ -27,7 +27,7 @@ func _plants(bloom: bool) -> ArrayMesh:
 		var knee := foot + Vector3.UP * 0.58 * height + outward * 0.045
 		var tip := foot + Vector3.UP * height + outward * _rng.randf_range(0.12, 0.33)
 		var width := across * (0.012 if bloom else _rng.randf_range(0.018, 0.043))
-		st.set_color(Color("a6c85e") if bloom else Color(1, 1, 1, 0))
+		st.set_color(Color("478861") if bloom else Color(1, 1, 1, 0))
 		_triangle(st, foot - width, knee - width, foot + width)
 		_triangle(st, foot + width, knee - width, knee + width)
 		_triangle(st, knee - width, tip, knee + width)
@@ -35,7 +35,7 @@ func _plants(bloom: bool) -> ArrayMesh:
 			_triangle(st, knee, knee + across * 0.21 + Vector3.UP * 0.15, knee + Vector3.UP * 0.085)
 			_blossom(st, tip, outward, across)
 		elif i % 4 == 0:
-			st.set_color(Color("ffe279"))
+			st.set_color(Color("ec872d"))
 			_triangle(st, tip - width, tip + width, tip + Vector3.UP * 0.17 + outward * 0.09)
 	st.generate_normals()
 	var material := ShaderMaterial.new()
@@ -76,7 +76,7 @@ func grow(host: Node3D, center: Vector3, radii: Vector2, high: bool) -> void:
 			if not high:
 				height *= lerpf(0.21, 1.0, smoothstep(1.15, 2.68, edge))
 			var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(1, height, 1))
-			var tint := Color("51943b").lerp(Color("d6da49"), 0.46 + 0.15 * drift + _rng.randf_range(-0.15, 0.15))
+			var tint := Color("0f414a").lerp(Color("6bbf64"), 0.46 + 0.15 * drift + _rng.randf_range(-0.15, 0.15))
 			if bloom:
 				tint = PETALS[posmod(floori(drift * 1.16 + _rng.randf()), PETALS.size())]
 			patch.set_instance_transform(count, Transform3D(basis, p))
