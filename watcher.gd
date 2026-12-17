@@ -14,6 +14,7 @@ class LimbSet:
 	var elbow: int
 	var hand: int
 	var eye: int
+	var eye_origin: Vector3
 
 	func _init(rig: Skeleton3D, side: String, direction: float) -> void:
 		sign_x = direction
@@ -24,6 +25,7 @@ class LimbSet:
 		elbow = rig.find_bone("Elbow" + side)
 		hand = rig.find_bone("Hand" + side)
 		eye = rig.find_bone("Eye" + side)
+		eye_origin = rig.get_bone_rest(eye).origin
 
 var _rig: Skeleton3D
 var _right: LimbSet
@@ -32,6 +34,11 @@ var _offset: float
 var _phase: float
 var _speed := 0.0
 var _previous := -1.0
+var _upper_lids: int
+var _lower_lids: int
+var _lid_rest: Vector3
+var _squint: float
+var _blink_interval: float
 
 func _init(index: int) -> void:
 	_offset = index * 2.4
@@ -42,12 +49,34 @@ func _init(index: int) -> void:
 	_rig = hunter.get_node("Skeleton3D")
 	_right = LimbSet.new(_rig, "R", -1.0)
 	_left = LimbSet.new(_rig, "L", 1.0)
+	_portrait()
+
+func _portrait() -> void:
+	var silver := cos(_offset * 1.7)
+	var breadth := sin(_offset * 0.82)
+	var profile := cos(_offset * 0.68)
+	_tint(silver, breadth, profile)
+	_rig.set_bone_pose_scale(_rig.find_bone("Beard"), Vector3(1.0 + breadth * 0.11, 0.92 + 0.49 * sin(_offset), 1.0))
+	_rig.set_bone_pose_scale(_rig.find_bone("Hair"), Vector3(1.0 + profile * 0.07, 1.0 + 0.23 * cos(_offset), 1.0))
+	_rig.set_bone_pose_scale(_rig.find_bone("Jaw"), Vector3(1.0 + 0.15 * breadth, 1.0 - 0.11 * profile, 1.0 + 0.08 * breadth))
+	_rig.set_bone_pose_scale(_rig.find_bone("Nose"), Vector3(1.0 - profile * 0.23, 1.0 + profile * 0.087, 0.94 + 0.19 * profile))
+	_rig.set_bone_pose_scale(_rig.find_bone("Mouth"), Vector3(1.0 + 0.16 * silver, 1.0 - 0.18 * breadth, 1.0))
+	_rig.set_bone_pose_scale(_rig.find_bone("Cheeks"), Vector3(1.0 + 0.07 * silver, 1.0, 1.0 - 0.12 * breadth))
+	_rig.set_bone_pose_rotation(_rig.find_bone("Brow"), Quaternion(Vector3.BACK, 0.086 * sin(_offset)))
+	_upper_lids = _rig.find_bone("UpperLids")
+	_lower_lids = _rig.find_bone("LowerLids")
+	_lid_rest = _rig.get_bone_rest(_upper_lids).origin
+	_squint = 0.12 + 0.11 * sin(_offset)
+	_blink_interval = 4.9 + 1.47 * breadth
+
+func _tint(silver: float, breadth: float, profile: float) -> void:
 	var hide := ShaderMaterial.new()
 	hide.shader = HIDE
-	hide.set_shader_parameter("silver", 1.0 + 0.32 * cos(_offset * 1.7))
+	hide.set_shader_parameter("silver", 1.0 + 0.32 * silver)
+	hide.set_shader_parameter("complexion", Vector3(0.87, 0.88, 0.88) + Vector3(0.19, 0.24, 0.28) * breadth)
+	hide.set_shader_parameter("iris", 0.5 + 0.5 * profile)
+	hide.set_shader_parameter("seed", _offset)
 	_rig.get_node("Hunter").material_override = hide
-	_rig.set_bone_pose_scale(_rig.find_bone("Beard"), Vector3(1.0, 0.89 + 0.38 * sin(_offset), 1.0))
-	_rig.set_bone_pose_scale(_rig.find_bone("Hair"), Vector3(1.0, 1.0 + 0.23 * cos(_offset), 1.0))
 
 func pose(time: float, speed: float, viewer: Vector3) -> void:
 	var delta := maxf(time - _previous, 0.0)
@@ -118,7 +147,21 @@ func _gaze(viewer: Vector3, hip: Vector3, torso: Quaternion, breath: float, time
 	var cant := 0.069 * sin(_offset + time * 0.81) + 0.039 * breath
 	var head := Quaternion.from_euler(Vector3(clampf(pitch, -0.45, 0.52) + 0.092, clampf(yaw, -1.21, 1.21), cant))
 	_rig.set_bone_pose_rotation(_rig.find_bone("Head"), torso.inverse() * head)
-	var gaze := head.inverse() * target.normalized()
-	var eyes := Quaternion.from_euler(Vector3(clampf(-gaze.y, -0.15, 0.15), clampf(gaze.x, -0.25, 0.25), 0.0))
-	_rig.set_bone_pose_rotation(_right.eye, eyes)
-	_rig.set_bone_pose_rotation(_left.eye, eyes)
+	var gaze := head.inverse() * (viewer - neck)
+	var glance := 0.024 * tanh(7.0 * sin(time * 2.48 + _offset))
+	_eye(_right, gaze, glance)
+	_eye(_left, gaze, glance)
+	_blink(time)
+
+func _blink(time: float) -> void:
+	var beat := fposmod(time + _offset, _blink_interval)
+	var blink := smoothstep(0.0, 0.073, beat) * (1.0 - smoothstep(0.104, 0.249, beat))
+	var closure := lerpf(_squint, 1.0, blink)
+	_rig.set_bone_pose_position(_upper_lids, _lid_rest + Vector3(0.0, -0.0077, 0.0009) * closure)
+	_rig.set_bone_pose_position(_lower_lids, _lid_rest + Vector3(0.0, 0.0019, 0.0003) * closure)
+
+func _eye(side: LimbSet, gaze: Vector3, glance: float) -> void:
+	var direction := (gaze - side.eye_origin).normalized()
+	var pitch := clampf(-direction.y, -0.19, 0.19)
+	var yaw := clampf(direction.x + glance, -0.28, 0.28)
+	_rig.set_bone_pose_rotation(side.eye, Quaternion.from_euler(Vector3(pitch, yaw, 0.0)))
