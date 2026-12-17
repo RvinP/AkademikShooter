@@ -40,6 +40,7 @@ class Zombie:
 	var interval := 1.1
 	var reach_squared := 1.1
 	var head := true
+	var head_offset := HEAD
 	var wounds := 0
 	var dead := false
 	var stride: float
@@ -348,7 +349,7 @@ func stars(origin: Vector3, direction: Vector3) -> String:
 			var zombie := zombies[i]
 			if zombie.dead or zombie.arrival or i in marked:
 				continue
-			var target := zombie.position + (HEAD if hit.part == "head" else Vector3.UP * 1.2)
+			var target := zombie.position + (zombie.head_offset if hit.part == "head" else Vector3.UP * 1.2)
 			if hit.point.distance_squared_to(target) > (best + 0.5) * (best + 0.5):
 				continue
 			var candidate := _trace(i, hit.point, hit.point.direction_to(target), best)
@@ -384,7 +385,7 @@ func _trace(i: int, origin: Vector3, ray: Vector3, reach: float) -> Hit:
 	var scale := local_ray.length()
 	var b := a + local_ray * reach
 	var part := ""
-	var head := Geometry3D.segment_intersects_sphere(a, b, HEAD, 0.175)
+	var head := Geometry3D.segment_intersects_sphere(a, b, inverse * zombie.head_offset, 0.175)
 	if not head.is_empty():
 		reach = a.distance_to(head[0]) / scale
 		part = "head"
@@ -456,7 +457,7 @@ func _pulse(center: Vector3) -> String:
 			var hit := Hit.new()
 			hit.index = i
 			hit.part = "head"
-			hit.point = zombie.position + HEAD
+			hit.point = zombie.position + zombie.head_offset
 			hit.ray = center.direction_to(target)
 			result = _impact(hit)
 	return result
