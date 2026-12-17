@@ -12,7 +12,6 @@ const PARTS := {"head": HEAD, "left": LEFT, "right": RIGHT, "left_leg": LEFT_LEG
 const NECK := Vector3(0, 1.53, 0.09)
 const MAX_DROPS := 768
 const GRAVITY := 10.8
-const GROUND := Plane(Vector3.UP, 0.0)
 const Routes = preload("res://swarm_routes.gd")
 
 class Batch extends MultiMesh:
@@ -291,8 +290,6 @@ func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 	_clock += delta
 	for i in zombies.size():
 		var z: Swarm.Zombie = zombies[i]
-		if z.arrival and z.arrival.window == Vector3.ZERO:
-			break
 		var actor := _actors[i]
 		actor.foot = z.position
 		if z.dead:
@@ -309,11 +306,10 @@ func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 		var lift := cos(z.stride) * (1.0 - fall)
 		var yaw := Basis(Vector3.UP, z.yaw + actor.turn * smoothstep(0.0, 0.28, fall))
 		var base := Transform3D(yaw, z.position)
-		if not z.arrival:
-			var shadow := base.translated_local(Vector3(0, 0.009, -fall * 0.80))
-			var footprint := Vector3(1.16 * z.width, 1, lerpf(1.24 * z.width, 2.48, fall))
-			var feet := Color(0.5 + 0.5 * swing, 0.5 + 0.5 * lift, (float(z.left_leg) + 2.0 * float(z.right_leg)) / 3.0, fall)
-			_shadows.put(shadow.scaled_local(footprint * (1.0 - fade)), feet)
+		var shadow := base.translated_local(Vector3(0, 0.009, -fall * 0.80))
+		var footprint := Vector3(1.16 * z.width, 1, lerpf(1.24 * z.width, 2.48, fall))
+		var feet := Color(0.5 + 0.5 * swing, 0.5 + 0.5 * lift, (float(z.left_leg) + 2.0 * float(z.right_leg)) / 3.0, fall)
+		_shadows.put(shadow.scaled_local(footprint * (1.0 - fade)), feet)
 		var tilt := Basis(Vector3.RIGHT, -fall * PI * 0.5)
 		var size := Vector3(z.width, 1, z.width) * actor.height
 		var root := base * Transform3D(tilt.scaled_local(size), Vector3(0, fall * 0.175 * z.width, 0))
@@ -372,39 +368,23 @@ func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 		for batch in costume.distant:
 			batch.flush()
 
-func _flight_time(origin: Vector3, velocity: Vector3, plane: Plane) -> float:
-	var height := plane.distance_to(origin) / plane.normal.y
-	var speed := plane.normal.dot(velocity) / plane.normal.y
-	var square := speed * speed + 2.0 * GRAVITY * height
-	return (speed + sqrt(square)) / GRAVITY if square >= 0.0 else INF
+func _flight_time(height: float, speed: float) -> float:
+	return (speed + sqrt(speed * speed + 2.0 * GRAVITY * height)) / GRAVITY
 
-func _surface(origin: Vector3, velocity := Vector3.ZERO) -> Plane:
-	var best := GROUND
-	var time := _flight_time(origin, velocity, GROUND)
+func _surface(origin: Vector3, velocity := Vector3.ZERO) -> float:
+	var best := 0.0
+	var time := _flight_time(origin.y, velocity.y)
 	var end := origin + velocity * time
 	end.y = 0.0
 	var path := AABB(origin, Vector3.ZERO).expand(end).grow(0.001)
 	for box: AABB in _routes._candidates(origin, end):
-		if box.end.y <= 0.0 or not path.intersects(box):
+		if box.end.y <= best or box.end.y > origin.y or not path.intersects(box):
 			continue
-		var incline: CollisionShape3D = _routes._inclines.get(box)
-		var plane := Plane(Vector3.UP, box.end.y)
-		if incline:
-			plane = incline.global_transform * Plane(Vector3.UP, incline.shape.size.y * 0.5)
-		elif box.end.y > origin.y:
+		var t := _flight_time(origin.y - box.end.y, velocity.y)
+		var hit := origin + velocity * t
+		if not box.has_point(Vector3(hit.x, box.position.y, hit.z)):
 			continue
-		var t := _flight_time(origin, velocity, plane)
-		if t < 0.0 or t >= time:
-			continue
-		var hit := origin + velocity * t - Vector3.UP * (0.5 * GRAVITY * t * t)
-		if incline:
-			var local := incline.to_local(hit).abs() * 2.0
-			if local.x > incline.shape.size.x or local.z > incline.shape.size.z:
-				continue
-		elif not box.has_point(Vector3(hit.x, box.position.y, hit.z)):
-			continue
-		best = plane
-		time = t
+		best = box.end.y
 	return best
 
 func impact(index: int, part: String, point: Vector3, direction: Vector3, dead: bool) -> void:
@@ -433,10 +413,8 @@ func impact(index: int, part: String, point: Vector3, direction: Vector3, dead: 
 		piece.finish.y = maxf(piece.start.y, actor.foot.y + 1.5)
 		if actor.foot.y == 0.0:
 			piece.finish = _routes.landing(actor.foot, piece.finish)
-		var floor_plane := _surface(piece.finish)
-		piece.finish.y -= floor_plane.distance_to(piece.finish) / floor_plane.normal.y
-		piece.finish.y += piece.scale.z * (0.12 if id == HEAD else 0.10) / floor_plane.normal.y
-		piece.rest = Quaternion(Vector3.UP, floor_plane.normal) * Quaternion.from_euler(Vector3(-PI / 2, _rng.randf_range(-PI, PI), 0))
+		piece.finish.y = _surface(piece.finish) + piece.scale.z * (0.12 if id == HEAD else 0.10)
+		piece.rest = Quaternion.from_euler(Vector3(-PI / 2, _rng.randf_range(-PI, PI), 0))
 		_remnants.append(piece)
 	point.y = maxf(point.y, 0.0)
 	for i in (54 if dead else 36):
@@ -455,12 +433,12 @@ func impact(index: int, part: String, point: Vector3, direction: Vector3, dead: 
 			drop.velocity = Vector3.ZERO
 			drop.radius = 0.29 if dead else 0.19
 		var surface := _surface(point, drop.velocity)
-		drop.basis = Basis(Quaternion(Vector3.UP, surface.normal)) * Basis(Vector3.UP, drop.angle)
+		drop.basis = Basis(Vector3.UP, drop.angle)
 		if i == 0:
-			drop.position.y -= surface.distance_to(point) / surface.normal.y
+			drop.position.y = surface
 			drop.flight = 0.0
 		else:
-			drop.flight = _flight_time(point, drop.velocity, surface)
+			drop.flight = _flight_time(point.y - surface, drop.velocity.y)
 
 func _fall(delta: float, viewer: Vector3) -> void:
 	for i in range(_remnants.size() - 1, -1, -1):
