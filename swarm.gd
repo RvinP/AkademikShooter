@@ -4,6 +4,7 @@ signal damage(amount: int)
 signal struck(index: int, part: String, point: Vector3, direction: Vector3, dead: bool)
 
 const Routes = preload("res://swarm_routes.gd")
+const Gallery = preload("res://gallery_chase.gd")
 const START := Vector3(0, 0, 25)
 const SPACING := 0.69
 const REACH := 2.45
@@ -26,6 +27,7 @@ class Arrival:
 
 class Zombie:
 	var arrival: Arrival
+	var upper: Gallery
 	var position: Vector3
 	var yaw: float
 	var left := true
@@ -63,6 +65,13 @@ class Hit:
 var zombies: Array[Zombie] = []
 var living := 0
 var routes: Routes
+var _wings: Array[Gallery] = []
+var gallery: Node3D:
+	set(dorm):
+		gallery = dorm
+		_wings.clear()
+		if dorm:
+			_wings.assign([Gallery.new(dorm, -1), Gallery.new(dorm, 1)])
 var _first := PackedInt32Array()
 var _starts := PackedInt32Array()
 var _rng := RandomNumberGenerator.new()
@@ -87,6 +96,7 @@ func prepare(campus: Node3D, bounds: Rect2) -> void:
 
 func _prepare_routes(shared_routes: Routes) -> void:
 	zombies.clear()
+	gallery = null
 	living = 0
 	_next_window = 0
 	_clock = 0.0
@@ -206,7 +216,15 @@ func advance(delta: float, player: Vector3) -> void:
 		_next_window = (_next_window + 1) % _windows.size()
 		_pending -= 1
 	var target := Vector3(player.x, 0, player.z)
-	routes.chase(player)
+	var upstairs: Gallery
+	for wing in _wings:
+		wing.follow(player)
+		if wing.climbing:
+			upstairs = wing
+	if upstairs:
+		routes.chase(upstairs.foot(-1), upstairs.foot(1))
+	else:
+		routes.chase(player)
 	_first.fill(-1)
 	for i in deployed:
 		var zombie := zombies[i]
@@ -223,9 +241,13 @@ func advance(delta: float, player: Vector3) -> void:
 		if zombie.dead or zombie.arrival:
 			continue
 		var p := zombie.position
-		var direction := p.direction_to(routes.towards(p, target))
-		var gap := p.distance_squared_to(target)
-		if zombie.flank != 0 and gap > 2.25 and gap < 36 and routes.open_space(p):
+		if upstairs and not zombie.upper and p.distance_squared_to(upstairs.entrance(p)) < 0.45 * 0.45:
+			zombie.upper = upstairs
+		var path: Routes = zombie.upper if zombie.upper else routes
+		var flat := Vector3(p.x, 0, p.z)
+		var direction := flat.direction_to(path.towards(flat, target))
+		var gap := flat.distance_squared_to(target)
+		if zombie.flank != 0 and gap > 2.25 and gap < 36 and path.open_space(flat):
 			direction = (direction + direction.cross(Vector3.UP) * zombie.flank).normalized()
 		zombie.yaw = lerp_angle(zombie.yaw, atan2(direction.x, direction.z), minf(1, delta * 10))
 		var pace := zombie.speed
@@ -236,20 +258,26 @@ func advance(delta: float, player: Vector3) -> void:
 			motion = zombie.shove * delta
 			zombie.shove = zombie.shove.move_toward(Vector3.ZERO, delta * 16)
 		var next := _separate(zombie, p + motion)
+		next.y = 0
 		var away := next - target
-		if away.length_squared() < 0.82 * 0.82 and player.y < 1.45:
+		if away.length_squared() < 0.82 * 0.82 and absf(player.y - p.y) < 1.45:
 			next = target + (away.normalized() if away != Vector3.ZERO else Vector3.BACK) * 0.82
-		zombie.position = routes.slide(p, next - p)
+		zombie.position = path.slide(flat, next - flat)
 		var pressure := next - zombie.position
 		if pressure.length_squared() > 0.0001:
 			var side := pressure.cross(Vector3.UP).normalized()
 			if side.dot(motion) < 0:
 				side = -side
-			zombie.position = routes.slide(zombie.position, side * minf(delta * pace, pressure.length()))
+			zombie.position = path.slide(zombie.position, side * minf(delta * pace, pressure.length()))
+		if zombie.upper:
+			zombie.position = zombie.upper.on_ramp(zombie.position)
+			if not zombie.upper.climbing and absf(zombie.position.z - 43) >= 28.5:
+				zombie.upper = null
 		zombie.stride += p.distance_to(zombie.position) * (5.0 if zombie.left_leg and zombie.right_leg else 9.0)
 		zombie.cooldown -= delta
 		var arms := int(zombie.left) + int(zombie.right)
-		if arms and zombie.cooldown <= 0 and player.y < 1.0 and zombie.position.distance_squared_to(target) < zombie.reach_squared:
+		var reach := player - zombie.position
+		if arms and zombie.cooldown <= 0 and absf(reach.y) < 1.0 and reach.x * reach.x + reach.z * reach.z < zombie.reach_squared:
 			if routes.clear(zombie.position + Vector3.UP, player + Vector3.UP):
 				zombie.cooldown = zombie.interval
 				_bite(arms, zombie.power)
