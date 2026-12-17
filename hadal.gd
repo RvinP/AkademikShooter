@@ -20,8 +20,7 @@ var vulnerable: bool
 var danger := 0.0
 
 var _body := preload("res://hadal_body.gd").new()
-var _sea := ShaderMaterial.new()
-var _snow := ShaderMaterial.new()
+var _water := preload("res://brine.gd").new(1)
 var _jaw := MeshInstance3D.new()
 var _throat: ShaderMaterial
 var _age := 0.0
@@ -32,15 +31,14 @@ var _lock: Vector3
 var _side := 1
 
 func _ready() -> void:
-	_water()
+	add_child(_water)
 	add_child(_body)
 	_teeth()
 	advance(0.0, START)
 
 func advance(delta: float, eye: Vector3) -> void:
 	_age += delta
-	_sea.set_shader_parameter("age", _age)
-	_snow.set_shader_parameter("age", _age)
+	_water.advance(delta)
 	_flinch = maxf(0, _flinch - delta)
 	if health == 0:
 		_fall += delta
@@ -116,44 +114,3 @@ func _teeth() -> void:
 	_throat = tissue.material
 	_jaw.mesh = tissue.finish()
 	add_child(_jaw)
-
-func _water() -> void:
-	var env := Environment.new()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("447783")
-	env.ambient_light_energy = 0.5
-	env.fog_enabled = true
-	env.fog_light_color = Color("092432")
-	env.fog_density = 0.005
-	var world := WorldEnvironment.new()
-	world.environment = env
-	add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.basis = Basis.looking_at(Vector3(0.5, -1, -0.3))
-	sun.light_color = Color("82d5e0")
-	sun.light_energy = 0.74
-	add_child(sun)
-	_sea.shader = preload("res://hadal_water.gdshader")
-	_sea.set_shader_parameter("patina", preload("res://siege_patina.png"))
-	var vault := MeshInstance3D.new()
-	vault.mesh = SphereMesh.new()
-	vault.scale = Vector3.ONE * 800
-	vault.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	vault.material_override = _sea
-	add_child(vault)
-	_snow.shader = preload("res://hadal_snow.gdshader")
-	var dust := MultiMesh.new()
-	dust.transform_format = MultiMesh.TRANSFORM_3D
-	dust.mesh = QuadMesh.new()
-	dust.instance_count = 3600
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4791
-	for i in dust.instance_count:
-		var pos := Vector3(rng.randf(), rng.randf(), rng.randf()) * 100.0 - Vector3.ONE * 50.0
-		dust.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
-	var motes := MultiMeshInstance3D.new()
-	motes.multimesh = dust
-	motes.extra_cull_margin = 60.0
-	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	motes.material_override = _snow
-	add_child(motes)

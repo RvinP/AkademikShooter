@@ -3,6 +3,8 @@ render_mode unshaded, cull_front, fog_disabled, depth_draw_never;
 
 uniform sampler2D patina : repeat_enable, filter_linear_mipmap;
 uniform float age;
+uniform float daylight = 1.0;
+uniform vec3 abyss : source_color;
 
 void fragment() {
 	vec3 ray = mat3(INV_VIEW_MATRIX) * -VIEW;
@@ -18,5 +20,6 @@ void fragment() {
 	vec3 ink = mix(vec3(0.003, 0.012, 0.025), vec3(0.084, 0.29, 0.34), smoothstep(-0.67, 0.72, ray.y));
 	ink *= 0.68 + mist.r * 0.31 + mist.b * 0.28;
 	ink += vec3(0.14, 0.32, 0.31) * (shafts * 0.65 + sun * (0.34 + surface) + 0.25 * glint);
-	ALBEDO = ink;
+	float haze = 0.39 + 0.5 * mist.b + 0.2 * mist.r + 0.11 * ray.y;
+	ALBEDO = mix(abyss * haze, ink, daylight);
 }
