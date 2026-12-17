@@ -37,7 +37,7 @@ func _targets() -> void:
 	swarm.zombies.append(far)
 	swarm.living = 1
 	var arm := swarm.use(Props.STAKE,eye+Vector3.RIGHT*0.32,Vector3.FORWARD,0)
-	_expect(arm == "left" and not far.left and not far.dead,"Palownik nie zamienia trafienia ręki na głowę")
+	_expect(arm == "left" and not far.left and not far.dead,"Gwoździarka nie zamienia trafienia ręki na głowę")
 	swarm.use(Props.STAKE,eye,Vector3.FORWARD,0)
 	_expect(far.dead and far.head and swarm.living == 0,"Pojedynczy celny strzał w korpus")
 	swarm.free()
@@ -49,7 +49,7 @@ func _run() -> void:
 	await physics_frame
 	_targets()
 	_press(KEY_8)
-	_expect(game.slot == 0 and not game.unlocked[Props.STAKE],"Blokada palownika przed zebraniem")
+	_expect(game.slot == 0 and not game.unlocked[Props.STAKE],"Blokada gwoździarki przed zebraniem")
 	_collect(Props.AMMO)
 	_collect(Props.SWORD)
 	_collect(Props.PISTOLS)
@@ -107,7 +107,7 @@ func _run() -> void:
 	_primary(true)
 	await _hold(0.76)
 	_primary(false)
-	_expect(stake.magazine == 5 and pistols.magazine == 24,"Jeden strzał palownika na naciśnięcie")
+	_expect(stake.magazine == 5 and pistols.magazine == 24,"Jeden strzał gwoździarki na naciśnięcie")
 	_press(KEY_R)
 	var stock: Dictionary = game.ammo.duplicate(true)
 	game._enter_village(game.Checkpoint.new(game))
@@ -125,7 +125,7 @@ func _run() -> void:
 	_press(KEY_4)
 	_click()
 	await physics_frame
-	_expect(game.slot == Props.COIL and game.next_use[Props.COIL] > game.elapsed,"Cewka ze wsi po pominięciu skrzydła")
+	_expect(game.slot == Props.COIL and game.next_use[Props.COIL] > game.elapsed,"Defibrylator ze wsi po pominięciu skrzydła")
 	_press(KEY_3)
 	stake = game.ammo[Props.STAKE]
 	stake.magazine = 0
@@ -134,7 +134,7 @@ func _run() -> void:
 	await physics_frame
 	_expect(stake.magazine == 0 and game.next_use[Props.STAKE] == 0,"Suchy strzał nie uruchamia ataku")
 	await _hold(0.15)
-	_expect(game.trails.life == 0,"Odłożona podczas zamachu cewka nie strzela")
+	_expect(game.trails.life == 0,"Odłożony podczas zamachu defibrylator nie strzela")
 	_press(KEY_R)
 	await _hold(2.1)
 	_expect(stake.magazine == 2 and stake.reserve == 0,"Ostatnie dwa naboje bez tworzenia amunicji")

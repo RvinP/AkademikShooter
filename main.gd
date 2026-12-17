@@ -109,7 +109,7 @@ func _ready() -> void:
 	hud.game = self
 	hud.setup_menu()
 	_show_model(0)
-	_set_state("title")
+	_set_state(state)
 	if OS.get_cmdline_user_args().has("--campus"):
 		_enter_campus()
 		_set_state("pause")
@@ -217,11 +217,18 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_ESCAPE or (state == "title" and event.keycode == KEY_TAB):
+	if event.keycode == KEY_ESCAPE or (event.keycode == KEY_TAB and state in ["title","play","pause","lab"]):
 		get_viewport().set_input_as_handled()
 		menu_action(event.keycode)
 
 func menu_action(key: Key) -> void:
+	if key == KEY_TAB:
+		if state == "lab":
+			_set_state(previous)
+		else:
+			previous = state
+			_set_state("lab")
+		return
 	if state in ["help","lab"]:
 		if key == KEY_ESCAPE:
 			_set_state(previous if state == "lab" else "title")
@@ -238,18 +245,20 @@ func menu_action(key: Key) -> void:
 		elif key in [KEY_ESCAPE,KEY_ENTER] and state == "pause":
 			_set_state("play")
 		elif key == KEY_ENTER:
-			if finals and state == "lost":
+			if state == "won":
+				get_tree().reload_current_scene()
+			elif finals:
 				_enter_campus()
 			else:
-				get_tree().reload_current_scene()
+				var retry = load(scene_file_path).instantiate()
+				retry.state = "play"
+				get_tree().change_scene_to_node(retry)
 		return
 	match key:
 		KEY_F: get_tree().change_scene_to_file("res://prologue.tscn")
 		KEY_F1: _set_state("help")
 		KEY_K: _set_state("play")
-		KEY_TAB:
-			previous = "title"
-			_set_state("lab")
+
 		KEY_ESCAPE: get_tree().quit()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -280,12 +289,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		model.load_visual()
 		_frame_model()
 		hud.queue_redraw()
-	elif key == KEY_TAB:
-		if state == "lab":
-			_set_state(previous)
-		else:
-			previous = state
-			_set_state("lab")
+
 	elif state == "lab":
 		match key:
 			KEY_LEFT: _show_model(model.identity - 1)

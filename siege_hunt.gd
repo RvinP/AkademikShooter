@@ -62,6 +62,16 @@ func _mount() -> void:
 	boss.attack.connect(sound.emit)
 	add_child(boss)
 
+func pistol_reach(eye: Vector3, ray: Vector3) -> float:
+	var reach := Props.reach(Props.PISTOLS)
+	if not boss:
+		return reach
+	var center: Vector3 = boss.target()
+	if not _aimed(Props.PISTOLS,eye,ray,center,boss.radius,0):
+		return reach
+	var offset := center-eye
+	return maxf(0,offset.dot(ray) - sqrt(maxf(0,boss.radius*boss.radius-offset.cross(ray).length_squared())))
+
 func _aimed(tool: int, eye: Vector3, ray: Vector3, center: Vector3, radius: float, level: int) -> bool:
 	if not center.is_finite():
 		return false

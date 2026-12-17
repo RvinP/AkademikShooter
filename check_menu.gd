@@ -64,6 +64,18 @@ func _run() -> void:
 			await _select(game.hud.menu.get_child(2).get_global_rect().get_center())
 			_expect(game.state == "play" and game.scene_file_path == "res://main.tscn","Student uruchamia osobną kampanię")
 			_press(KEY_ESCAPE)
+			_press(KEY_TAB)
+			_expect(game.state == "lab","Tab na pauzie Studenta otwiera galerię")
+			_press(KEY_TAB)
+			_expect(game.state == "pause","Z galerii wracasz do pauzy Studenta")
+			_press(KEY_ESCAPE)
+			game.life = 0
+			game._set_state("lost")
+			await _hold(0.1)
+			await _select(game.hud.actions.get_child(0).get_global_rect().get_center())
+			game = current_scene
+			_expect(game.state == "play" and not game.finals and game.life == 100,"Powtórz poziom zaczyna Studenta od nowa, bez menu")
+			_press(KEY_ESCAPE)
 			if await _enter(KEY_M):
 				_expect(game.state == "title","M z pauzy Studenta wraca do menu")
 				_press(KEY_TAB)

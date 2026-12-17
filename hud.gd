@@ -156,12 +156,12 @@ func _cover() -> void:
 func _help() -> void:
 	_text("Pomoc",55,90,52,TEXT,true)
 	_text("Oblężenie",59,149,25,MINT,true)
-	_text("Wyjdź z kapsuły. Gdy otoczą Cię ludzie,",59,187,19)
-	_text("naciśnij E, żeby wrócić do akademika.",59,215,19)
+	_text("Wyjdź z kapsuły. Gdy zza drzew wyjrzą",59,187,19)
+	_text("ludzie, naciśnij E, by wejść do akademika.",59,215,19)
 	_text("Zbieraj broń w biegu. Po trzecim bossie",59,257,19)
 	_text("ruszaj do wsi, po szóstym do stoczni.",59,285,19)
 	_panel(Rect2(59,316,422,1),DIM)
-	var controls := [["WASD / mysz","Ruch i celowanie"],["Shift / Spacja / Q","Sprint, skok i unik"],["LPM / PPM","Atak i Supernowa"],["R / E","Przeładuj lub użyj runy"],["Esc / M","Pauza, potem wyjście do menu"]]
+	var controls := [["WASD / mysz","Ruch i celowanie"],["Shift / Spacja / Q","Sprint, skok i unik"],["LPM / PPM","Atak i Supernowa"],["G","Krwawy żer: wyssij życie"],["R / E","Przeładuj lub użyj runy"],["Spacja / Ctrl","W stoczni: lot w górę / w dół"],["Esc / M","Pauza, potem wyjście do menu"]]
 	for i in controls.size():
 		_text(controls[i][0],59,361+i*43,17,GOLD,true)
 		_text(controls[i][1],228,361+i*43,17)

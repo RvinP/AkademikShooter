@@ -72,7 +72,7 @@ func _blades() -> void:
 
 func _shots() -> void:
 	_place([Vector3(0, 0, -6), Vector3(0, 0, -4)])
-	_expect(_cast(Props.HARPOON, CHEST) == "torso" and swarm.living == 2, "Harpun zaczepia żywy cel")
+	_expect(_cast(Props.HARPOON, CHEST) == "torso" and swarm.living == 2, "Kotwa zaczepia żywy cel")
 	for tick in 10:
 		swarm.advance(1.0 / 60.0, Vector3.ZERO)
 	_expect(swarm.zombies[1].position.z > -3.0 and swarm.zombies[0].position.z == -6, "Wciąganie tylko najbliższej ofiary")
@@ -96,7 +96,7 @@ func _sweeps() -> void:
 	_place([Vector3(-2, 0, -4), Vector3(2, 0, -4), Vector3(0, 0, -8), Vector3(3, 0, -1), Vector3(0, 0, 2), Vector3(0, 0, 5)])
 	_expect(_cast(Props.BELLOWS) == "head" and trails.hits == 3 and swarm.living == 3, "Ogień obejmuje wachlarz przed graczem")
 	_expect(_cast(Props.BELLOWS) == "" and not trails.hits, "Ogień nie trafia ponownie martwych")
-	_expect(_cast(Props.FLAIL) == "head" and trails.hits == 2 and swarm.living == 1 and not swarm.zombies[5].dead, "Korbacz obejmuje bok i tył, nie daleki cel")
+	_expect(_cast(Props.FLAIL) == "head" and trails.hits == 2 and swarm.living == 1 and not swarm.zombies[5].dead, "Młot obejmuje bok i tył, nie daleki cel")
 	_place([Vector3(0, 3, -1)])
 	for tool in Props.NOVA:
 		_expect(_cast(tool) == "", "Inne piętro: %d" % tool)

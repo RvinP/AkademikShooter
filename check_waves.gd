@@ -51,12 +51,18 @@ func _beat_boss() -> void:
 		var eye: Vector3 = game.camera.global_position
 		if game.wave == 1:
 			eye = aim + Vector3.BACK
+		var phase_change: bool = worm and not rooftop and (hunt.health - 6)*2 <= hunt.maximum
+		if phase_change:
+			game.pulse = true
+			game.swing = 0.9
 		hunt.strike(game.Props.STAKE,eye,eye.direction_to(aim))
+		if phase_change:
+			_expect(not game.pulse and not game.swing,"Bez drugiego ataku po przeniesieniu na dach")
 		if game.roof:
 			if not rooftop and not game.unlocked[game.Props.HARPOON]:
 				game.player.position += Vector3.FORWARD*4
 				game._collect()
-				_expect(game.unlocked[game.Props.HARPOON],"Na dachu bez amunicji można zdobyć harpun")
+				_expect(game.unlocked[game.Props.HARPOON],"Na dachu bez amunicji można zdobyć kotwę")
 			rooftop = true
 			_expect(game.player.position.y == hunt.ROOF.y and hunt.health <= hunt.maximum/2 and not game.bodies.visible,"W drugiej fazie gracz walczy na dachu bez ataków przez strop")
 	if worm:
@@ -96,6 +102,26 @@ func _two_actions() -> void:
 	_press(KEY_ESCAPE)
 	_beat_boss()
 	_expect(game.previous == 21 and game.wave == 1, "Nadwyżka z walki nie przechodzi do następnej fali")
+
+func _gun_line() -> void:
+	game._pickup(game.Props.PISTOLS)
+	game._pickup(game.Props.STAKE)
+	game.hunt.summon(1,18,game.player.position,Vector3.FORWARD,game.dorm)
+	var boss: Vector3 = game.hunt.boss.target()
+	var eye: Vector3 = game.camera.global_position
+	var ray := eye.direction_to(boss)
+	game.player.rotation.y = atan2(-ray.x,-ray.z)
+	game.camera.rotation.x = asin(ray.y)
+	for zombie in game.swarm.zombies:
+		zombie.position = Vector3(11,0,16)
+	var front = game.swarm.zombies[0]
+	var next = game.swarm.zombies[1]
+	front.position = eye + ray*2.0 - Vector3.UP*1.63
+	next.position = eye + ray*3.2 - Vector3.UP*1.63
+	game._contact(game.Props.PISTOLS)
+	_expect(front.dead and not next.dead and game.hunt.health == 18,"Pistolet zatrzymuje się na pierwszym celu przed rzeźnikiem")
+	game._contact(game.Props.STAKE)
+	_expect(next.dead and game.hunt.health == 12,"Gwoździarka przebija przeciwnika i rani rzeźnika")
 
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
@@ -170,5 +196,9 @@ func _run() -> void:
 	if await _enter(KEY_M) and await _siege():
 		_expect(not game.checkpoint and not game.unlocked.has(true) and not game.gear.sword_level and not game.charges, "Porzucenie punktu kontrolnego w menu")
 		await _two_actions()
+		change_scene_to_file("res://waves.tscn")
+		await scene_changed
+		game = current_scene
+		_gun_line()
 	print("CHECK_WAVES: failed=%d" % failures)
 	quit(int(failures != 0))

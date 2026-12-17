@@ -36,7 +36,7 @@ To fikcyjna uczelnia z motywami [Gmachu Głównego PG](https://pg.edu.pl/bibliot
 
 ### Oblężenie
 
-**Akt 0: Przed świtem.** Po otwarciu kapsuły wyjdź na polanę (**W**). W lesie o wymiarach 160 × 160 metrów wypatruj trzech olbrzymów. Po 20 sekundach od wyjścia usłyszysz biegnących ludzi. Nikt tu nie atakuje. Gdy Cię otoczą, naciśnij **E**, by wrócić do akademika. **Esc**, potem **Enter** pomija prolog.
+**Akt 0: Przed świtem.** Po otwarciu kapsuły wyjdź na polanę (**W**). Ponad koronami drzew w oddali widać trzech olbrzymów. Po 20 sekundach od wyjścia zza pni zaczną wychylać się ludzie. Nie gonią Cię ani nie atakują. Gdy pojawi się podpowiedź, naciśnij **E**, żeby wejść do akademika. **Esc**, potem **Enter** pomija prolog.
 
 Wybierz **Nowa gra**. W akademiku urządzonym w dawnym szpitalu przetrwaj trzy fale. Drugie trzy czekają w **Dark Village**, wśród domów i wysokich traw pod pałacami. Każda fala dodaje nowy rodzaj zombie. Gdy osiągniesz próg zabójstw, pojawi się boss. Dopóki żyje, nie przejdziesz dalej. Ocalałe zombie nadal Cię ścigają, ale nadwyżka zabitych nie przechodzi na następną falę.
 
@@ -45,7 +45,7 @@ Wybierz **Nowa gra**. W akademiku urządzonym w dawnym szpitalu przetrwaj trzy f
 | Fala | Nowe zombie | Próg | Zagrożenie |
 | --- | ---: | ---: | --- |
 | 1 | 60 | 20 | Rzeźnik pluje kwasem. Uskocz, gdy unosi tasak. |
-| 2 | 80 | 35 | Stumetrowy robak forsuje okno i ścianę, a kolcami odcina odwrót. W połowie walki trafisz na dach. Po ryku zejdź z krwawego śladu i uderz w gardziel. Jeśli nie masz harpuna, leży na wprost. |
+| 2 | 80 | 35 | Stumetrowy robak forsuje okno i ścianę, a kolcami odcina odwrót. W połowie walki trafisz na dach. Po ryku zejdź z krwawego śladu i uderz w gardziel. Na wprost leży kotwa rzeźnika. |
 | 3 | 100 | 50 | Na ścianach rosną żywe narośla. Unikaj ich ataków. Po walce biegnij przez podwórze do bramy. |
 | 4 | 120 | 55 | Taran szarżuje. Odskocz w bok. |
 | 5 | 140 | 60 | Dzwonnik wywołuje falę uderzeniową. |
@@ -57,13 +57,13 @@ Na końcu głównego korytarza podnieś **runę**. Podejdź do popękanej ścian
 
 Pierwsza podniesiona broń dostaje **1**, następna **2** i tak dalej do **8**. Duplikat nie zajmuje kolejnego miejsca. Numerację podejrzysz w pauzie (**Esc**). Trafienie w głowę zabija, utrata ręki osłabia atak, a nogi spowalnia pościg.
 
-- **Szpony strzygi** przywracają 4 punkty życia przy trafieniu. **Miecz kręgowy** zaczyna od 2,4 m. Każda kopia wydłuża cięcie o 60 cm, aż do 6,6 m na +7. Szukaj ostrzy także na piętrze i we wsi.
-- **Harpun katowski** przyciąga ofiarę, **korbacz cierni** omiata również tył. **Miech żaru** razi wachlarzem ognia, a **cewka burzowa** przerzuca wyładowanie między przeciwnikami.
-- **Bliźniacze pistolety** strzelają na przemian, kiedy trzymasz **LPM**. **Palownik** przebija cele w jednej linii. Kopie i zielone skrzynki dają zapas amunicji. **R** przeładowuje.
+- **Szpony chirurga** przywracają 4 punkty życia przy trafieniu. **Miecz ubojowy** zaczyna od 2,4 m. Każda kopia wydłuża cięcie o 60 cm, aż do 6,6 m na +7. Szukaj ostrzy także na piętrze i we wsi.
+- **Kotwa rzeźnika** przyciąga ofiarę, **młot łańcuchowy** omiata również tył. **Kauter** razi wachlarzem ognia, a **defibrylator** przerzuca wyładowanie między przeciwnikami.
+- **Pistolety ubojowe** strzelają na przemian, kiedy trzymasz **LPM**. **Gwoździarka** przebija cele w jednej linii. Kopie i zielone skrzynki dają zapas amunicji. **R** przeładowuje.
 
-**LPM** używa wybranej broni. **PPM** zużywa ładunek Supernowej. Apteczka przywraca do 50 punktów kondycji.
+**LPM** używa wybranej broni. **PPM** zużywa ładunek Supernowej. **G** rzuca Krwawy żer, nawet z pustymi rękami. W akademiku i we wsi zaklęcie wysysa życie z maksymalnie czterech widocznych przeciwników w promieniu 12 m. Odzyskujesz po 5 punktów za cel. Po trafieniu odczekaj 10 sekund. Apteczka przywraca do 50 punktów kondycji.
 
-Do wsi przenosisz sprzęt w tej samej kolejności, amunicję i ładunki. Po szóstej walce przejdź przez bramę do **stoczni**. Wybierz jedną broń: **1** Iglica przebija cele, **2** Rój razi grupy, **3** Burznik szybko powtarza wyładowania. Dopiero wtedy zaczyna się osiem sekund na dobiegnięcie po buty antygrawitacyjne. Po tym czasie tytani ruszą, ale buty nadal da się podnieść. Przytrzymaj **Spację** i w locie celuj w świecące rdzenie. Po 24 tytanach zmierzysz się z dwoma większymi władcami.
+Do wsi przenosisz sprzęt w tej samej kolejności, amunicję i ładunki. Po szóstej walce przejdź przez bramę do **stoczni**. Wybierz jedną broń: **1** Iglica przebija cele, **2** Rój razi grupy, **3** Burznik szybko powtarza wyładowania. Dopiero wtedy zaczyna się osiem sekund na dobiegnięcie po buty antygrawitacyjne. Po tym czasie tytani ruszą, ale buty nadal da się podnieść. **Spacja** wznosi, **Ctrl** obniża lot. Puść oba klawisze, żeby zawisnąć. **WASD** steruje lotem, **Shift** przyspiesza. W locie celuj w rozżarzone rdzenie. Po 24 tytanach zmierzysz się z dwoma większymi władcami.
 
 Po pokonaniu obu władców zaczyna się **Wielki Potop**. Wynik jest już Twój. Możesz obejrzeć finał, zacząć nową grę **Enterem** albo wrócić do menu klawiszem **M**.
 

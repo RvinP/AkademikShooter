@@ -4,20 +4,21 @@ const OPEN := 5.0
 const SILENCE := 20.0
 const WATCHERS := 7
 const EXTENT := 80.0
-const Paths = preload("res://swarm_routes.gd")
+const Forest = preload("res://primeval.gd")
 const Elders = preload("res://forest_elders.gd")
 var elders := Elders.new()
-var paths: Paths
+var forest := Forest.new()
 const Watcher = preload("res://watcher.gd")
 var pod := preload("res://chronopod.gd").new()
 var outside := -1.0
-var watchers: Array[CharacterBody3D] = []
-var _footfall := 0.0
+var watchers: Array[Watcher] = []
+var _cover := PackedVector3Array()
+var _steps := PackedVector3Array()
 var _call := 0.0
 var _step := 0
 
 func _ready() -> void:
-	var forest := preload("res://primeval.gd").new()
+
 	add_child(forest)
 	var bounds := StaticBody3D.new()
 	forest.add_child(bounds)
@@ -27,11 +28,11 @@ func _ready() -> void:
 		_box(bounds,Vector3(side,4,0),Vector3(1,8,width))
 		_box(bounds,Vector3(0,4,side),Vector3(width,8,1))
 	for foot: Vector3 in Elders.POSITIONS:
-		_box(bounds,foot + Vector3.UP*3,Vector3(5,6,5))
+		_box(bounds,foot + Vector3.UP*3,Vector3(5*Elders.SCALE,6,5*Elders.SCALE))
 	add_child(elders)
 	pod.position.z = 5
 	forest.add_child(pod)
-	paths = Paths.new(forest,Rect2(-width/2,-width/2,width,width))
+
 	add_child(sound)
 	sound.forest()
 	gear = Node3D.new()
@@ -81,7 +82,7 @@ func _physics_process(delta: float) -> void:
 		if outside >= SILENCE:
 			if watchers.is_empty():
 				_arrive()
-			_surround(delta)
+			_reveal()
 	hud.queue_redraw()
 
 func _wake(last: float) -> void:
@@ -97,77 +98,61 @@ func _wake(last: float) -> void:
 	if last < 4.4 and elapsed >= 4.4:
 		sound.play("door")
 
-func _center() -> Vector3:
-	return player.position * Vector3(1,0,1)
-
-func _entry(angle: float) -> Vector3:
-	var center := _center()
-	for step in 40:
-		var ray := Vector3(sin(angle),0,-cos(angle))
-		var point := center + ray*(13.5+step%4*1.5)
-		var cell := paths.cell(point)
-		if paths.distance[cell] > 0 and paths.points[cell].distance_squared_to(point) < 0.4:
-			var clear := true
-			for other in watchers:
-				if other.position.distance_squared_to(paths.points[cell]) < 1.0:
-					clear = false
-					break
-			if clear:
-				return paths.points[cell]
-		angle += 0.17
-	return paths.points[paths.distance.find(18)]
-
 func _arrive() -> void:
-	paths.chase(_center())
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.31
-	shape.height = 1.79
-	for i in WATCHERS:
-		var runner := CharacterBody3D.new()
-		runner.collision_layer = 0
-		runner.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
-		var angle := TAU*i/WATCHERS
-		runner.position = _entry(angle)
-		runner.add_child(Watcher.new(i))
-		var collider := CollisionShape3D.new()
-		collider.position.y = 0.94
-		collider.shape = shape
-		runner.add_child(collider)
-		add_child(runner)
-		watchers.append(runner)
+	var center := player.position * Vector3(1,0,1)
+	var forward := -player.global_basis.z
+	var space := get_world_3d().direct_space_state
+	var sight := PhysicsRayQueryParameters3D.create(camera.global_position,center,1)
+	var sites: Array[Vector4] = []
+	for tree in forest.trunks:
+		var ray := Vector3(tree.x,0,tree.z) - center
+		var distance := ray.length()
+		if distance < 3.2 or distance > 29 or maxf(absf(tree.x),absf(tree.z)) > EXTENT - 2.0:
+			continue
+		var rank := absf(distance-6.0) - 5.0*forward.dot(ray)/distance + 12.0*maxf(0,0.52-tree.w)
+		tree.y = rank
+		sites.append(tree)
+	sites.sort_custom(func(a: Vector4,b: Vector4): return a.y < b.y)
+	for tree in sites:
+		var trunk := Vector3(tree.x,0,tree.z)
+		var ray := center.direction_to(trunk)
+		var depth := 1.21*tree.w + 0.48
+		var hidden := trunk + ray*depth
+		var slide := ray.cross(Vector3.UP) * (tree.w * (1.0 + depth/center.distance_to(trunk)) + 0.32)
+		if slide.dot(forward) < 0:
+			slide = -slide
+		sight.to = hidden + slide + Vector3.UP*1.6
+		if not space.intersect_ray(sight).is_empty():
+			slide = -slide
+			sight.to = hidden + slide + Vector3.UP*1.6
+			if not space.intersect_ray(sight).is_empty():
+				continue
+		var watcher := Watcher.new(watchers.size())
+		watcher.position = hidden
+		watcher.hide()
+		add_child(watcher)
+		watchers.append(watcher)
+		_cover.append(hidden)
+		_steps.append(slide)
+		if watchers.size() == WATCHERS:
+			break
 
-func _surround(delta: float) -> void:
+func _reveal() -> void:
 	var time := outside - SILENCE
-	var center := _center()
-	paths.chase(center)
-	var fastest := 0.0
-	var source := Vector3.ZERO
-	for i in WATCHERS:
+	for i in watchers.size():
+		var delay := time - 0.42*i
+		if delay < 0:
+			break
 		var body := watchers[i]
-		var angle := TAU*i/WATCHERS + sin(time*0.52+i)*0.18
-		var goal := center + Vector3(sin(angle),0,-cos(angle))*(1.85 + i%3*0.52)
-		var offset := goal - body.position
-		var pace := (7.2 - i%3*0.6)*smoothstep(0.15*i,0.15*i+0.47,time)
-		if body.test_move(body.global_transform,offset):
-			var next := body.position if body.position.distance_squared_to(center) < 3.2 else paths.towards(body.position,center)
-			body.velocity = ((next-body.position)/delta).limit_length(pace)
-		else:
-			body.velocity = (offset*3.1).limit_length(pace)
-		body.move_and_slide()
-		var speed := body.get_real_velocity().length()
-		var gaze := player.position - body.position
-		var heading := gaze.lerp(body.velocity,smoothstep(0.5,3.0,speed))
-		body.rotation.y = lerp_angle(body.rotation.y,atan2(heading.x,heading.z),1.0 if time < 0.1 else minf(1,delta*9))
-		body.get_child(0).pose(time,speed,camera.global_position)
-		if speed > fastest:
-			fastest = speed
-			source = body.position
-	_footfall -= delta
-	_call -= delta
-	if _call <= 0:
-		sound.watcher(watchers[_step%WATCHERS].position + Vector3.UP*1.6,true)
-		_call = 4.7
+		if not body.visible:
+			body.show()
+			sound.watcher(body.position,false)
+		var amount := smoothstep(0.0,1.95,delay)
+		body.position = _cover[i] + _steps[i]*amount
+		var toward := camera.global_position - body.position
+		body.rotation.y = atan2(toward.x,toward.z)
+		body.pose(time,0.86*sin(amount*PI),camera.global_position)
+	if time >= _call and not watchers.is_empty():
+		sound.watcher(watchers[_step % watchers.size()].position + Vector3.UP*1.6,true)
 		_step += 2
-	if fastest > 1.0 and _footfall <= 0:
-		sound.watcher(source,false)
-		_footfall = 0.65/fastest
+		_call += 4.7

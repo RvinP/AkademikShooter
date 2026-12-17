@@ -370,7 +370,7 @@ func _gurney(x: float, z: float, occupied := false) -> void:
 
 func _annex(side: int) -> void:
 	var tint := AMBER if side < 0 else ICE
-	var title := "MIECZ KRĘGOWY" if side < 0 else "PISTOLETY"
+	var title := "MIECZ UBOJOWY" if side < 0 else "PISTOLETY"
 	var direction := "←   " + title if side < 0 else title + "   →"
 	_sign(Vector3(side * 6, 2.18, -1.88), direction, tint, 0, 4.88)
 	_sign(Vector3(side * 1.48, 3.14, 5.9), "←   MIECZ" if side < 0 else "PISTOLETY   →", tint, 0, 2.92)
@@ -381,7 +381,7 @@ func _annex(side: int) -> void:
 		_partition(gate, 0, 0.32, 5.8, true)
 		for edge in [-1, 1]:
 			_partition(gate, edge * 2.44, 0.32, 1.08)
-		_sign(Vector3(gate - side * 0.16, 3.39, 0), "PALOWNIK" if x == 32 else ("A   /   OBSERWACJA" if side < 0 else "B   /   IZOLATKI"), tint, -side * PI / 2, 4.65)
+		_sign(Vector3(gate - side * 0.16, 3.39, 0), "GWOŹDZIARKA" if x == 32 else ("A   /   OBSERWACJA" if side < 0 else "B   /   IZOLATKI"), tint, -side * PI / 2, 4.65)
 		_sign(Vector3(gate + side * 0.16, 3.39, 0), "↑   HOL GŁÓWNY", EXIT, side * PI / 2, 4.2)
 	for edge: int in [-1, 1]:
 		for offset: float in [33.78, 38.22]:

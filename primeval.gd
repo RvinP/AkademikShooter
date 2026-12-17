@@ -5,9 +5,10 @@ const SUN := Vector3(-0.34, 0.285, -1.0)
 const EDGE := 80
 const EXTENT := 112
 const ROW := EXTENT * 2 + 1
-const GIANTS := [Vector2(-23, -19), Vector2(11, -32), Vector2(33, 9)]
+const Elders = preload("res://forest_elders.gd")
 const WAKE := Vector2(0, 5)
 
+var trunks := PackedVector4Array()
 var _shade := PackedFloat32Array()
 var _rng := RandomNumberGenerator.new()
 var _land := FastNoiseLite.new()
@@ -48,7 +49,7 @@ func _dawn() -> void:
 	env.fog_light_color = Color("788d93")
 	env.fog_light_energy = 0.71
 	env.fog_sky_affect = 0.14
-	env.fog_density = 0.021
+	env.fog_density = 0.014
 	env.fog_height = 1.5
 	env.fog_height_density = 0.006
 	env.fog_sun_scatter = 0.09
@@ -178,9 +179,10 @@ func _reserved(p: Vector3, radius: float) -> bool:
 	var point := Vector2(p.x, p.z)
 	if point.length() < 9.0 + radius or _glade(p) < 3.0 + radius:
 		return true
-	for giant: Vector2 in GIANTS:
+	for base: Vector3 in Elders.POSITIONS:
+		var giant := Vector2(base.x,base.z)
 		var closest := Geometry2D.get_closest_point_to_segment(point, WAKE, giant)
-		if point.distance_to(closest) < 5.0 + radius:
+		if point.distance_to(closest) < 5.0 + radius + 0.065*point.length():
 			return true
 	return false
 
@@ -202,6 +204,12 @@ func _woodland() -> void:
 				for dx in [0, 16]:
 					for dz in [0, 16]:
 						_meadow(corner + Vector3(dx, 0, dz), tuft, fern)
+
+	var near: Array[Transform3D] = []
+	for p: Vector3 in [Vector3(-3.1,0,-5),Vector3(3.35,0,-4),Vector3(-6,0,1.5),Vector3(6,0,2.1),Vector3(-4.3,0,6.1),Vector3(4.5,0,6.3)]:
+		_trunk(p,0.64)
+		near.append(_place(p,Vector3(1.14,0.92,1.14)))
+	_batch(trees[1],near,108,true)
 
 func _grove(corner: Vector3, trees: Array) -> void:
 	var old: Array[Transform3D] = []
@@ -227,6 +235,7 @@ func _grove(corner: Vector3, trees: Array) -> void:
 	_batch(trees[1], young, 108, true)
 
 func _trunk(p: Vector3, radius: float) -> void:
+	trunks.append(Vector4(p.x,0,p.z,radius))
 	var body := StaticBody3D.new()
 	body.position = p + Vector3.UP * 3.0
 	var box := BoxShape3D.new()

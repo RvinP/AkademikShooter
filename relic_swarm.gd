@@ -4,8 +4,8 @@ const Props = preload("res://night_props.gd")
 const CHAIN_REACH := 4.5
 const CHAIN_LIMIT := 7
 
-func use(tool: int, origin: Vector3, direction: Vector3, sword_level: int) -> String:
-	var reach := Props.reach(tool, sword_level)
+func use(tool: int, origin: Vector3, direction: Vector3, sword_level: int, limit := INF) -> String:
+	var reach := minf(Props.reach(tool, sword_level),limit)
 	var ray := direction.normalized()
 	match tool:
 		Props.CLAWS, Props.SWORD:

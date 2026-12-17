@@ -1,6 +1,7 @@
 extends Node3D
 
-const POSITIONS := [Vector3(-23, 0, -19), Vector3(11, 0, -32), Vector3(33, 0, 9)]
+const POSITIONS := [Vector3(-56, 0, -64), Vector3(7, 0, -74), Vector3(70, 0, 20)]
+const SCALE := 2.45
 const SCULPTURE := preload("res://forest_elders.glb")
 
 class Elder:
@@ -16,6 +17,7 @@ class Elder:
 	func _init(root: Node3D, index: int) -> void:
 		base = root
 		base.position = POSITIONS[index]
+		base.scale = Vector3.ONE*SCALE
 		base.rotation.y = atan2(-base.position.x, 5.0 - base.position.z)
 		var prefix := String(root.name)
 		chest = root.get_node(prefix + "Chest")

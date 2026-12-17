@@ -276,9 +276,12 @@ func _shoot(tool: int, origin: Vector3, direction: Vector3) -> String:
 	pitch += kick
 	camera.rotation.x = pitch
 	trails.start = gear.shoot(tool,step_phase,elapsed)
-	var hit := "boss" if _strike_boss(tool,origin,direction) else ""
-	if not roof and hit.is_empty():
-		hit = swarm.use(tool,origin,direction,0)
+	var hit := ""
+	if not roof:
+		var limit := hunt.pistol_reach(origin,direction) if tool == Props.PISTOLS else INF
+		hit = swarm.use(tool,origin,direction,0,limit)
+	if (tool == Props.STAKE or hit.is_empty()) and _strike_boss(tool,origin,direction):
+		return "boss"
 	if hit.is_empty():
 		trails.miss(origin + direction*Props.reach(tool),player.collision_mask)
 	return hit
@@ -318,6 +321,9 @@ func _relocate(pose: Transform3D) -> void:
 	pitch = 0
 	_recoil = 0
 	camera.rotation.x = 0
+	click_slot = -1
+	pulse = false
+	swing = 0.0
 	evade_wait = 0
 	hurt = 0.9
 	bodies.visible = roof == null
