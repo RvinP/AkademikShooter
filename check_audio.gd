@@ -140,6 +140,7 @@ func _run() -> void:
 	var ambience := await _mix(capture)
 	_expect(ambience > 0.001 and ambience < 0.4, "Poziom tła w chmurach: %f" % ambience)
 	upper.free()
+	await _plaza(capture)
 	await _ocean(capture)
 	var forest := Sound.new()
 	root.add_child(forest)
@@ -185,6 +186,61 @@ func _run() -> void:
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
 	print("AUDIO: failed=%d level_us=%d warm_us=%d peak=%.3f ambience=%.3f" % [failures, level, warm, peak, ambience])
 	quit(int(failures > 0))
+
+func _plaza(capture: AudioEffectCapture) -> void:
+	var buses := AudioServer.bus_count
+	_expect(not Sound._bank.has("trumpet1"), "Trąby powstają dopiero na placu")
+	var game := preload("res://plaza.gd").new()
+	var audio := game.sound
+	audio._audible = true
+	root.add_child(game)
+	game.set_physics_process(false)
+	var players := audio._players
+	var heard := {}
+	var hazards := ["fissure", "shockwave", "firefall"]
+	for peal in range(1, 8):
+		var cue := "trumpet%d" % peal
+		_check_sample(cue)
+		audio.trumpet(peal)
+		var horn := players[cue]
+		var fingerprint := hash(horn.stream.data)
+		_expect(not heard.has(fingerprint), "Powtórzona trąba: %d" % peal)
+		heard[fingerprint] = true
+		var peak := await _mix(capture)
+		_expect(horn.playing and peak > 0.08 and peak < 1, "Trąba %d od początku ostrzeżenia: %f" % [peal, peak])
+		if peal == 1:
+			game._set_state("pause")
+			await _mix(capture)
+			_expect(await _mix(capture) < 0.001, "Pauza wycisza trąbę i wiatr")
+			game._set_state("play")
+			_expect(await _mix(capture) > 0.08, "Trąba wybrzmiewa po wznowieniu")
+		horn.stop()
+		audio.judgement(peal)
+		peak = await _mix(capture)
+		_expect(peak > 0.12 and peak < 1, "Uderzenie %d: %f" % [peal, peak])
+		for i in hazards.size():
+			var hazard: String = hazards[i]
+			var expected := peal == 7 or peal == i + 1 or peal == i + 4
+			_expect(players[hazard].playing == expected, "Rodzaj uderzenia %d: %s" % [peal, hazard])
+			players[hazard].stop()
+		_expect(players.deluge.playing == (peal == 7), "Zalanie tylko po siódmej trąbie")
+	for cue in hazards + ["deluge"]:
+		_check_sample(cue)
+	var flood := Sound._bank.deluge
+	var bytes := flood.data
+	var early := 0
+	var late := 0
+	for i in flood.mix_rate:
+		early += absi(bytes.decode_s16(2 * i))
+		late += absi(bytes.decode_s16(2 * (3 * flood.mix_rate + i)))
+	_expect(late > 3 * early, "Narastający szum ściany wody")
+	game._set_state("pause")
+	_expect(players.deluge.stream_paused, "Pauza zatrzymuje falę")
+	game._set_state("play")
+	audio.play("loss")
+	_expect(players.loss.playing and not players.deluge.playing and not players.wind.playing, "Klęska ucisza potop")
+	game.free()
+	_expect(AudioServer.bus_count == buses, "Opuszczenie placu zwalnia miks")
 
 func _ocean(capture: AudioEffectCapture) -> void:
 	var game := preload("res://ocean.gd").new()

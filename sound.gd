@@ -13,6 +13,7 @@ const SIEGE_DB := {
 	"wind": -18.0, "vent": -18.0
 }
 
+const JUDGEMENTS := ["fissure", "shockwave", "firefall"]
 const OCEAN_DB := {
 	"wind": -14.0, "vent": -17.0, "lapping": -10.0, "abyss": -4.0, "dive": -4.0,
 	"pulse": -6.0, "marksman": -7.0, "snare": -10.0, "impact": -7.0, "toll": -6.0, "slide": -12.0,
@@ -231,6 +232,34 @@ func _combat_mix(levels: Dictionary) -> void:
 	for cue in _players:
 		_players[cue].bus = _bus
 		_players[cue].volume_db = levels.get(cue, -5.0)
+
+func start_plaza() -> void:
+	if not _audible:
+		return
+	var samples := Samples.new(_rng)
+	for cue in JUDGEMENTS + ["deluge", "wind"]:
+		if not _bank.has(cue):
+			_bank[cue] = samples.synthesize(cue)
+		_player(cue, 1)
+	for peal in range(1, 8):
+		var cue := "trumpet%d" % peal
+		if not _bank.has(cue):
+			_bank[cue] = samples.trumpet(peal)
+		_player(cue, 1)
+	_rng.state = _pitch_state
+	_combat_mix({"wind": -17.0, "step": -10.0, "deluge": -1.5})
+	_players.wind.play()
+
+func trumpet(peal: int) -> void:
+	play("trumpet%d" % peal)
+
+func judgement(peal: int) -> void:
+	if peal == 7:
+		for cue in JUDGEMENTS:
+			play(cue)
+		play("deluge")
+	else:
+		play(JUDGEMENTS[(peal - 1) % JUDGEMENTS.size()])
 
 func start_ocean(deep: bool) -> void:
 	if not _audible:

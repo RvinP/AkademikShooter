@@ -109,6 +109,10 @@ func synthesize(cue: String) -> AudioStreamWAV:
 			_noise(data, 0.53, 1.35, 1.22, 130, 980, 0.19, 49)
 			_noise(data, 0.6, 1.06, 0.42, 1500, 4600, 0.09, 52)
 			_tone(data, 0.52, 1.14, 0.17, 104, 51, 0.21)
+		"fissure", "shockwave", "firefall":
+			return _judgement(cue)
+		"deluge":
+			return _deluge()
 		_:
 			return _siege(cue)
 	return _wav(data, RATE)
@@ -354,6 +358,106 @@ func _siege(cue: String) -> AudioStreamWAV:
 			_noise(data, 0.025, 1.74, 3.8, 36, 327, 0.064, 14)
 			for at: float in [0.17, 0.25, 0.38, 0.65]:
 				_noise(data, at, 0.19, 0.34 - at * 0.4, 360, 4700)
+	return _normalized(data)
+
+func trumpet(peal: int) -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	data.resize(RATE * (7 if peal == 7 else 5))
+	match peal:
+		1:
+			_brass(data, 0, 3.38, 146.83)
+		2:
+			_brass(data, 0, 0.65, 110)
+			_brass(data, 0.91, 2.61, 155.56)
+		3:
+			_brass(data, 0, 0.34, 293.66)
+			_brass(data, 0.44, 0.34, 277.18)
+			_brass(data, 0.88, 2.46, 233.08)
+		4:
+			_brass(data, 0, 3.61, 87.31)
+			_brass(data, 1.13, 2.27, 207.65)
+		5:
+			_brass(data, 0, 0.84, 196)
+			_brass(data, 1.06, 0.23, 155.56)
+			_brass(data, 1.35, 0.23, 196)
+			_brass(data, 1.64, 1.98, 207.65)
+		6:
+			for i in 6:
+				_brass(data, 0.28 * i, 0.25, 233.08 if i % 2 == 0 else 329.63)
+			_brass(data, 1.79, 1.87, 164.81)
+		7:
+			_brass(data, 0, 5.48, 130.81)
+			_brass(data, 0.52, 4.67, 196)
+			_brass(data, 1.41, 3.69, 277.18)
+			_brass(data, 2.65, 2.93, 65.41)
+	for delay: float in [0.137, 0.41]:
+		var tap := roundi(RATE * delay)
+		var reflection := 0.0
+		for i in range(tap, data.size()):
+			reflection += 0.32 * (data[i - tap] - reflection)
+			data[i] += reflection * 0.29
+	for i in data.size():
+		data[i] = tanh(data[i] * 0.38)
+	return _normalized(data)
+
+func _brass(data: PackedFloat32Array, at: float, length: float, hz: float) -> void:
+	var start := roundi(at * RATE)
+	var count := roundi(length * RATE)
+	var phase := 0.0
+	var step := TAU * hz / RATE
+	_noise(data, at, 0.19, 0.67, 540, 4300, 0.014)
+	for i in count:
+		var attack := minf(1, i / (RATE * 0.056))
+		var release := minf(1, (count - i) / (RATE * 0.14))
+		var tremor := sin(i * TAU * 5.2 / RATE)
+		var pressure := attack * release * (0.68 + 0.28 * sin(PI * i / count) + 0.04 * tremor)
+		phase += step * (0.85 + 0.09 * attack + 0.06 * release + 0.005 * tremor)
+		var bell := sin(phase) / (1.0 - (0.79 + pressure * 0.18) * cos(phase))
+		var bass := sin(phase * 0.496) / (1.0 - 0.85 * cos(phase * 0.496))
+		data[start + i] += pressure * (bell + bass * 0.64 + sin(phase * 1.011) * 0.57)
+
+func _judgement(cue: String) -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	data.resize(2 * RATE)
+	_tone(data, 0, 0.91, 0.92, 116, 35)
+	_noise(data, 0, 1.72, 3.1, 36, 380, 0.009)
+	match cue:
+		"fissure":
+			_noise(data, 0, 0.19, 1.7, 620, 7400)
+			for i in 11:
+				var at := i * i * 0.008
+				var hz := _rng.randf_range(840, 2670)
+				_tone(data, at, 0.66, 0.21, hz, hz * 0.96)
+				_noise(data, at, 0.14, 0.93, 380, 4900)
+		"shockwave":
+			_tone(data, 0, 1.49, 0.83, 221, 38)
+			_tone(data, 0.038, 1.76, 0.65, 98, 30)
+			_noise(data, 0, 1.34, 2.1, 140, 1800, 0.061, 12)
+		"firefall":
+			_noise(data, 0, 1.87, 1.57, 410, 4100, 0.013, 22)
+			for i in 8:
+				var at := i * 0.107
+				_tone(data, at, 0.41, 0.27, 1420 - i * 87, 120)
+				_noise(data, at, 0.62, 1.7, 130, 1360)
+	return _normalized(data)
+
+func _deluge() -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	data.resize(4 * RATE)
+	var rumble := 0.0
+	var foam := 0.0
+	for i in data.size():
+		var t := float(i) / data.size()
+		var white := _rng.randf_range(-1, 1)
+		rumble += 0.073 * (white - rumble)
+		foam += (0.14 + 0.71 * t) * (white - foam)
+		var crest := t * minf(1, (1 - t) * 21)
+		var wash := 0.49 + 0.09 * sin(29 * t) + 0.06 * sin(79 * t)
+		data[i] = crest * (rumble * 2.1 + (foam - rumble) * wash)
+	for i in 24:
+		var at := _rng.randf_range(2.2, 3.81)
+		var hz := _rng.randf_range(160, 780)
+		_tone(data, at, 0.13, 0.13, hz, hz * 1.55)
 	return _normalized(data)
 
 func beast(index: int, strike: bool) -> AudioStreamWAV:
