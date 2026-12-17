@@ -97,7 +97,7 @@ func advance(delta: float, eye: Vector3) -> void:
 	if first:
 		warning.emit()
 
-func shoot(origin: Vector3, direction: Vector3) -> bool:
+func shoot(origin: Vector3, direction: Vector3, lethal := false) -> bool:
 	if not vulnerable:
 		return false
 	var local := _heart.global_transform.affine_inverse()
@@ -105,7 +105,7 @@ func shoot(origin: Vector3, direction: Vector3) -> bool:
 	var offset := local * origin
 	if offset.dot(ray) >= 0.0 or offset.cross(ray).length_squared() > 1.0:
 		return false
-	health -= 1
+	health = 0 if lethal else health - 1
 	_recoil = 1.0
 	vulnerable = false
 	_heart.hide()

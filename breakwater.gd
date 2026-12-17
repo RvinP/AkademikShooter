@@ -85,14 +85,14 @@ func _swing() -> void:
 		angle *= 1.0 - smoothstep(0.81, 1.0, danger)
 	_lash.basis = _bearing * Basis(Vector3.RIGHT, angle)
 
-func shoot(origin: Vector3, direction: Vector3) -> bool:
+func shoot(origin: Vector3, direction: Vector3, lethal := false) -> bool:
 	if not vulnerable or not direction.is_normalized():
 		return false
 	if _lash.visible:
 		var local := _lash.global_transform.affine_inverse()
 		if not _blocker.intersect_ray(local * origin, local.basis * direction).is_empty():
 			return false
-	if not _monster.pierce(origin, direction):
+	if not _monster.pierce(origin, direction, lethal):
 		return false
 	_recoil = 1.0
 	health = _monster.eyes.size()

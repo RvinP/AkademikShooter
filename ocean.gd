@@ -27,6 +27,7 @@ var air := 100.0
 var patch := 0.0
 var inventory: Array[int] = [0]
 var weapon := 0
+var smite := false
 var reload_left := 0.0
 var reload_span := 0.0
 var checkpoint_time := 0.0
@@ -116,6 +117,7 @@ func _set_state(next: String) -> void:
 
 func _restart() -> void:
 	var next = load(scene_file_path).instantiate()
+	next.smite = smite
 	if state == "lost":
 		next.encounter = encounter
 		next.checkpoint_time = checkpoint_time
@@ -132,6 +134,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if testing and event.keycode == KEY_I:
 		immortal = not immortal
+	elif testing and event.keycode == KEY_B:
+		smite = not smite
 	elif event.physical_keycode == KEY_Q and evade_queued and _direction() == Vector3.ZERO:
 		evade_direction = Vector3.RIGHT if player.position.x <= 0 else Vector3.LEFT
 	else:
@@ -234,7 +238,7 @@ func _fire() -> void:
 	sound.play(SHOTS[weapon])
 	if weapon == 0:
 		sound.play("snare")
-	if not gear.fire_at(weapon,stage,camera,trails,step_phase,elapsed):
+	if not gear.fire_at(weapon,stage,camera,trails,step_phase,elapsed,smite):
 		return
 	hit_time = 0.24
 	sound.play("impact")

@@ -48,9 +48,10 @@ func _play() -> void:
 		_center("%s   ruch      Mysz   celowanie      %s      Esc   pauza" % [Keys.movement(),dodge],670,17)
 	_loadout()
 	if game.testing:
-		_panel(Rect2(26,24,278,38))
-		var status := "wł." if game.immortal else "wył."
-		_text("TEST   /   I   Nieśmiertelność: "+status,42,49,15,MINT if game.immortal else DIM,true)
+		_panel(Rect2(26,24,284,64))
+		_text("TEST",42,49,15,GOLD,true)
+		_text("I    Nieśmiertelność: "+("wł." if game.immortal else "wył."),100,49,15,MINT if game.immortal else DIM,true)
+		_text("B   Superstrzał: "+("wł." if game.smite else "wył."),100,75,15,GOLD if game.smite else DIM,true)
 
 func _channel() -> void:
 	var route = game.route
@@ -188,6 +189,8 @@ func _result() -> void:
 	_panel(Rect2(0,0,1280,720),Color(0.01,0.03,0.04,0.74))
 	if game.state == "pause":
 		_center("Wielki Potop",141,56,GOLD)
+		if game.testing:
+			_center("TEST    /    B   Superstrzał: jedno trafienie w słaby punkt zabija bestię.",65,18,GOLD)
 		if game.crossing:
 			_center("Płyń do błękitnego światła. Przy złotych lampach znajdziesz zapasy.",209,21,MINT)
 		else:

@@ -66,10 +66,10 @@ func advance(delta: float, eye: Vector3) -> void:
 		hint = "Unik w bok lub w pionie!"
 	_lunge()
 
-func shoot(origin: Vector3, direction: Vector3) -> bool:
+func shoot(origin: Vector3, direction: Vector3, lethal := false) -> bool:
 	if not vulnerable or not _body.hits_pupil(origin, direction):
 		return false
-	health -= 1
+	health = 0 if lethal else health - 1
 	vulnerable = false
 	_flinch = 1.45
 	_body.blink()

@@ -92,20 +92,20 @@ func hold(slot: int, phase: float, t: float, time: float) -> void:
 		Props.HARPOON:
 			_flash(tool,Vector3(0,84,-378),age)
 
-func fire_at(kind: int, stage: Node3D, camera: Camera3D, trails: Node3D, phase: float, time: float) -> bool:
+func fire_at(kind: int, stage: Node3D, camera: Camera3D, trails: Node3D, phase: float, time: float, lethal := false) -> bool:
 	var eye := camera.global_position
 	var ray := -camera.global_basis.z
 	var distance := eye.distance_to(stage.aim)
 	trails.begin(WEAPONS[kind].trail,camera,0)
 	halo.get_child(0).light_color = WEAPONS[kind].light
 	trails.start = shoot(kind_slot(kind),phase,time)
-	var center: bool = stage.shoot(eye,ray)
+	var center: bool = stage.shoot(eye,ray,lethal)
 	var hit := center
 	var end := eye+ray*(distance if center else 180.0)
 	if center:
 		trails.impact(-1,"boss",end,ray,false)
 	if kind == SCATTER:
-		hit = _fan(trails,stage,eye,ray,distance,center)
+		hit = _fan(trails,stage,eye,ray,distance,center,lethal)
 	elif kind == LANCE:
 		_tow(trails,end,center)
 	if not center:
@@ -113,13 +113,13 @@ func fire_at(kind: int, stage: Node3D, camera: Camera3D, trails: Node3D, phase: 
 	trails.finish()
 	return hit
 
-func _fan(trails: Node3D, stage: Node3D, eye: Vector3, ray: Vector3, distance: float, hit: bool) -> bool:
+func _fan(trails: Node3D, stage: Node3D, eye: Vector3, ray: Vector3, distance: float, hit: bool, lethal: bool) -> bool:
 	var up: Vector3 = trails.frame.basis.y
 	for i in range(-FAN,FAN+1):
 		if i == 0:
 			continue
 		var line := ray.rotated(up,-i*SPACING)
-		var struck: bool = not hit and stage.shoot(eye,line)
+		var struck: bool = not hit and stage.shoot(eye,line,lethal)
 		var tip := eye+line*(distance if struck else 180.0)
 		if struck:
 			hit = true

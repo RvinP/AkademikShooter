@@ -59,7 +59,7 @@ func pose(t: float, viewer: Vector3, danger: float, recoil: float, sink: float) 
 	_tissue.material.set_shader_parameter("wound", recoil)
 	_iris.set_shader_parameter("flare", 0.16 + 0.58 * danger + 0.1 * sin(2.7 * t))
 
-func pierce(origin: Vector3, direction: Vector3) -> bool:
+func pierce(origin: Vector3, direction: Vector3, lethal: bool) -> bool:
 	for eye in eyes:
 		var local := eye.global_transform.affine_inverse()
 		var hit := _lens.intersect_ray(local * origin, (local.basis * direction).normalized())
@@ -68,8 +68,13 @@ func pierce(origin: Vector3, direction: Vector3) -> bool:
 		var contact: Vector3 = hit.position
 		if not _sockets.intersect_segment(to_local(origin), eye.transform * contact).is_empty():
 			return false
-		eye.material_override = _blind
-		eyes.erase(eye)
+		if lethal:
+			for remaining in eyes:
+				remaining.material_override = _blind
+			eyes.clear()
+		else:
+			eye.material_override = _blind
+			eyes.erase(eye)
 		return true
 	return false
 

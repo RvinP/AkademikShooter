@@ -91,14 +91,14 @@ func advance(delta: float, eye: Vector3) -> void:
 	if starting:
 		warning.emit()
 
-func shoot(origin: Vector3, direction: Vector3) -> bool:
+func shoot(origin: Vector3, direction: Vector3, lethal := false) -> bool:
 	if not vulnerable:
 		return false
 	var offset := (aim - origin) / _heart.scale
 	var ray := (direction / _heart.scale).normalized()
 	if offset.dot(ray) <= 0.0 or offset.cross(ray).length_squared() > 1.0:
 		return false
-	health -= 1
+	health = 0 if lethal else health - 1
 	vulnerable = false
 	_heart.hide()
 	_flinch = 0.36

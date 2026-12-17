@@ -5,6 +5,7 @@ const Keys = preload("res://bindings.gd")
 var frames := OS.get_cmdline_user_args().has("--frames")
 var saved_frames := 0
 var skip_loot := OS.get_cmdline_user_args().has("--skip-loot")
+var smite := OS.get_cmdline_user_args().has("--smite")
 var cooldowns: Array[float] = [0.0,0.0,0.0,0.0]
 
 func _frame(label: String) -> void:
@@ -30,7 +31,9 @@ func _run() -> void:
 	if not await _enter(KEY_5):
 		quit(1)
 		return
-	_expect(game.testing and not game.immortal and not game.deep,"Start na falach bez ochrony")
+	_expect(game.testing and not game.immortal and not game.smite and not game.deep,"Start na falach bez ochrony i superstrzału")
+	if smite:
+		await _enable_smite()
 	_press(KEY_4)
 	_expect(game.weapon == 0 and game.inventory == [0],"Nie można wybrać niezdobytej lancy")
 	await _miss()
@@ -50,13 +53,50 @@ func _run() -> void:
 	_expect(game.state == "won" and game.life > 0 and not game.immortal,"Zwycięstwo dopiero po odkryciu dna")
 	if await _enter(KEY_ENTER):
 		_expect(not game.deep and game.encounter == 0 and game.life == 100 and game.stage.health == game.stage.maximum and game.inventory == [0] and game.weapon == 0,"Powtórka po zwycięstwie od pierwszej walki z samym harpunem")
+		if smite:
+			await _look(game.stage.aim,1.0/60)
+			_click()
+			await physics_frame
+			_expect(game.smite and game.stage.health == 0 and game.transition > 0,"Po powtórzeniu oceanu jeden strzał pokonuje zdrowego Lewiatana")
 		_press(KEY_ESCAPE)
 		if await _enter(KEY_M):
 			_expect(game.state == "title","Wyjście z oceanu do menu")
+			if smite:
+				await _disabled_smite()
 	if frames:
-		_expect(saved_frames == (20 if skip_loot else 28),"Niepełny zapis trasy: %d klatek" % saved_frames)
+		var expected := (20 if skip_loot else 28) + (2 if smite else 0)
+		_expect(saved_frames == expected,"Niepełny zapis trasy: %d klatek" % saved_frames)
 	print("OCEAN: failed=",failures)
 	quit(int(failures != 0))
+
+func _enable_smite() -> void:
+	await _look(game.stage.aim,0.12)
+	_frame("smite-off")
+	_press(KEY_B)
+	await _hold(0.1)
+	_frame("smite-on")
+	_expect(game.smite and not game.immortal and game.reload_left == 0,"B włącza superstrzał bez ochrony i bez oddania strzału")
+	_press(KEY_ESCAPE)
+	_press(KEY_B)
+	_click()
+	await _hold(0.1)
+	_expect(game.state == "pause" and game.smite and game.reload_left == 0,"Pauza blokuje B i strzelanie")
+	_press(KEY_ESCAPE)
+	await physics_frame
+	_expect(game.stage.health == game.stage.maximum and game.reload_left == 0,"Po pauzie nie pada zaległy strzał")
+
+func _disabled_smite() -> void:
+	_press(KEY_T)
+	if await _enter(KEY_5):
+		_expect(game.testing and not game.smite,"Powrót przez menu wyłącza superstrzał")
+	change_scene_to_file("res://ocean.tscn")
+	await scene_changed
+	game = current_scene
+	_press(KEY_B)
+	await _look(game.stage.aim,1.0/60)
+	_click()
+	await physics_frame
+	_expect(not game.testing and not game.smite and game.stage.health == game.stage.maximum-1,"Poza testem B nie zmienia obrażeń harpuna")
 
 func _miss() -> void:
 	for tick in 360:
@@ -87,7 +127,7 @@ func _retry(encounter: int) -> bool:
 	else:
 		_press(KEY_I)
 		await _hold(7.5)
-		_expect(game.immortal and game.life == 100 and not game.leaking,"Ochrona zatrzymuje obrażenia i wyciek")
+		_expect(game.immortal and game.life == 100 and not game.leaking and game.smite == smite,"Ochrona zatrzymuje obrażenia i wyciek bez zmiany superstrzału")
 		_press(KEY_I)
 		if encounter == 1:
 			await _repair()
@@ -216,6 +256,14 @@ func _fight(encounter: int) -> bool:
 	_expect(game.weapon == kind and game.inventory == range(kind+1),"Broń z wraku gotowa na kolejną walkę")
 	await _look(game.stage.aim,0.15)
 	_frame("%d-open" % (encounter+1))
+	if smite:
+		_expect(game.smite and not game.immortal,"Superstrzał pozostaje aktywny w starciu %d" % (encounter+1))
+		if encounter == 2:
+			_click()
+			await physics_frame
+			_expect(not game.stage.vulnerable and game.reload_left > 0 and game.stage.health == game.stage.maximum,"Superstrzał nie przebija zamkniętego pyska")
+		_press(KEY_B)
+		_expect(not game.smite,"Drugie B wyłącza superstrzał")
 	if skip_loot and encounter in [3,4]:
 		var side := KEY_D if encounter == 3 else KEY_A
 		await _look(game.camera.global_position + Vector3.FORWARD,1.0/60)
@@ -241,11 +289,17 @@ func _fight(encounter: int) -> bool:
 		if (not dodges and not game.leaking) or not game.stage.vulnerable or game.reload_left > 0:
 			continue
 		var health: int = game.stage.health
-		await _look(game.stage.aim,1.0/60)
+		var target: Vector3 = game.stage.aim
+		if smite and hits == 1 and kind == 1:
+			target.x += 12
+		await _look(target,1.0/60)
 		_click()
 		await physics_frame
 		if game.stage.health < health:
 			hits += 1
+			if smite and hits == 2:
+				_expect(health > 1 and game.stage.health == 0 and not game.stage.vulnerable and game.transition > 0,"Superstrzał zatapia bestię w starciu %d" % (encounter+1))
+				break
 			_expect(game.stage.health == health-1,"Jeden strzał, jedno trafienie")
 			if hits == 1:
 				cooldowns[kind] = game.reload_left
@@ -260,6 +314,9 @@ func _fight(encounter: int) -> bool:
 			if hits == 1:
 				_press(KEY_1+kind)
 				_expect(game.weapon == kind,"Zmiana broni klawiszem cyfry")
+				if smite:
+					_press(KEY_B)
+					_expect(game.smite and not game.immortal and game.reload_left > 0,"Superstrzał nie omija przeładowania ani nie włącza ochrony")
 	print("OCEAN: fight=%d weapon=%d hits=%d dodges=%d life=%d" % [encounter+1,kind,hits,dodges,game.life])
 	if game.stage.health > 0 or hits < 2 or not dodges or game.immortal or game.state != "play":
 		_expect(false,"Zwycięstwo bez nieśmiertelności w starciu %d" % (encounter+1))
