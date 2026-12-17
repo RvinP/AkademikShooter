@@ -30,7 +30,7 @@ func _select_plaza() -> bool:
 
 func _plagues() -> bool:
 	var times := [1.09,0.89,1.31,1.26,1.09,0.99,1.49]
-	for trial in 10:
+	for trial in 11:
 		var number := mini(trial+1,7)
 		var boss = game.queen
 		var point: Vector3 = game.player.position
@@ -48,15 +48,21 @@ func _plagues() -> bool:
 		await _hold(1.0)
 		_expect(game.plague_age == start and game.life == 100,"Pauza wstrzymuje plagę: "+title)
 		_press(KEY_ENTER)
-		var jump := trial == 7 or trial == 9
+		var jump := trial == 7 or trial >= 9
 		if trial >= 8:
 			_event(KEY_S,true)
 			await _hold(0.38 if trial == 8 else 1.31)
 			_event(KEY_S,false)
 		if jump:
-			await _hold((1.27 if trial == 7 else 1.55)-game.plague_age)
+			var jump_at := 1.27 if trial == 7 else 1.55
+			if trial == 10:
+				jump_at = 1.75
+			await _hold(jump_at-game.plague_age)
 			var warning: float = game.plague.time_to_impact(game.player.position,game.plague_age)
-			_expect(warning > 0.2 and warning < 0.32,"Ostrzeżenie o skoku podąża za graczem")
+			if trial == 10:
+				_expect(not game.player.is_on_floor() and warning > 0 and warning < 0.1,"Ostatnia chwila na skok po zapadnięciu płyty")
+			else:
+				_expect(warning > 0.2 and warning < 0.32,"Ostrzeżenie o skoku podąża za graczem")
 			_press(KEY_SPACE)
 		elif trial < 7:
 			await _look(boss.to_global(boss.BODY)-Vector3.UP,times[trial]-start)

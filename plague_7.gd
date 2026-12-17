@@ -67,6 +67,8 @@ func advance(game, _before: float, age: float) -> void:
 			if not jumping and absf(foot.x) < 3.8 and foot.z <= (STEPS-10.5)*SPACING:
 				game._hurt(46)
 	while _next < STEPS and age >= _arrival(_next):
+		if game.player.is_on_floor():
+			game.jump_grace_until = game.elapsed + 0.16
 		var z := (_next-10)*SPACING
 		game.scar(Vector3(0.8*sin(2.4*_next),0,z),6.8)
 		_next += 1

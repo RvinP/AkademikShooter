@@ -22,6 +22,7 @@ var step_phase := 0.0
 var jump_held := false
 var jump_speed := 7.1
 var jump_buffer := 0.0
+var jump_grace_until := 0.0
 var last_jump_at := -1.0
 var evade_queued := false
 var evade_direction := Vector3.ZERO
@@ -139,7 +140,7 @@ func _move(delta: float) -> void:
 	var direction := _direction()
 	var speed := 10.2 if Input.is_key_pressed(KEY_SHIFT) else 6.4
 	var ground := player.is_on_floor() or (elapsed == 0 and player.position.y <= 0)
-	var jump := ground and (jump_held or jump_buffer > 0)
+	var jump := (ground or elapsed < jump_grace_until) and (jump_held or jump_buffer > 0)
 	var motion := Vector3(player.velocity.x,0,player.velocity.z)
 	if ground and not jump:
 		motion = direction * speed
@@ -154,6 +155,7 @@ func _move(delta: float) -> void:
 	jump_buffer = maxf(0,jump_buffer-delta)
 	if jump:
 		last_jump_at = elapsed
+		jump_grace_until = 0.0
 		jump_buffer = 0
 		sound.play("step")
 	if evade_queued:
