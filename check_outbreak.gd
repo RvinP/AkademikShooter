@@ -10,6 +10,7 @@ var routes: Routes
 var boss: Boss
 var player: Vector3
 var hits := 0
+var wounds: Array[int] = []
 var cues: Array[String] = []
 var breaches := 0
 var failures := 0
@@ -39,11 +40,14 @@ func _start(wave: int, spawn: Vector3) -> void:
 	if boss:
 		boss.free()
 	hits = 0
+	wounds.clear()
 	cues.clear()
 	breaches = 0
 	boss = Boss.new()
 	root.add_child(boss)
-	boss.damage.connect(func(_amount: int): hits += 1)
+	boss.damage.connect(func(amount: int):
+		hits += 1
+		wounds.append(amount))
 	boss.attack.connect(func(cue: String): cues.append(cue))
 	boss.breach.connect(func(panel: StaticBody3D):
 		_expect(panel in dorm.panels, "Wyłom tylko w zachowanej ścianie")
@@ -95,6 +99,7 @@ func _worm() -> void:
 	_tick(34)
 	_expect(breaches == 1 and dorm.panels.is_empty() and boss.target().is_finite(), "Wyłom przed odsłonięciem głowy")
 	_expect(routes.clear(closed + Vector3.FORWARD, closed + Vector3.BACK), "Trasa otwarta w miejscu wyłomu")
+	_expect(boss.target().z > closed.z, "Głowa przebiła się do środka, a nie tylko otworzyła ścianę")
 	var previous := boss.target()
 	for frame in 300:
 		_tick(1)
@@ -113,6 +118,84 @@ func _worm() -> void:
 	_open(dorm.panels.front())
 	_tick(27)
 	_expect(breaches == 1 and dorm.panels.is_empty() and boss.target().is_finite(), "Zmiana wyłomu po użyciu runy podczas skoku")
+
+func _corral(trapped: bool) -> void:
+	player = Vector3(-2, 0, -34)
+	_start(2, player)
+	_tick(34)
+	var worm := boss._worm
+	var exit := player + Vector3.RIGHT * 5.0
+	var approach := boss.target()
+	var offset := 0.0
+	for i in 100:
+		player = player.move_toward(exit, 4.5 * DT)
+		_tick(1)
+		var nearest := Geometry3D.get_closest_point_to_segment(boss.target(), approach, player + Vector3.UP)
+		offset = maxf(offset, nearest.distance_to(boss.target()))
+		if worm.charge > 0.01:
+			break
+	_expect(offset > 2.3 and boss.target().x > player.x + 1.5, "Robak wyprzedza bieg w prawo i zachodzi z boku")
+	_expect(worm.charge > 0 and not hits and cues.is_empty(), "Szczęki ostrzegają przed uderzeniem")
+	var origin := boss.target()
+	var jaw := boss._form._limbs.front() as Node3D
+	var angle := jaw.rotation.x
+	await physics_frame
+	_expect(angle == jaw.rotation.x and boss.target() == origin, "Pauza zatrzymuje zasadzkę")
+	var tail := worm.spine[10]
+	var trap := Vector3(tail.x, 0, tail.z)
+	var escape := player + trap.direction_to(player) * 4.1
+	var goal := trap if trapped else escape
+	_expect(routes.clear(player + Vector3.UP, goal + Vector3.UP), "Droga odskoku prowadzi przez odkryte podwórze")
+	for i in 56:
+		player = player.move_toward(goal, 8.5 * DT)
+		_tick(1)
+		if i == 16:
+			_expect(not hits and jaw.rotation.x < angle - 0.42 and worm.barbs > 0.61, "Kolce i szczęki ostrzegają przed obrażeniami")
+	if trapped:
+		_expect(wounds == [10] and player.distance_to(origin) > 2.1, "Rozżarzone kolce odcinają odwrót z dala od paszczy")
+	else:
+		_expect(not hits, "Unik w otwartą stronę chroni przed paszczą i kolcami")
+	_expect(cues == ["stomp"], "Tylko jeden wypad na zasadzkę")
+	var cycle := Boss.Worm.WINDUP + Boss.Worm.STRIKE + Boss.Worm.RECOVER
+	_tick(ceili(cycle / DT) - 56)
+	_expect(is_zero_approx(worm.barbs), "Kolce gasną po wypadzie")
+	for i in 130:
+		_tick(1)
+		if cues.size() > 1:
+			break
+	_expect(cues.size() == 2, "Po wycofaniu robak zastawia kolejną pułapkę")
+
+func _corner() -> void:
+	player = Vector3(3.84, 0, -8)
+	var worm := Boss.Worm.new(routes, Vector3(2.7, 1, -8))
+	var harm := 0
+	for i in 152:
+		var old := worm.head
+		harm = worm.advance(DT, player, i * DT)
+		_expect(routes.clear(old, worm.head), "Zasadzka nie przenika przez narożnik")
+		if harm:
+			break
+	_expect(harm == 16 and routes.clear(worm.head, player + Vector3.UP), "Najpierw okrąża ścianę, potem gryzie")
+
+func _balcony() -> void:
+	var arena := Node3D.new()
+	root.add_child(arena)
+	var floor_shape := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(4, 0.2, 36)
+	floor_shape.shape = slab
+	floor_shape.position = Vector3(35, 4.7, 43)
+	arena.add_child(floor_shape)
+	var balcony := Routes.new(arena, Dorm.BOUNDS)
+	var worm := Boss.Worm.new(balcony, Vector3(36, 1, 21))
+	var upstairs := Vector3(35.6, 4.8, 32)
+	var harm := 0
+	for i in 130:
+		var old := worm.head
+		harm += worm.advance(DT, upstairs, i * DT)
+		_expect(balcony.clear(old, worm.head), "Robak korzysta z otworu zamiast przenikać przez strop")
+	_expect(harm == 16, "Paszcza dosięga nieruchomego celu na piętrze")
+	arena.free()
 
 func _plague() -> void:
 	var beside := Vector3(2.4, 0, -8)
@@ -144,6 +227,10 @@ func _run() -> void:
 	_build()
 	await _acid()
 	_worm()
+	await _corral(true)
+	await _corral(false)
+	_corner()
+	_balcony()
 	await _plague()
 	print("CHECK_OUTBREAK: failed=", failures)
 	quit(int(failures != 0))
