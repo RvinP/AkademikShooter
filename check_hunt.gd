@@ -45,8 +45,26 @@ func _run() -> void:
 	await _hold(7.5)
 	_expect(game.hunting and game.life < 100,"Bierny gracz zostaje zaatakowany również pod ziemią")
 	await _banks()
+	await _cover()
 	print("CHECK_HUNT: failed=",failures)
 	quit(int(failures != 0))
+
+func _cover() -> void:
+	change_scene_to_file("res://prologue.tscn")
+	await scene_changed
+	game = current_scene
+	await _hold(8.2)
+	_press(KEY_SPACE)
+	_expect(game.camera.environment == null and game.camera.fov == 77 and game.outside == 0,"Pominięcie zbliżenia przywraca widok lasu i sterowanie")
+	game.player.position = Vector3(32.4,0,-172)
+	await _hold(2.15)
+	_expect(game.life == 84,"Głaz Nosiciela sięga gracza u jego stóp")
+	change_scene_to_file("res://descent.tscn")
+	await scene_changed
+	game = current_scene
+	game.player.position = Vector3(28,0,-2440)
+	await _hold(2.15)
+	_expect(game.life == 100 and game.threats.attacker == game.threats.IDLE,"Skała przy wyjściu osłania przed rojem")
 
 func _banks() -> void:
 	for i in 2:
@@ -104,6 +122,12 @@ func _retaliation() -> void:
 	await _hold(0.36)
 	_expect(not game.hunting,"Pudło nie zwołuje watahy")
 	var hunter = game.watchers[0]
+	hunter.position = game.player.position+Vector3.FORWARD*3.0
+	game.camera.look_at(hunter.position + Vector3.UP*0.36)
+	var shot := preload("res://trail_shot.gd").new(game.camera,8.0,0.0)
+	game.collect_targets(shot)
+	_expect(shot.hit.is_valid() and shot.point.y < game.player.position.y+0.56,"Pocisk może dosięgnąć odsłoniętej goleni łowcy")
+	game.camera.rotation = Vector3.ZERO
 	_click()
 	await _hold(0.1)
 	hunter.position = game.player.position+Vector3.FORWARD*1.55

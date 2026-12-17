@@ -29,6 +29,7 @@ var _scuff: AudioStreamPlayer3D
 var _pipe: AudioStreamPlayer3D
 var _trail: AudioStreamPlayer3D
 var _echo: AudioStreamPlayer3D
+var _warning: AudioStreamPlayer3D
 var _trail_in := 0.0
 var _village_turn := 0
 var _distant: AudioStreamPlayer
@@ -104,6 +105,12 @@ func forest() -> void:
 	_trail.unit_size = 45
 	_echo = _emitter(185, -5)
 	_echo.unit_size = 36
+	_warning = _emitter(185, -5)
+	_warning.unit_size = 36
+
+func warn(cue: String, origin: Vector3) -> void:
+	if _audible:
+		_emit(_warning,cue,origin)
 
 func echo(cue: String, origin: Vector3) -> void:
 	if _audible:

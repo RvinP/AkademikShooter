@@ -124,11 +124,16 @@ func _choose(game, foot: Vector3) -> void:
 	elif _wait > 0:
 		return
 	elif shore or foot.distance_squared_to(Trail.Mouth.EXIT) < 54*54:
+		source = Trail.LAKES[0]+Vector3.UP if shore else Trail.Mouth.EXIT+Vector3.UP*2.7
+		_ray.exclude = []
+		_ray.from = source
+		if _sheltered(foot):
+			_wait = 0.25
+			return
 		attacker = FLOCK
 		nameplate = "Rój"
 		cue = "bough"
-		source = Trail.LAKES[0]+Vector3.UP if shore else Trail.Mouth.EXIT+Vector3.UP*2.7
-		echo.flock.flush(source,foot+Vector3.UP*1.35,WARNING)
+		echo.flock.flush(source,_ray.to,WARNING)
 	elif foot.distance_squared_to(Trail.LAKES[1]) < 68*68 and game.choir.visible:
 		attacker = CHOIR
 		nameplate = "Chór"
@@ -141,12 +146,17 @@ func _choose(game, foot: Vector3) -> void:
 		_last = attacker
 		nameplate = Echo.NAMES[attacker]
 		source = _head(game)
+		_ray.exclude = [_feet[attacker].get_rid()]
 	_age = 0.0
 	_mark.position = Vector3(foot.x,0.16,foot.z)
 	_mark.show()
 	_pulse.scale = Vector3.ONE*0.1
-	game.sound.echo(cue,source)
-	game._notice(nameplate+"   /   Q   Unik")
+	game.sound.warn(cue,source)
+	game.warn(nameplate)
+
+func _sheltered(foot: Vector3) -> bool:
+	_ray.to = foot+Vector3.UP*1.35
+	return not get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
 
 func _head(game) -> Vector3:
 	if attacker < ELDERS:
@@ -195,7 +205,8 @@ func advance(delta: float, game) -> void:
 	if t < 1:
 		return
 	game.sound.echo("impact",_mark.position)
-	foot.y = _mark.position.y
-	if foot.distance_squared_to(_mark.position) <= RADIUS*RADIUS:
-		game._hurt(16 if attacker >= 0 or attacker == SKY else 10)
+	var offset := foot-_mark.position
+	if offset.x*offset.x+offset.z*offset.z <= RADIUS*RADIUS:
+		if attacker != FLOCK or not _sheltered(foot):
+			game._hurt(16 if attacker >= 0 or attacker == SKY else 10)
 	_finish()

@@ -5,18 +5,25 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform float seed;
 uniform float clan;
+uniform float crop;
+
+void vertex() {
+	if (UV.x > 5.2 && UV.x < 7.0 && COLOR.a < crop) {
+		VERTEX = vec3(0.0);
+	}
+}
 
 void fragment() {
 	vec3 tint = OUTPUT_IS_SRGB ? sqrt(COLOR.rgb) : COLOR.rgb;
 	float rim = pow(1.0 - clamp(abs(dot(VIEW, NORMAL)), 0.0, 1.0), 3.0);
 	if (UV.x > 9.5) {
 		float relief;
-		ALBEDO = face(UV, tint, seed, clan, relief);
+		ALBEDO = face(UV, tint, seed, clan, crop, relief);
 		NORMAL = grain_normal(NORMAL, VERTEX, relief);
 		float bounce = max(0.0, dot(NORMAL, vec3(-0.54, 0.67, 0.51)));
-		EMISSION = ALBEDO * (vec3(0.29, 0.24, 0.20) * bounce + 0.061);
-		ROUGHNESS = 0.59;
-		SPECULAR = 0.27;
+		EMISSION = ALBEDO * (vec3(0.21, 0.19, 0.17) * bounce + 0.045);
+		ROUGHNESS = 0.49 + 0.16 * noise_at(UV * 12.0);
+		SPECULAR = 0.37;
 	} else if (UV.x > 7.0) {
 		vec3 glint;
 		ALBEDO = eye(UV, seed, glint);

@@ -19,7 +19,7 @@ void fragment() {
 	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	if (UV.x > 9.5) {
 		float relief;
-		ALBEDO = face(UV, tint, seed, clan, relief);
+		ALBEDO = face(UV, tint, seed, clan, 0.0, relief);
 		NORMAL = grain_normal(NORMAL, VERTEX, relief);
 		EMISSION = ALBEDO * (0.25 + 0.38 * rim);
 		ROUGHNESS = 0.63;

@@ -15,7 +15,7 @@ func _play() -> void:
 		game.kit.draw(self,game)
 		_compass()
 		if game.outside < 6:
-			_center("LPM   Atak        Q   Unik        Shift   Bieg        1–4   Broń",112,18)
+			_center("LPM   Atak        %s   Unik        Shift   Bieg        1–4   Broń" % game.Controls.label(KEY_Q),112,18)
 
 func _compass() -> void:
 	var foot: Vector3 = game.player.position
@@ -56,7 +56,7 @@ func _result() -> void:
 		return
 	_center("Pod ziemią" if game.underground else "Przed świtem",279,52)
 	_center("Idź za ogniem do bramy prób." if game.underground else "Za trzecim obozem szukaj jaskini.",342,21,MINT)
-	_center("WASD   Ruch        Shift   Bieg        Spacja   Skok        Q   Unik",401,18)
+	_center("%s   Ruch        Shift   Bieg        Spacja   Skok        %s   Unik" % [game.Controls.movement(),game.Controls.label(KEY_Q)],401,18)
 	_center("LPM   Atak        1–4   Broń        E   Reakcja na szlaku",439,18)
 	if game.testing:
 		_center("I   Nieśmiertelność: " + ("wł." if game.immortal else "wył."),489,18,GOLD)

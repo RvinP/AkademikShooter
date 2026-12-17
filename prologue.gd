@@ -1,5 +1,6 @@
 extends "res://runner.gd"
 
+const Controls = preload("res://bindings.gd")
 const Contact = preload("res://first_contact.gd")
 const OPEN := Contact.END
 var contact: Contact
@@ -138,11 +139,6 @@ func menu_action(key: Key) -> void:
 	else:
 		super(key)
 
-func _set_state(next: String) -> void:
-	super(next)
-	if contact:
-		contact.pause(next == "pause")
-
 func _unhandled_input(event: InputEvent) -> void:
 	if state != "play":
 		super(event)
@@ -202,6 +198,8 @@ func _physics_process(delta: float) -> void:
 func _leave_pod() -> void:
 	contact.queue_free()
 	contact = null
+	camera.environment = null
+	hud.tape.set_shader_parameter("trance",0.0)
 	elapsed = OPEN
 	outside = 0
 	pod.advance(OPEN)
@@ -231,6 +229,7 @@ func collect_targets(shot) -> void:
 		var chest := body.position + body.basis.z*0.14
 		shot.offer(chest + Vector3.UP*1.07,0.51,hit)
 		shot.offer(chest + Vector3.UP*1.6,0.31,hit)
+		shot.offer(body.position + Vector3.UP*0.48,0.35,hit)
 	threats.offer(shot)
 	echoes.camps.offer(shot)
 
@@ -251,7 +250,10 @@ func _alert() -> void:
 	_call = outside
 	for runner: Run in _runs.values():
 		runner.alert()
-	_notice("Łowcy atakują!   /   Q   Unik")
+	warn("Łowcy atakują!")
+
+func warn(label: String) -> void:
+	_notice(label+"   /   "+Controls.label(KEY_Q)+"   Unik")
 
 func _ambush_clear(center: Vector3) -> bool:
 	for body in watchers:

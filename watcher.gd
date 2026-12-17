@@ -76,12 +76,15 @@ func _init(index: int, weapon := SCOUT, clan := 0) -> void:
 	_left = LimbSet.new(_rig, "L", 1.0)
 	_armed = _left if weapon == SCOUT else _right
 	_rig.set_bone_pose_scale(_head, Vector3(1.02 + 0.05 * _build, 1.04, 1.04))
-	_rig.set_bone_pose_scale(_brow, Vector3(1.04, 1.15, 1.27))
-	_rig.set_bone_pose_scale(_rig.find_bone("Nose"), Vector3(1.24 + 0.10 * _build, 0.97, 0.82))
+	_rig.set_bone_pose_scale(_brow, Vector3(1.04, 1.18, 1.24))
+	_rig.set_bone_pose_scale(_rig.find_bone("Nose"), Vector3(1.28 + 0.13 * _build, 0.89, 0.74))
+	_rig.set_bone_pose_scale(_rig.find_bone("Mouth"), Vector3(1.12 - 0.09 * _build, 1.28, 1.12))
+	_rig.set_bone_pose_scale(_rig.find_bone("Cheeks"), Vector3(1.06, 1.13, 1.18))
 	_rig.set_bone_pose_scale(_beard, Vector3(1.06, 0.91 + 0.22 * cos(_offset), 1.06))
 	_rig.set_bone_pose_scale(_hair, Vector3(1.07, 1.12 + 0.12 * _build, 1.1))
 	var body: MeshInstance3D = _rig.get_node("Hunter")
 	var hide := Pelt.dress(_offset, clan)
+	hide.set_shader_parameter("crop", 0.39 * (index % 3))
 	body.material_override = hide
 	body.lod_bias = 0.72
 	if weapon != SPEAR:
@@ -196,18 +199,20 @@ func _gaze(viewer: Vector3, hip: Vector3, torso: Quaternion, breath: float, time
 	var target := viewer - neck - EYES
 	_yaw = move_toward(_yaw, clampf(atan2(target.x, target.z), -1.19, 1.19), delta * 5.2)
 	var pitch := -atan2(target.y, Vector2(target.x, target.z).length())
-	var cant := 0.047 * sin(_offset + time * 0.81) + 0.018 * breath
+	var near := 1.0 - smoothstep(0.9, 2.2, target.length())
+	var cant := 0.047 * sin(_offset + time * 0.81) + 0.018 * breath + near * _build * 0.18
 	var head := Quaternion.from_euler(Vector3(clampf(pitch, -0.42, 0.48) + 0.067, _yaw, cant))
 	head = head.slerp(Quaternion(Vector3.UP, 0.69), fallen)
 	_rig.set_bone_pose_rotation(_head, torso.inverse() * head)
-	_rig.set_bone_pose_rotation(_jaw, Quaternion(Vector3.RIGHT, 0.022 + 0.019 * breath + 0.048 * _speed + 0.077 * hit))
+	_rig.set_bone_pose_rotation(_jaw, Quaternion(Vector3.RIGHT, 0.022 + 0.019 * breath + 0.048 * _speed + 0.077 * hit + near * (0.089 + 0.045 * breath)))
 	_rig.set_bone_pose_rotation(_beard, Quaternion(Vector3.RIGHT, 0.05 * breath + 0.10 * hit))
 	_rig.set_bone_pose_rotation(_hair, Quaternion(Vector3.RIGHT, 0.038 * breath + 0.10 * _speed))
 	var beat := fposmod(time + _offset, 6.7 + 1.47 * _build)
 	var blink := smoothstep(4.0, 4.064, beat) * (1.0 - smoothstep(4.076, 4.18, beat))
 	var close := maxf(blink, fallen)
-	_rig.set_bone_pose_position(_upper, Vector3(0, 0.109 - 0.009 * close, 0.093))
-	_rig.set_bone_pose_position(_lower, Vector3(0, 0.11 + 0.004 * close, 0.093))
+	var stare := near * (1.0 - close)
+	_rig.set_bone_pose_position(_upper, Vector3(0, 0.109 - 0.009 * close + 0.0026 * stare, 0.093))
+	_rig.set_bone_pose_position(_lower, Vector3(0, 0.11 + 0.004 * close - 0.0016 * stare, 0.093))
 	_rig.set_bone_pose_position(_brow, Vector3(0, 0.122 - 0.002 * hit + 0.0007 * breath, 0.112))
 	var glance := Quaternion.from_euler(Vector3(-0.063, 0.024 * breath, 0))
 	_rig.set_bone_pose_rotation(_right.eye, glance)

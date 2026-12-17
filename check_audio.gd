@@ -145,6 +145,9 @@ func _run() -> void:
 	forest.watcher(Vector3.LEFT*4,true)
 	forest.watcher(Vector3.RIGHT*3,false)
 	_expect(forest._voice.playing and forest._scuff.playing and forest._voice.position.x == -4 and forest._scuff.position.x == 3,"Wołanie i tupot z różnych kierunków")
+	forest.warn("roar",Vector3.LEFT*10)
+	forest.echo("elder",Vector3.RIGHT*3)
+	_expect(forest._warning.playing and forest._warning.position.x == -10 and forest._echo.playing and forest._echo.position.x == 3,"Odpowiedź olbrzyma nie zagłusza ostrzeżenia o ciosie")
 	for cue in ["bark", "lapping", "bough", "elder"]:
 		_check_sample(cue)
 	var town: Vector3 = Sound.Pilgrimage.TOWNS[0]

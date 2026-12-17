@@ -3,29 +3,32 @@ extends Node3D
 const Hunter = preload("res://watcher.gd")
 const LINE := "Cholera, to nie wygląda tak, jak sobie wyobrażaliśmy."
 const STEP := 5.0
-const SPEAK := 7.0
 const END := 12.0
 const EXIT := Vector3(0,0,1.4)
-var pair: Array[Hunter] = []
-var speaking := false
+var circle: Array[Hunter] = []
+var dark := Environment.new()
+var lamp := OmniLight3D.new()
 
 func _ready() -> void:
-	for index in [1,4]:
+	for index in [4,1,2]:
 		var hunter := Hunter.new(index)
 		add_child(hunter)
-		pair.append(hunter)
-	var side := OmniLight3D.new()
-	side.position = Vector3(-2.39,1.96,-4.75)
-	side.light_color = Color("ffe2bc")
-	side.omni_range = 2.8
-	side.light_energy = 4.6
-	add_child(side)
-	var rim := OmniLight3D.new()
-	rim.position = Vector3(-0.4,2.36,-6.18)
-	rim.light_color = Color("c7defd")
-	rim.omni_range = 3.2
-	rim.light_energy = 3.6
-	add_child(rim)
+		circle.append(hunter)
+	dark.background_mode = Environment.BG_COLOR
+	dark.background_color = Color("03060a")
+	dark.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	dark.ambient_light_color = Color("8597ac")
+	dark.ambient_light_energy = 0.24
+	dark.fog_enabled = true
+	dark.fog_mode = Environment.FOG_MODE_DEPTH
+	dark.fog_depth_begin = 0.64
+	dark.fog_depth_curve = 1.5
+	dark.fog_density = 1.0
+	dark.fog_light_color = Color("060b12")
+	dark.fog_sky_affect = 1.0
+	lamp.light_color = Color("eff0dd")
+	lamp.omni_range = 2.7
+	add_child(lamp)
 
 func advance(last: float, game) -> void:
 	var time: float = game.elapsed
@@ -33,31 +36,42 @@ func advance(last: float, game) -> void:
 	game.player.position = game.pod.position.lerp(EXIT,walk)
 	var camera: Camera3D = game.camera
 	var head: Vector3 = game.player.position + Vector3.UP*1.62
-	var turn := smoothstep(5.65,7.3,time)
-	pair[0].position = Vector3(-2.73+0.88*turn,0,-6.7+1.08*turn)
-	pair[1].position = Vector3(-2.09+1.09*turn,0,-7.42+1.11*turn)
-	var pace := 1.7*turn*(1.0-turn)
-	for hunter in pair:
-		hunter.rotation.y = atan2(head.x-hunter.position.x,head.z-hunter.position.z)+pace
-		hunter.pose(time,pace,head)
-	var eyes := pair[0].eyes()
-	var gaze := eyes.lerp(pair[1].eyes(),0.41)
-	camera.global_position = head+Vector3(0.047*sin(walk*PI*4),-0.058*absf(sin(walk*PI*4)),0)
-	camera.look_at((head+Vector3.FORWARD*7).lerp(gaze,turn))
-	camera.fov = lerpf(77,47,turn)
-	if time > 7.8:
-		var close := smoothstep(7.8,11.5,time)
-		camera.global_position = eyes + Vector3(0.64-0.48*close,0.008,1.49-0.74*close)
-		camera.look_at(gaze.lerp(eyes,close)-Vector3.UP*0.044)
-		camera.fov = 34.0
+	var left := smoothstep(7.10,7.84,time)
+	var right := smoothstep(9.03,9.76,time)
+	var creep := smoothstep(9.85,11.31,time)
+	var turn := smoothstep(5.5,7.05,time)
+	circle[0].position = Vector3(0.06,0,-1.7+turn)
+	circle[1].position = EXIT+Vector3(-1.83+0.88*turn,0,-0.23)
+	var step := smoothstep(8.02,9.66,time)
+	circle[2].position = EXIT+Vector3(1.94-1.14*step,0,0.12)
+	for hunter in circle:
+		var gait := step if hunter == circle[2] else turn
+		hunter.rotation.y = atan2(head.x-hunter.position.x,head.z-hunter.position.z)
+		hunter.pose(time,1.72*gait*(1.0-gait),head)
+	var eye := head + Vector3(0.047*sin(walk*PI*4),-0.058*absf(sin(walk*PI*4)),0)
+	var aim := eye+Vector3.UP*(0.022+0.012*creep)
+	var sight := Vector3.FORWARD.slerp((circle[0].eyes()-aim).normalized(),turn)
+	sight = sight.slerp((circle[1].eyes()-aim).normalized(),left)
+	sight = sight.slerp((circle[2].eyes()-aim).normalized(),right)
+	var lean := 0.27*left*(1.0-right)+right*(0.092+0.12*creep)
+	camera.global_position = eye+sight*lean
+	camera.look_at(eye+sight*2.0)
+	camera.rotate_object_local(Vector3.BACK,0.105*left-0.16*right+0.013*sin(time*4.8))
+	camera.fov = 77.0-27.0*turn-19.0*left+17.0*sin(right*PI)-3.0*creep
+	var trance := smoothstep(6.39,7.82,time)
+	if trance > 0:
+		camera.environment = dark
+		dark.fog_depth_end = lerpf(56,2.45,trance)
+		game.hud.tape.set_shader_parameter("trance",trance)
+	lamp.position = camera.global_position+camera.basis.x*(0.34-0.66*right)+Vector3.UP*(0.035+0.15*right)
+	lamp.light_energy = lerpf(3.9,0.82,left)*turn-0.26*right
 	for beat in [5.45,5.91,6.34,6.69]:
 		if last < beat and time >= beat:
 			game.sound.play("step")
-	if last < SPEAK and time >= SPEAK and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-		var voices := DisplayServer.tts_get_voices_for_language("pl")
-		if not voices.is_empty():
-			DisplayServer.tts_speak(LINE,voices[0],85,0.87,0.96)
-			speaking = true
+	if last < 6.93 and time >= 6.93:
+		game.sound.watcher(circle[1].position,false)
+	if last < 8.83 and time >= 8.83:
+		game.sound.watcher(circle[2].position,false)
 
 func draw(hud, time: float) -> void:
 	var black := Color.BLACK
@@ -66,17 +80,6 @@ func draw(hud, time: float) -> void:
 	var height := 55.0*smoothstep(STEP,6.4,time)*(1.0-smoothstep(11.6,END,time))
 	hud._panel(Rect2(0,0,1280,height),Color.BLACK)
 	hud._panel(Rect2(0,720-height,1280,height),Color.BLACK)
-	if time >= SPEAK and time < 11.55:
+	if time >= 7.0 and time < 11.55:
 		hud._center(LINE,702,25)
 	hud._text("Spacja    Pomiń",1104,36,16,hud.DIM)
-
-func pause(stopped: bool) -> void:
-	if speaking:
-		if stopped:
-			DisplayServer.tts_pause()
-		else:
-			DisplayServer.tts_resume()
-
-func _exit_tree() -> void:
-	if speaking:
-		DisplayServer.tts_stop()
