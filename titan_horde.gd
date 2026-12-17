@@ -2,8 +2,8 @@ extends Node3D
 
 const Figure = preload("res://figure.gd")
 const M = preload("res://masonry.gd")
+const Body = preload("res://foundry_dead.gd")
 const CHAR := 0x271c1e
-const RUST := 0x8c4c35
 const FIRE := 0xff4216
 const FORMS := [
 	{title = "Pogorzelec", actor = Figure.PORTER, skin = Color("b68776"), width = 1.36, glow = 0xff5519},
@@ -17,10 +17,7 @@ var warning := Node3D.new()
 var rock := Node3D.new()
 var _wave := Node3D.new()
 var _actor: Figure
-var _rig: Skeleton3D
-var _arm: int
-var _leg: int
-var _spine: int
+var _body: Body
 var _side: int
 var _time: float
 var _recoil := 0.0
@@ -36,47 +33,18 @@ func setup(index: int, m: M) -> void:
 	_actor.scale = Vector3.ONE * ((7.4 + (index * 7 % 13) * 0.28) / _actor.height)
 	_actor.visual.scale = Vector3(form.width, 1, 1.22)
 	_actor.shadow.scale.x = form.width
-	for mesh: MeshInstance3D in _actor.visual.find_children("*", "MeshInstance3D"):
-		var skin: BaseMaterial3D = mesh.get_active_material(0).duplicate()
-		skin.albedo_color = form.skin
-		skin.roughness = 0.88
-		mesh.material_override = skin
-		mesh.lod_bias = 0.4
-	_rig = _actor.visual.find_children("*", "Skeleton3D")[0]
-	_spine = _rig.find_bone("Spine")
-	_arm = _rig.find_bone(("LeftUpperArm" if _side > 0 else "RightUpperArm") if Figure.hero else ("ArmL" if _side > 0 else "ArmR"))
-	_leg = _rig.find_bone("RightUpperLeg" if Figure.hero else "LegR")
-	_rig.set_bone_pose_scale(_arm, Vector3(1.46, 1.22, 1.39))
-	_rig.add_child(core)
-	_furnace(m, form.glow, index)
+	_body = Body.new(_actor, index, _side, form.skin, Color.hex((form.glow << 8) | 255))
+	_body.rig.add_child(core)
+	_furnace(m, form.glow)
 	_ordnance(m)
 	pose(fmod(_time, 1.0), false, 0, false)
 
-func _furnace(m: M, glow: int, index: int) -> void:
-	var mask := BoneAttachment3D.new()
-	_rig.add_child(mask)
-	mask.bone_idx = _rig.find_bone("Head")
-	m.at(mask, Vector3(0, 0.092, 0.09))
-	m.put(Vector3.ZERO, Vector3(0.31, 0.33, 0.26), CHAR, M.COPPER, M.BALL)
-	for s: int in [-1, 1]:
-		var tilt := Basis(Vector3.BACK, s * 0.31)
-		m.put(Vector3(0.056 * s, 0.014, 0.12), Vector3(0.11, 0.024, 0.023), glow, M.GLOW, M.BALL, tilt)
-		for i in 3:
-			var jaw := Vector3((0.022 + 0.034 * i) * s, -0.084, 0.123 - 0.012 * i)
-			m.put(jaw, Vector3(0.027, 0.13 - 0.017 * i, 0.037), RUST, M.COPPER, M.BOX, tilt)
-		for i in 2 + index % 3:
-			var start := Vector3(s * 0.096, 0.08 - i * 0.029, 0.015)
-			var tip := start + Vector3(s * (0.054 + i * 0.037), 0.145 + 0.077 * sin(i * 5 + index), -0.102)
-			m.beam(start, tip, 0.031, RUST)
+func _furnace(m: M, glow: int) -> void:
+	_body.socket(core)
 	m.at(core)
 	m.put(Vector3.FORWARD * 0.067, Vector3(0.52, 0.5, 0.3), CHAR, M.COPPER, M.BALL)
 	m.put(Vector3.ZERO, Vector3(0.39, 0.43, 0.23), glow, M.GLOW, M.BALL)
 	m.put(Vector3.BACK * 0.091, Vector3(0.16, 0.29, 0.087), 0xffedac, M.GLOW, M.BALL)
-	for s: int in [-1, 1]:
-		for i in 4:
-			var rib := Vector3(s * (0.176 - i * 0.011), 0.147 - i * 0.095, 0.068)
-			m.beam(rib, rib + Vector3(s * 0.092, 0.056, -0.216), 0.045, RUST)
-			m.beam(rib, rib + Vector3(-s * 0.072, -0.05, 0.024), 0.036, CHAR)
 
 func _ordnance(m: M) -> void:
 	add_child(rock)
@@ -117,13 +85,8 @@ func pose(delta: float, walking: bool, charge: float, kick: bool) -> void:
 		_actor.rotation.z = _side * _fall
 		visible = _fall < 1
 	_actor.pose(delta * 0.72, _actor.global_position + Vector3.BACK, walking)
-	var swing := charge if kick else sin(charge * PI)
-	var lean := 0.11 + 0.042 * sin(_time * 2) - 0.21 * swing - _recoil
-	_rig.set_bone_pose_rotation(_spine, Quaternion(Vector3.RIGHT, lean) * _rig.get_bone_pose_rotation(_spine))
-	var limb := _leg if kick else _arm
-	var bend := -1.2 * swing if kick else -0.23 - 2.14 * swing
-	_rig.set_bone_pose_rotation(limb, Quaternion(Vector3.RIGHT, bend) * _rig.get_bone_pose_rotation(limb))
-	core.transform = _rig.get_bone_global_pose(_spine).translated_local(Vector3(0, _actor.height * 0.09, 0.21))
+	_body.pose(delta, _time, walking, charge, kick, _recoil, _fall)
+	core.transform = _body.rig.get_bone_global_pose(_body.spine).translated_local(Vector3(0, _actor.height * 0.09, 0.21))
 	core.scale = Vector3.ONE * (1.0 + 0.054 * sin(_time * 5) + charge * 0.2 + _recoil * 0.8)
 	if warning.visible:
 		_wave.scale = Vector3.ONE * maxf(0.01, 1.0 - charge)
