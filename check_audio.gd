@@ -1,0 +1,139 @@
+extends SceneTree
+
+const Runner = preload("res://runner.gd")
+const Swarm = preload("res://swarm.gd")
+const Sound = preload("res://sound.gd")
+var failures := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _expect(condition: bool, label: String) -> void:
+	if not condition:
+		failures += 1
+		push_error(label)
+
+func _check_sample(cue: String) -> void:
+	var wave := Sound._bank[cue]
+	var bytes := wave.data
+	var peak := 0
+	var tail := 0
+	for i in range(0, bytes.size(), 2):
+		var amplitude := absi(bytes.decode_s16(i))
+		peak = maxi(peak, amplitude)
+		if i > wave.mix_rate * 0.5:
+			tail = maxi(tail, amplitude)
+	_expect(peak > 4000 and peak < 32000, "Cisza lub przester: " + cue)
+	if cue == "rifle" or cue == "marksman":
+		_expect(tail > 700 and tail < peak, "Wybrzmienie: " + cue)
+	if cue == "wind" or cue == "vent":
+		_expect(wave.loop_mode == AudioStreamWAV.LOOP_FORWARD and wave.loop_end * 2 == bytes.size(), "Pętla: " + cue)
+		_expect(absi(bytes.decode_s16(0) - bytes.decode_s16(bytes.size() - 2)) < 8000, "Trzask pętli: " + cue)
+
+func _mix(capture: AudioEffectCapture) -> float:
+	capture.clear_buffer()
+	var count := roundi(AudioServer.get_mix_rate() * 0.08)
+	var deadline := Time.get_ticks_msec() + 500
+	while not capture.can_get_buffer(count):
+		if Time.get_ticks_msec() > deadline:
+			_expect(false, "Brak ramek z miksera: %d" % capture.get_frames_available())
+			return 0.0
+		OS.delay_msec(10)
+		await process_frame
+	var peak := 0.0
+	for frame in capture.get_buffer(count):
+		peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
+	return peak
+
+func _run() -> void:
+	var buses := AudioServer.bus_count
+	var capture := AudioEffectCapture.new()
+	capture.buffer_length = 0.25
+	AudioServer.add_bus_effect(0, capture)
+	var game := Runner.new()
+	game.hud = Control.new()
+	game.add_child(game.hud)
+	game.add_child(game.player)
+	game.player.add_child(game.camera)
+	game.add_child(game.sound)
+	root.add_child(game)
+	var audio := game.sound
+	audio._audible = true
+	var start := Time.get_ticks_usec()
+	audio.start_siege(true)
+	var cold := Time.get_ticks_usec() - start
+	for cue in Sound.SIEGE_DB:
+		_check_sample(cue)
+	for cue in ["scuff", "pipe", "groan", "grunt"]:
+		_check_sample(cue)
+	_expect(Sound._bank.marksman.get_length() > Sound._bank.rifle.get_length(), "Dłuższe echo karabinu wyborowego")
+	_expect(Sound._bank.blade.data != Sound._bank.heavy.data, "Różne ostrza")
+	var players := audio._players
+	audio.play("step")
+	audio.play("crack")
+	_expect(players.tile.playing and players.impact.playing, "Krok na płytkach i odgłos trafienia")
+	var vent := players.vent.volume_db
+	var wind := players.wind.volume_db
+	var zombie := Swarm.Zombie.new()
+	zombie.position = Vector3(21, 0, 0)
+	var dead := Swarm.Zombie.new()
+	dead.dead = true
+	var pending := Swarm.Zombie.new()
+	pending.arrival = Swarm.Arrival.new()
+	var crowd := [pending, zombie, dead]
+	audio.advance_siege(0.6, Vector3.ZERO, crowd)
+	_expect(not audio._voice.playing and not audio._scuff.playing, "Dalecy, martwi i oczekujący nie hałasują")
+	zombie.position = Vector3(-3, 0, 2)
+	audio.advance_siege(0.2, Vector3.ZERO, crowd)
+	_expect(not audio._scuff.playing, "Bez szurania na postoju")
+	zombie.stride += PI
+	audio.advance_siege(0.2, Vector3.ZERO, crowd)
+	await physics_frame
+	await physics_frame
+	_expect(audio._scuff.playing and audio._scuff.global_position == zombie.position, "But w miejscu kroku")
+	_expect(audio._voice.playing and audio._voice.global_position.x == zombie.position.x, "Głos po lewej")
+	game._set_state("pause")
+	_expect(audio._voice.stream_paused and players.wind.stream_paused and players.vent.stream_paused, "Pauza przestrzeni i tła")
+	game._set_state("play")
+	_expect(not audio._voice.stream_paused and not players.wind.stream_paused, "Wznowienie")
+	zombie.position.x = 2
+	zombie.stride += PI
+	audio.advance_siege(0.11, Vector3.ZERO, crowd)
+	_expect(audio._voice.global_position.x == 2 and audio._scuff.global_position.x == -3, "Głos podąża, odgłos kroku zostaje")
+	zombie.dead = true
+	audio.advance_siege(0.2, Vector3.ZERO, crowd)
+	_expect(not audio._voice.playing, "Śmierć ucisza głos")
+	audio.advance_siege(5, Vector3(0, 0, -26), crowd)
+	audio.play("step")
+	_expect(players.gravel.playing and players.vent.volume_db < vent and players.wind.volume_db > wind, "Podwórze: żwir i wiatr")
+	_expect(not audio._pipe.playing, "Bez rur na zewnątrz")
+	audio.advance_siege(5, Vector3(34, 0, -26), crowd)
+	await physics_frame
+	await physics_frame
+	_expect(audio._pipe.playing and players.vent.volume_db >= vent, "Powrót do skrzydła: rury i wentylacja")
+	for cue in ["rifle", "marksman", "roar", "stomp", "snare", "spit", "toll"]:
+		audio.play(cue)
+	var peak := await _mix(capture)
+	_expect(peak > 0.3 and peak < 1.0, "Szczyt miksu w walce: %f" % peak)
+	audio.play("loss")
+	_expect(players.loss.playing and not players.wind.playing and not players.vent.playing and not audio._pipe.playing, "Porażka ucisza tło")
+	game.free()
+	_expect(AudioServer.bus_count == buses, "Powrót do menu zwalnia miks")
+	var campus := Sound.new()
+	root.add_child(campus)
+	campus._audible = true
+	campus.play("step")
+	_expect(campus._players.step.playing, "Po Oblężeniu stary krok działa w pozostałych trybach")
+	start = Time.get_ticks_usec()
+	campus.start_siege(false)
+	var warm := Time.get_ticks_usec() - start
+	campus.advance_siege(10, Vector3.ZERO, [])
+	campus.play("step")
+	_expect(campus._players.gravel.playing and campus._players.wind.playing and not campus._players.vent.playing, "Kampus bez wentylacji")
+	campus.play("win")
+	_expect(campus._players.win.playing and not campus._players.wind.playing, "Zwycięstwo ucisza wiatr")
+	campus.free()
+	await _mix(capture)
+	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+	print("AUDIO: failed=%d cold_us=%d warm_us=%d peak=%.3f" % [failures, cold, warm, peak])
+	quit(int(failures > 0))
