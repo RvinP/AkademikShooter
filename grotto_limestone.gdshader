@@ -7,6 +7,9 @@ uniform float daybreak = 0.0;
 varying vec3 world;
 
 void vertex() {
+	if (abs(UV.y - 2.0) < 0.5) {
+		VERTEX.xz += (UV.x - 0.44) * vec2(sin(TIME * 1.4 + VERTEX.y), cos(TIME + VERTEX.x)) * 0.29;
+	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -51,25 +54,29 @@ void fragment() {
 	float wet = 0.0;
 	if (kind == 1) {
 		float bed = fold + silt * 0.46 + chip * 0.092;
-		float pool = 1.0 - smoothstep(-0.109, -0.07, bed);
+		float drag = abs(abs(world.x + silt * 0.92) - 2.3 - 1.4 * sin(world.z * 0.41) - 2.9 * fold);
+		float blood = 1.0 - smoothstep(0.58, 0.81, drag + chip * 0.85 + silt * 1.5);
+		float pool = max(blood, 1.0 - smoothstep(-0.072, -0.018, bed));
 		float seam = filament(silt + chalk * 0.29, 0.014) * smoothstep(0.019, 0.18, fold);
 		float tide = filament(bed + 0.065, 0.009);
-		base = mix(vec3(0.18, 0.23, 0.25), vec3(0.46, 0.43, 0.38), smoothstep(-0.18, 0.28, bed));
+		base = mix(vec3(0.09, 0.14, 0.18), vec3(0.37, 0.35, 0.36), smoothstep(-0.18, 0.28, bed));
 		base *= (1.0 + chip + tide * 0.47) * (1.0 - seam * 0.74 - pool * 0.33);
+		base = mix(base, vec3(0.31, 0.007, 0.026) * (0.87 + chip), blood);
 		wet = 0.38 + pool * 0.62;
 		float ripple = wash(world.xz * vec2(0.16, 0.67) + vec2(0.0, TIME * 0.013));
 		h = mix(h, ripple * 0.002, pool);
 		vec3 eye = CAMERA_POSITION_WORLD - world;
 		vec2 mirrored = world.xz - eye.xz * (2.15 / max(eye.y, 0.15));
 		mirrored += (ripple * 0.91 + chip * 0.49) * vec2(0.69, 1.4);
-		float amber = 0.0;
+		float fire = 0.0;
 		for (int i = 0; i < 6; i++) {
-			amber += reflection(fires[i], mirrored, 0.26);
+			fire += reflection(fires[i], mirrored, 0.36);
 		}
 		float dawn = reflection(vec3(0.0, 2.15, -34.0), mirrored, 1.98) * (0.18 + daybreak);
-		glow = vec3(0.075, 0.21, 0.245) * (0.16 + fresnel);
-		glow += (vec3(1.0, 0.46, 0.14) * amber + vec3(1.0, 0.69, 0.27) * dawn) * (0.84 + ripple);
-		glow *= 0.21 + 0.79 * pool;
+		glow = vec3(0.09, 0.39, 0.57) * (0.15 + fresnel) * (1.0 - 0.79 * blood);
+		glow += (vec3(1.38, 0.31, 0.1) * fire + vec3(1.0, 0.69, 0.27) * dawn) * (0.84 + ripple);
+		glow *= 0.17 + 0.83 * pool;
+		glow += vec3(0.19, 0.007, 0.018) * blood * (0.82 + ripple);
 	} else if (kind == 5) {
 		vec2 sky = world.xy * 0.117;
 		float clouds = wash(sky * 0.38 + vec2(TIME * 0.005, 0.0)) + 0.37 * wash(sky + vec2(TIME * 0.008, 0.0));
@@ -78,15 +85,18 @@ void fragment() {
 		glow = haze * (0.21 + 0.19 * sun + 1.06 * daybreak) * (0.97 + clouds * 0.48);
 		base = vec3(0.0);
 	} else if (kind == 4) {
-		base = vec3(0.13, 0.4, 0.41);
-		glow = vec3(0.15, 0.94, 0.86) * (UV.x * UV.x * 0.61 + fresnel * 0.42 + chip * 0.21);
+		float marrow = smoothstep(0.61, 0.92, UV.x + silt * 0.5 + grain * 0.32);
+		base = mix(vec3(0.51, 0.039, 0.053), vec3(0.97, 0.79, 0.56), marrow) * (0.8 + chip);
+		glow = base * 0.49 + vec3(0.36, 0.69, 0.79) * fresnel;
 		wet = 0.94;
 	} else if (kind == 3) {
 		base = vec3(0.24, 0.16, 0.11) * (0.85 + chip);
 		METALLIC = 0.57;
 		wet = 0.58;
 	} else if (kind == 2) {
-		base = vec3(0.22, 0.14, 0.078) * (0.7 + chip + silt);
+		base = vec3(0.56, 0.018, 0.053) * (0.87 + chip + silt);
+		glow = base * (0.38 + 0.18 * sin(world.y * 3.5 + TIME * 2.8));
+		wet = 0.92;
 	} else {
 		float band = world.y * 1.48 + world.x * 0.39 + world.z * 0.25 + 2.6 * fold + 0.95 * silt;
 		float layer = sin(band * 4.2 + 0.8 * chalk);
@@ -95,10 +105,15 @@ void fragment() {
 		float split = filament(vein - 0.11, 0.011);
 		float bloom = smoothstep(0.073, 0.21, fold + 0.088 * sin(band));
 		float light = 0.84 + silt * 0.66 + chip * 0.83 + layer * 0.11;
-		base = mix(vec3(0.205, 0.25, 0.27), vec3(0.48, 0.47, 0.395), smoothstep(-0.14, 0.19, fold));
+		float run = wash(vec2((world.x - world.z) * 0.25 + 0.018 * silt, world.y * 0.016));
+		float gore = smoothstep(0.14, 0.21, run + 0.29 * fold + 0.07 * chip);
+		float drop = smoothstep(0.74, 1.0, sin(world.y * 4.3 + TIME * 3.1 + 6.7 * run));
+		base = mix(vec3(0.12, 0.14, 0.19), vec3(0.42, 0.36, 0.36), smoothstep(-0.14, 0.19, fold));
+		base = mix(base, vec3(0.47, 0.012, 0.036), gore);
 		base *= UV.x * (light + 0.54 * calcite - 0.49 * split) * mix(0.43, 1.0, smoothstep(0.0, 0.82, world.y));
-		glow = vec3(0.073, 0.74, 0.65) * bloom * (calcite * 0.84 + 0.24 * exp(-abs(vein) * 14.0));
-		wet = 0.38 + 0.51 * smoothstep(-0.09, 0.17, silt + fold * 0.52);
+		glow = vec3(0.12, 0.62, 0.81) * bloom * (calcite * 0.79 + 0.19 * exp(-abs(vein) * 14.0));
+		glow = mix(glow, vec3(0.22, 0.012, 0.037) * (0.58 + drop + fresnel), gore);
+		wet = max(gore, 0.38 + 0.51 * smoothstep(-0.09, 0.17, silt + fold * 0.52));
 		h += layer * 0.008 - split * 0.007;
 	}
 	ALBEDO = max(base, vec3(0.0));

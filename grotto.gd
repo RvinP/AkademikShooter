@@ -6,7 +6,7 @@ const GATE := Vector3(0, 0, -31)
 const ARCH_STEPS := 48
 const TORCH_HEIGHT := 2.15
 
-enum { LIMESTONE, FLOOR, ROOT, IRON, CRYSTAL, SKY }
+enum { LIMESTONE, FLOOR, ROOT, IRON, IVORY, SKY }
 enum { MOTE, FLAME, SHAFT }
 
 var _rng := RandomNumberGenerator.new()
@@ -45,10 +45,11 @@ func _ready() -> void:
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(-9,10):
 		var base := GATE + Vector3(i*0.4,6.6,2)
-		_spike(base,base + Vector3(_rng.randf_range(-0.2,0.2),-7,0),0.32,CRYSTAL if i % 4 == 0 else LIMESTONE)
+		_spike(base, base + Vector3(_rng.randf_range(-0.2, 0.2), -7, 0), 0.32, IVORY)
 	_teeth = _finish(true)
 	_st.clear()
 	_stone.set_shader_parameter("fires", _fires)
+	preload("res://abattoir_husk.gd").new().grow(self, _fires, flow)
 	_drift(flow)
 
 func open_gate() -> void:
@@ -60,21 +61,21 @@ func open_gate() -> void:
 func _lighting() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("10212b")
+	env.background_color = Color("0d0a16")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("a2bace")
-	env.ambient_light_energy = 0.41
+	env.ambient_light_color = Color("a8bad7")
+	env.ambient_light_energy = 0.49
 	env.fog_enabled = true
-	env.fog_light_color = Color("386073")
-	env.fog_light_energy = 0.61
-	env.fog_density = 0.018
+	env.fog_light_color = Color("344259")
+	env.fog_light_energy = 0.65
+	env.fog_density = 0.015
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var rim := DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-54, -32, 0)
-	rim.light_color = Color("a9e8ef")
-	rim.light_energy = 0.83
+	rim.rotation_degrees = Vector3(-47, -54, 0)
+	rim.light_color = Color("a6e2ff")
+	rim.light_energy = 1.05
 	rim.shadow_enabled = true
 	rim.directional_shadow_max_distance = 42
 	rim.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -209,7 +210,7 @@ func _spike(base: Vector3, tip: Vector3, radius: float, kind: int) -> void:
 		var p := base.lerp(tip, t)
 		if kind == ROOT:
 			p += Vector3(sin(phase + 10 * t), 0, cos(phase + 7 * t)) * 0.14
-		var taper := 1.0 - t if kind != CRYSTAL else minf(1.0, (1.0 - t) * 4.0)
+		var taper := 1.0 - t if kind != IVORY else minf(1.0, (1.0 - t) * 4.0)
 		var width := radius * maxf(0.012, taper) * _rng.randf_range(0.83, 1.16)
 		for i in 6:
 			var angle := phase + TAU * i / 6.0 * signf(tip.y - base.y)
@@ -226,7 +227,7 @@ func _outcrops() -> void:
 			_crag(Vector3(side * 22, 0, z), Vector3(4, _rng.randf_range(6, 14), 5.2), false)
 		_crag(Vector3(side * 5.5, 0, -26), Vector3(4, 10, 2.8), false)
 		for z in range(-33, -24, 2):
-			_spike(Vector3(side * 3.48, -0.1, z), Vector3(side * 3.32, _rng.randf_range(0.4, 2.5), z), 0.25, CRYSTAL)
+			_spike(Vector3(side * 3.48, -0.1, z), Vector3(side * 3.32, _rng.randf_range(0.4, 2.5), z), 0.25, IVORY)
 	for i in 570:
 		var z := _rng.randf_range(-24.6, 26.4)
 		var x := _rng.randf_range(-23.9, 23.9)
@@ -260,7 +261,7 @@ func _crag(base: Vector3, size: Vector3, torch: bool) -> void:
 		var ray := Vector3(cos(angle), 0, sin(angle))
 		var foot := base + ray * size * 0.48
 		var tip := foot + ray * _rng.randf_range(0.08, 0.26) + Vector3.UP * _rng.randf_range(0.23, 1.83)
-		_spike(foot + Vector3.DOWN * 0.1, tip, _rng.randf_range(0.09, 0.42), CRYSTAL if i < 6 else LIMESTONE)
+		_spike(foot + Vector3.DOWN * 0.1, tip, _rng.randf_range(0.09, 0.42), IVORY if i < 6 else LIMESTONE)
 	if torch:
 		_torch(base + Vector3(-signf(base.x) * (size.x * 0.5 + 0.27), TORCH_HEIGHT, 0))
 
@@ -268,8 +269,8 @@ func _torch(p: Vector3) -> void:
 	_fires.append(p)
 	var lamp := OmniLight3D.new()
 	lamp.position = p + Vector3(-signf(p.x) * 0.37, 0, 0)
-	lamp.light_color = Color("ff9d45")
-	lamp.light_energy = 4.5
+	lamp.light_color = Color("ff6134")
+	lamp.light_energy = 6.8
 	lamp.omni_range = 11.5
 	lamp.omni_attenuation = 0.72
 	add_child(lamp)
@@ -286,8 +287,8 @@ func _shaft(foot: Vector3, source: Vector3) -> void:
 	var light := SpotLight3D.new()
 	light.position = source
 	light.basis = Basis.looking_at(foot - source)
-	light.light_color = Color("71eeff")
-	light.light_energy = 13.0
+	light.light_color = Color("79dcff")
+	light.light_energy = 17.0
 	light.spot_range = 25.0
 	light.spot_attenuation = 0.48
 	light.spot_angle = 23.0
@@ -300,7 +301,7 @@ func _glint(center: Vector3, size: Vector2, kind: int, slope := Vector3.ZERO) ->
 	_glow.append(Color(kind, _rng.randf(), slope.x, slope.z))
 
 func _drift(flow: Texture2D) -> void:
-	for i in 260:
+	for i in 95:
 		var p := Vector3(_rng.randf_range(-20, 20), _rng.randf_range(0.62, 9), _rng.randf_range(-24, 26))
 		_glint(p, Vector2.ONE * _rng.randf_range(0.16, 0.48), MOTE)
 	var glimmers := MultiMesh.new()
