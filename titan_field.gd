@@ -3,6 +3,7 @@ extends Node3D
 const M = preload("res://masonry.gd")
 const START := Vector3(0, 0, 45)
 const BOUNDS := Rect2(-54, -54, 108, 108)
+const CEILING := 220.0
 const STEEL := 0x343b3c
 const RUST := 0x863e26
 const ASH := 0x746e64
@@ -25,8 +26,8 @@ func _ready() -> void:
 		if i != 0:
 			_cargo(yaw)
 		_ruins(city, yaw, i == 0)
-	_crane(city, Vector3(-53, 0, -76), -0.22, RUST, 27)
-	_crane(city, Vector3(59, 0, -93), PI - 0.37, 0xbf792d, 34)
+	_crane(city, Vector3(-60, 0, -67), -0.22, RUST, 27)
+	_crane(city, Vector3(62, 0, -71), PI - 0.37, 0xbf792d, 34)
 	_crane(city, Vector3(-79, 0, 27), 1.24, 0x557672, 30)
 	_wreck(city)
 	_gantry()
@@ -41,7 +42,7 @@ func _dawn() -> void:
 	sun.light_color = Color("ffc083")
 	sun.light_energy = 1.65
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 118
+	sun.directional_shadow_max_distance = 300
 	sun.shadow_normal_bias = 0.72
 	add_child(sun)
 	var dawn := ShaderMaterial.new()
@@ -57,7 +58,7 @@ func _dawn() -> void:
 	env.ambient_light_color = Color("aec7dc")
 	env.ambient_light_energy = 0.34
 	env.fog_enabled = true
-	env.fog_density = 0.0058
+	env.fog_density = 0.0016
 	env.fog_sky_affect = 0.0
 	env.fog_light_color = Color("bcb0a0")
 	env.fog_light_energy = 0.61
@@ -101,9 +102,11 @@ func _quay() -> void:
 	var body := StaticBody3D.new()
 	add_child(body)
 	_solid(body, Vector3.DOWN * 0.5, Vector3(108, 1, 108))
+	var height := CEILING + 1.8
+	_solid(body, Vector3.UP * (height + 0.5), Vector3(108, 1, 108))
 	for side: int in [-1, 1]:
-		_solid(body, Vector3(55 * side, 11, 0), Vector3(2, 22, 112))
-		_solid(body, Vector3(0, 11, 55 * side), Vector3(108, 22, 2))
+		_solid(body, Vector3(55 * side, height / 2, 0), Vector3(2, height, 112))
+		_solid(body, Vector3(0, height / 2, 55 * side), Vector3(108, height, 2))
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.025
 	var image := noise.get_seamless_image(512, 512)
@@ -115,7 +118,7 @@ func _quay() -> void:
 		surface.set_shader_parameter("patina", patina)
 		surface.set_shader_parameter("water", water)
 		var plane := PlaneMesh.new()
-		plane.size = Vector2.ONE * (620 if water else 108)
+		plane.size = Vector2.ONE * (3600 if water else 108)
 		plane.material = surface
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = plane
@@ -213,7 +216,7 @@ func _crane(city: Node3D, base: Vector3, yaw: float, paint: int, height: float) 
 
 func _wreck(city: Node3D) -> void:
 	var stern := Node3D.new()
-	stern.position = Vector3(-26, 0, -117)
+	stern.position = Vector3(-18, 0, -75)
 	stern.rotation = Vector3(0.25, -0.19, -0.24)
 	city.add_child(stern)
 	m.at(stern)
@@ -254,10 +257,10 @@ func _gantry() -> void:
 	add_child(sign)
 
 func _ruins(city: Node3D, yaw: float, seaward: bool) -> void:
-	var distance := 180 if seaward else 88
+	var distance := 570 if seaward else 88
 	m.at(city, Vector3.FORWARD.rotated(Vector3.UP, yaw) * distance, yaw)
 	for block in range(-5, 6):
-		var x := block * (26 if seaward else 17)
+		var x := block * (47 if seaward else 15)
 		var z := _rng.randf_range(-33, 0)
 		var floors := _rng.randi_range(4, 11)
 		if block % 4 == 1:

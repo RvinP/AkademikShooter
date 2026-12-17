@@ -18,14 +18,18 @@ func sync_actions() -> void:
 
 func _play() -> void:
 	var giants = game.giants
+	if game.hurt > 0.28:
+		draw_rect(Rect2(0,0,1280,720),Color(0.85,0.12,0.04,game.hurt-0.28),false,58,true)
 	_sight(game.swing,547)
 	_condition()
+	_text(str(game.life),151,656,14,MINT if game.life > 40 else RED,true)
 	_evade()
 	_panel(Rect2(26,24,414,72))
 	if not giants.boots:
 		_text("STOCZNIA    /    BUTY ANTYGRAWITACYJNE",44,50,14,MINT,true)
 		_text("Do ataku: %.1f s" % giants.grace if giants.grace > 0 else "Biegnij po buty!",44,80,20,GOLD,true)
 	else:
+		_flight()
 		_text("WŁADCY STOCZNI" if giants.bosses else "TYTANI",44,50,15,RED if giants.bosses else GOLD,true)
 		_text("Pozostało: %d" % giants.remaining,44,80,21,TEXT,true)
 		if giants.bosses:
@@ -33,10 +37,39 @@ func _play() -> void:
 				_text("%d PŻ" % giants.hp[i],195+i*77,80,15,RED,true)
 	if game.waypoint.is_finite():
 		_pointer()
+	if giants.danger:
+		_panel(Rect2(574,414,132,34))
+		var climb: bool = giants.boots and game.player.position.y < giants.KICK_HEIGHT
+		_center("W GÓRĘ!" if climb else "UNIK    " + Keys.label(KEY_Q),437,17,RED)
 	_panel(Rect2(938,630,316,64))
 	_text(game.Gear.NAMES[game.slot],956,656,19,TEXT,true)
-	_text("LPM   Ogień" if game.airborne() else ("Spacja   Wzbij się nad ziemię" if giants.boots else "Znajdź niebieski sygnał"),956,681,16,MINT)
+	_text("LPM   Strzelaj w rdzenie" if game.airborne() else ("Spacja   Wznieś się na 3 m" if giants.boots else "Znajdź niebieski sygnał"),956,681,16,MINT)
 	_panel(Rect2(938,691,316 * (1.0-game.cooldown/game.Gear.INTERVALS[game.slot]),3),GOLD)
+
+func _flight() -> void:
+	var altitude: float = game.player.position.y
+	var ceiling: float = game.Field.CEILING
+	var mode := "ZAWIS"
+	if altitude >= ceiling - 0.1:
+		mode = "PUŁAP"
+	elif altitude < 0.1:
+		mode = "NA ZIEMI"
+	elif game.player.velocity.y > 0:
+		mode = "WZNOSZENIE"
+	elif game.player.velocity.y < 0:
+		mode = "OPADANIE"
+	elif not game.player.velocity.is_zero_approx():
+		mode = "LOT"
+	_panel(Rect2(973,24,281,72))
+	_text(mode,991,50,14,MINT,true)
+	_text("%d m" % roundi(altitude),991,80,22,TEXT,true)
+	if game.waypoint.is_finite():
+		_text("RDZEŃ",1141,50,14,GOLD,true)
+		_text("%d m" % roundi(game.waypoint.y),1141,80,22,TEXT,true)
+	_panel(Rect2(973,93,281*altitude/ceiling,3),MINT)
+	_panel(Rect2(229,630,680,64))
+	_text("Spacja   W górę          Ctrl   W dół          Puść oba klawisze, żeby zawisnąć",249,656,17,MINT,true)
+	_text("%s   Lot          Shift   Dopalacz          %s   Unik          Esc   Pauza" % [Keys.movement(),Keys.label(KEY_Q)],249,682,16)
 
 func _result() -> void:
 	if game.state == "choose":
@@ -58,9 +91,10 @@ func _result() -> void:
 	_panel(Rect2(0,0,1280,720),Color(0.01,0.03,0.04,0.78))
 	if game.state == "pause":
 		_center("Stocznia",235,58)
-		_center("Podnieś buty przy niebieskim sygnale. Przytrzymaj Spację, żeby skakać.",315,22,MINT)
-		_center("Strzelaj w świecące rdzenie w locie. Odsuń się od miejsc uderzeń.",362,21)
-		_center("LPM   Ogień      Shift   Sprint      %s   Unik" % Keys.label(KEY_Q),412,19)
+		_center("Zdobądź buty przy niebieskim sygnale. Strzelaj w świecące rdzenie z powietrza.",310,21,MINT)
+		_center("Spacja   W górę      Ctrl   W dół      Puść oba klawisze, żeby zawisnąć.",360,21)
+		_center("%s   Sterowanie      Shift   Dopalacz      %s   Unik      LPM   Ogień" % [Keys.movement(),Keys.label(KEY_Q)],410,19)
+		_center("Gdy zobaczysz ostrzeżenie, zmień wysokość lub odleć w bok.",466,19,GOLD)
 		return
 	_center("Tytani zwyciężyli",249,57,RED)
 	_center("Tytani: %d     /     Władcy: %d" % [mini(game.giants.defeated,game.giants.COUNT),maxi(0,game.giants.defeated-game.giants.COUNT)],333,25)

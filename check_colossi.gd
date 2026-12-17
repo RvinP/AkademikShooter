@@ -48,12 +48,15 @@ func _run() -> void:
 	var boots := Colossi.BOOTS
 	var start := giants.targets()
 	_expect(start.size() == 24 and giants.remaining == 24 and giants.defeated == 0 and not giants.bosses, "Na początku atakują tylko zwykłe tytany")
-	_expect(giants.radius == 1.9 and giants.hp.count(6) == 24, "Zasięg trafienia i wytrzymałość tytanów")
+	_expect(giants.radius == 19 and giants.hp.count(6) == 24, "Zasięg trafienia i wytrzymałość tytanów")
 	var last_angle := -PI
 	for i in start.size():
 		var core := start[i]
 		var angle := atan2(core.x, START.z - core.z)
-		_expect(titans[i].is_visible_in_tree() and core.y > 4 and core.y < 8.5 and core == titans[i].core.global_position, "Widoczny rdzeń tytana %d" % i)
+		_expect(titans[i].is_visible_in_tree() and core.y > 40 and core.y < 85 and core == titans[i].core.global_position, "Widoczny rdzeń tytana %d" % i)
+		var actor := titans[i]._actor
+		var height := actor.global_basis.y.length() * actor.height
+		_expect(is_equal_approx(height, 74.0 + (i * 7 % 13) * 2.8), "Wysokość tytana %d" % i)
 		_expect(absf(angle) < 0.9 and angle - last_angle > 0.035, "Osobna linia strzału na starcie: %d" % i)
 		last_angle = angle
 	var rig: Skeleton3D = titans[0].find_children("*", "Skeleton3D", true, false)[0]
@@ -80,29 +83,43 @@ func _run() -> void:
 	var first := titans[0]
 	_expect(first.warning.is_visible_in_tree() and first.rock.visible and not harm and not impacts, "Zamach przed rzutem daje czas na unik")
 	var mark := first.warning.position
-	_hold(15, boots + Vector3.RIGHT * 8)
-	_expect(first.warning.position == mark and first.rock.position.y > 2, "Gruz leci na zaznaczone miejsce, nie śledzi uniku")
-	_hold(20, boots + Vector3.RIGHT * 8)
+	_hold(15, boots + Vector3.RIGHT * 17)
+	_expect(first.warning.position == mark and first.rock.position.y > 20, "Gruz leci na zaznaczone miejsce, nie śledzi uniku")
+	_hold(20, boots + Vector3.RIGHT * 17)
 	_expect(not harm and impacts == 1 and not first.warning.visible, "Uskok omija gruz")
 	for i in range(1, Colossi.COUNT):
 		giants.wound(i, 6)
 	giants.wound(0, 2)
 	_expect(giants.hp[0] == 4 and giants.targets()[0].is_finite() and giants.targets()[1] == Vector3.INF, "Śmierć sąsiada nie zmienia celu")
-	var far := Vector3(-49, 0, -49)
+	var far := Vector3(49, 0, -49)
 	_hold(540, far)
-	_expect(first.position.x < -36 and first.position.z < -20 and first.position.y == 0, "Pościg poza terenem dawnej uczelni")
+	_expect(first.position.x > 36 and first.position.z < -95 and first.position.y == 0, "Pościg wzdłuż nabrzeża bez wejścia na dok")
 	_start()
 	giants.advance(DT, boots)
-	first = titans[0]
-	for i in range(1, Colossi.COUNT):
-		giants.wound(i, 10)
-	var close := first.position + Vector3.BACK * 5.5
-	_hold(25, close)
+	first = titans[10]
+	for i in Colossi.COUNT:
+		if i != 10:
+			giants.wound(i, 10)
+	var close := Vector3(0, 0, -50)
+	_hold(205, close)
 	_expect(first.warning.visible and not first.rock.visible and not harm, "Tupnięcie ma ostrzeżenie bez pocisku")
-	_hold(20, close + Vector3.UP * 5)
-	_expect(impacts == 1 and not harm, "Skok omija falę uderzeniową")
+	_hold(25, close + Vector3.UP * 25)
+	_expect(impacts == 1 and not harm, "Lot omija falę uderzeniową")
 	_hold(310, close)
 	_expect(harm > 0 and harm < 25, "Powrót do stóp tytana naraża na tupnięcie")
+	_start()
+	giants.advance(DT, boots)
+	for i in range(1, Colossi.COUNT):
+		giants.wound(i, 6)
+	var high := boots + Vector3.UP * 220
+	_hold(20, high)
+	_expect(giants.danger and titans[0].warning.visible, "Ostrzeżenie przy pułapie lotu")
+	giants.wound(0, 3)
+	var halted := titans[0].position
+	_hold(10, high)
+	_expect(titans[0].position == halted and not titans[0].warning.visible and not impacts, "Trafienie przerywa zamach tytana")
+	_hold(50, high)
+	_expect(impacts == 1 and harm > 0, "Lot wysoko nie chroni przed gruzem")
 	_start()
 	giants.advance(DT, boots)
 	for frame in 390:
@@ -110,7 +127,7 @@ func _run() -> void:
 	_expect(impacts > 12 and harm < 50, "Bieg pozwala przetrwać ostrzał całej hordy")
 	for i in titans.size():
 		for j in i:
-			_expect(titans[i].position.distance_to(titans[j].position) > 5.0, "Tytani nie wchodzą w siebie: %d i %d" % [i, j])
+			_expect(titans[i].position.distance_to(titans[j].position) > 60, "Tytani nie wchodzą w siebie: %d i %d" % [i, j])
 	for i in Colossi.COUNT:
 		giants.wound(i, 6)
 	giants.wound(0, 10)
@@ -118,9 +135,9 @@ func _run() -> void:
 	harm = 0
 	impacts = 0
 	giants.advance(DT, START)
-	_expect(giants.bosses and giants.remaining == 2 and giants.hp == [42, 42] and giants.radius == 3.0, "Po całej hordzie pojawia się dwóch olbrzymów")
+	_expect(giants.bosses and giants.remaining == 2 and giants.hp == [42, 42] and giants.radius == 30, "Po całej hordzie pojawia się dwóch olbrzymów")
 	var pair := giants.targets().duplicate()
-	_expect(pair[0].y > 12 and pair[1].y > 12 and pair[0].x < 0 and pair[1].x > 0, "Dwa większe rdzenie wysoko ponad ulicą")
+	_expect(pair[0].y > 120 and pair[1].y > 120 and pair[0].x < 0 and pair[1].x > 0, "Dwa większe rdzenie wysoko ponad ulicą")
 	_hold(36, START)
 	_expect(not harm and not impacts and giants.targets()[0].z > pair[0].z, "Olbrzymy ruszają do gracza, bez ataków z poprzedniej fali")
 	_hold(30, START)
