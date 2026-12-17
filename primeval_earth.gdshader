@@ -30,7 +30,7 @@ void fragment() {
 	vec3 grain = texture(patina, (p + silt.rb * 0.012) * 1.15).rgb - vec3(0.49, 0.34, 0.45);
 	float chip = grit.r * 0.52 + grain.g * 0.64 + grain.r * 0.46;
 	float veins = silt.r + strata * 0.72 + chip * 0.55;
-	float snow = smoothstep(0.115, 0.235, veins + grit.g * 0.58);
+	float snow = 0.0;
 	float relief_height = silt.r * 0.028 + grit.r * 0.012 + grain.r * 0.004;
 	vec3 base;
 	float wet;
@@ -43,12 +43,14 @@ void fragment() {
 			base *= mix(0.28, 1.0, smoothstep(-0.1, 0.52, elevation));
 		}
 	} else {
-		base = mix(vec3(0.137, 0.123, 0.111), vec3(0.355, 0.327, 0.293), smoothstep(-0.19, 0.14, veins));
-		base *= 0.9 + chip * 1.29 + grain.b * 0.59;
+		base = mix(vec3(0.121, 0.102, 0.087), vec3(0.333, 0.263, 0.19), smoothstep(-0.19, 0.14, veins));
+		float moss = smoothstep(0.046, 0.208, silt.b + strata * 0.56 + grit.g * 0.68);
+		base = mix(base, vec3(0.171, 0.213, 0.125), moss);
+		base *= (0.9 + chip * 1.29 + grain.b * 0.59) * (1.0 - UV.y * 0.79);
 		wet = smoothstep(0.169, 0.219, -strata - silt.r * 0.53 - grit.r * 0.22 - chip * 0.09);
 		relief_height *= 1.0 - wet * 0.96;
 		float reflected = pow(1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0), 3.0);
-		EMISSION = vec3(0.52, 0.58, 0.63) * wet * (0.09 + reflected * 0.79);
+		EMISSION = vec3(0.21, 0.284, 0.32) * wet * (0.045 + reflected * 0.62) * (1.0 - UV.y);
 	}
 	vec3 frost = vec3(0.69, 0.715, 0.73) * (0.88 + chip * 0.8 + grit.b * 0.32);
 	ALBEDO = mix(base, frost, snow) * (1.0 - wet * 0.24);

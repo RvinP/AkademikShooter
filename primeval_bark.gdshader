@@ -1,25 +1,23 @@
 shader_type spatial;
 
-uniform sampler2D patina : repeat_enable, filter_linear_mipmap;
-varying vec3 world;
-
-void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
+uniform sampler2D patina : repeat_enable, filter_linear_mipmap_anisotropic;
 
 void fragment() {
-	vec3 bark = vec3(0.134, 0.119, 0.103);
-	if (UV.x > 0.025) {
-		vec2 uv = vec2(world.x * 0.79 + world.z * 0.61, world.y);
-		vec3 crack = texture(patina, uv * vec2(0.64, 0.12)).rgb;
-		vec3 peel = texture(patina, uv * vec2(0.13, 0.56) + crack.rg * 0.012).rgb;
-		float line = texture(patina, uv * vec2(0.29, 1.59)).b;
-		float wound = smoothstep(0.515, 0.63, peel.b * 0.57 + line * 0.43 + (crack.r - 0.49) * 0.23);
-		float foot = smoothstep(0.13, 1.96, UV.y + 2.7 * (crack.r - 0.43));
-		float paper = smoothstep(0.025, 0.091, UV.x) * (1.0 - wound) * foot;
-		bark = mix(bark * (0.48 + crack.r), vec3(0.83, 0.812, 0.77) * (0.66 + peel.r * 0.59), paper);
-		NORMAL = normalize(NORMAL + vec3(crack.r - 0.49, line - 0.45, peel.r - 0.49) * 0.33);
-	}
-	ALBEDO = bark;
-	ROUGHNESS = 0.87;
+	vec2 uv = UV.yx * vec2(0.13, 1.0);
+	vec3 warp = texture(patina, uv).rgb;
+	vec3 rind = texture(patina, uv * vec2(1.7, 2.0) + warp.rb * 0.036).rgb;
+	vec3 fiber = texture(patina, uv * vec2(4.0, 7.0) + rind.gb * 0.019).rgb;
+	float ridge = smoothstep(0.34, 0.57, rind.r * 0.61 + warp.r * 0.39 + (fiber.g - 0.36) * 0.4);
+	float lichen = smoothstep(0.49, 0.64, rind.b * 0.64 + fiber.r * 0.36);
+	float moss = 1.0 - smoothstep(0.19, 1.6, UV.y + 2.7 * (warp.r - 0.45) + rind.g);
+	vec3 wood = mix(vec3(0.083, 0.067, 0.059), vec3(0.297, 0.248, 0.219), ridge);
+	wood = mix(wood, vec3(0.395, 0.4, 0.36), lichen * ridge);
+	wood = mix(wood, vec3(0.126, 0.165, 0.078), moss);
+	ALBEDO = wood * (0.46 + fiber.r) * (0.35 + 0.65 * smoothstep(0.0, 0.64, UV.y));
+	ROUGHNESS = 0.61 + ridge * 0.27;
+	float height = ridge * 0.017 + fiber.r * 0.006;
+	vec3 r = cross(dFdy(VERTEX), NORMAL);
+	vec3 s = cross(NORMAL, dFdx(VERTEX));
+	float det = dot(dFdx(VERTEX), r);
+	NORMAL = normalize(NORMAL - (dFdx(height) * r + dFdy(height) * s) * sign(det) / max(0.000001, abs(det)));
 }
