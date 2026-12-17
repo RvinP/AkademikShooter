@@ -145,6 +145,25 @@ func _run() -> void:
 	forest.watcher(Vector3.LEFT*4,true)
 	forest.watcher(Vector3.RIGHT*3,false)
 	_expect(forest._voice.playing and forest._scuff.playing and forest._voice.position.x == -4 and forest._scuff.position.x == 3,"Wołanie i tupot z różnych kierunków")
+	for cue in ["bark", "lapping", "bough", "elder"]:
+		_check_sample(cue)
+	var town: Vector3 = Sound.Pilgrimage.TOWNS[0]
+	var lake: Vector3 = Sound.Pilgrimage.LAKES[0]
+	var foot: Vector3 = Sound.Elders.POSITIONS[3]
+	forest._players.wind.stream_paused = true
+	forest.trail(20, town)
+	_expect(not forest._trail.playing, "Podczas pauzy nie rozlega się dzwon we wsi")
+	forest._players.wind.stream_paused = false
+	forest.trail(0.1, town)
+	var tower := forest._trail.position
+	forest.trail(20, lake)
+	_expect(forest._trail.playing and forest._trail.stream == Sound._bank.belfry and forest._trail.position == tower, "Wejście nad jezioro nie ucina ani nie przenosi dzwonu")
+	forest._trail.stop()
+	forest.trail(20, lake + Vector3.RIGHT * 54)
+	_expect(forest._trail.stream == Sound._bank.lapping and forest._trail.position.x == lake.x, "Plusk dobiega z jeziora, nie z drogi")
+	forest._trail.stop()
+	forest.trail(20, foot + Vector3.LEFT * 27)
+	_expect(forest._trail.stream == Sound._bank.elder and forest._trail.position.x == foot.x and forest._trail.position.y > foot.y, "Oddech olbrzyma nad drogą")
 	forest.free()
 	var restart := Sound.new()
 	root.add_child(restart)
