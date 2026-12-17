@@ -26,23 +26,27 @@ func _check_sample(cue: String) -> void:
 	_expect(peak > 4000 and peak < 32000, "Cisza lub przester: " + cue)
 	if cue == "rifle" or cue == "marksman":
 		_expect(tail > 700 and tail < peak, "Wybrzmienie: " + cue)
-	if cue == "wind" or cue == "vent":
+	if cue in ["wind", "vent", "leak"]:
 		_expect(wave.loop_mode == AudioStreamWAV.LOOP_FORWARD and wave.loop_end * 2 == bytes.size(), "Pętla: " + cue)
 		_expect(absi(bytes.decode_s16(0) - bytes.decode_s16(bytes.size() - 2)) < 8000, "Trzask pętli: " + cue)
 
 func _mix(capture: AudioEffectCapture) -> float:
+	var channels := await _stereo(capture)
+	return maxf(channels.x, channels.y)
+
+func _stereo(capture: AudioEffectCapture) -> Vector2:
 	capture.clear_buffer()
 	var count := roundi(AudioServer.get_mix_rate() * 0.08)
 	var deadline := Time.get_ticks_msec() + 500
 	while not capture.can_get_buffer(count):
 		if Time.get_ticks_msec() > deadline:
 			_expect(false, "Brak ramek z miksera: %d" % capture.get_frames_available())
-			return 0.0
+			return Vector2.ZERO
 		OS.delay_msec(10)
 		await process_frame
-	var peak := 0.0
+	var peak := Vector2.ZERO
 	for frame in capture.get_buffer(count):
-		peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
+		peak = peak.max(frame.abs())
 	return peak
 
 func _run() -> void:
@@ -136,25 +140,7 @@ func _run() -> void:
 	var ambience := await _mix(capture)
 	_expect(ambience > 0.001 and ambience < 0.4, "Poziom tła w chmurach: %f" % ambience)
 	upper.free()
-	var sea := Sound.new()
-	root.add_child(sea)
-	sea._audible = true
-	sea.start_ocean(false)
-	players = sea._players
-	for cue in ["abyss", "dive", "pulse"]:
-		_check_sample(cue)
-	sea.play("abyss")
-	_expect(players.wind.playing and sea._music.playing and players.abyss.playing, "Ryk na tle wiatru i muzyki")
-	sea.submerge()
-	_expect(not players.wind.playing and not sea._music.playing and not players.abyss.playing, "Zanurzenie ucisza powierzchnię")
-	_expect(players.vent.playing and players.dive.playing, "Szum głębi i bąble powietrza")
-	for cue in ["pulse", "toll", "snare", "marksman", "impact"]:
-		sea.play(cue)
-	var sea_peak := await _mix(capture)
-	_expect(sea_peak > 0.2 and sea_peak < 1.0, "Harpun podczas ataku oka: %f" % sea_peak)
-	sea.play("win")
-	_expect(players.win.playing and not players.vent.playing and not players.dive.playing, "Po zwycięstwie milknie ocean")
-	sea.free()
+	await _ocean(capture)
 	var forest := Sound.new()
 	root.add_child(forest)
 	forest._audible = true
@@ -199,3 +185,95 @@ func _run() -> void:
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
 	print("AUDIO: failed=%d level_us=%d warm_us=%d peak=%.3f ambience=%.3f" % [failures, level, warm, peak, ambience])
 	quit(int(failures > 0))
+
+func _ocean(capture: AudioEffectCapture) -> void:
+	var game := preload("res://ocean.gd").new()
+	var sea := game.sound
+	sea._audible = true
+	root.add_child(game)
+	game.set_physics_process(false)
+	var eye := game.camera.global_position
+	var players := sea._players
+	for cue in ["abyss", "dive", "pulse", "hull", "regulator", "leak", "seafloor", "undertow"]:
+		_check_sample(cue)
+	sea.play("abyss")
+	sea.whale(0, eye + Vector3.FORWARD * 120)
+	sea.surge(0, eye + Vector3.FORWARD * 120)
+	await physics_frame
+	_expect(players.wind.playing and sea._music.playing and players.abyss.playing, "Ryk na tle wiatru i muzyki")
+	sea.submerge()
+	_expect(not players.wind.playing and not sea._music.playing and not players.abyss.playing, "Zanurzenie ucisza powierzchnię")
+	_expect(not sea._voice.playing and not sea._warning.playing, "Macki nie ścigają nurka w głębinę")
+	_expect(players.vent.playing and players.dive.playing, "Szum głębi i bąble powietrza")
+	sea.dive_mix(3, 1, false, eye)
+	_expect(players.regulator.playing and not players.leak.playing, "Oddech bez syku przy pełnej szczelności")
+	var shallow := players.vent.pitch_scale
+	sea.dive_mix(7, 5, true, eye)
+	await physics_frame
+	_expect(players.vent.pitch_scale < shallow and players.vent.volume_db < -35, "Coraz niższy szum i cisza przed trzaskiem")
+	_expect(sea._pipe.playing and sea._pipe.position.x != eye.x, "Trzask kadłuba z boku nurka")
+	sea.whale(1, eye + Vector3.FORWARD * 72)
+	sea.surge(1, eye + Vector3.FORWARD * 40)
+	await physics_frame
+	await physics_frame
+	game._set_state("pause")
+	sea.dive_mix(10, 5, false, eye)
+	_expect(players.leak.stream_paused and sea._voice.stream_paused and sea._warning.stream_paused and sea._pipe.stream_paused, "Pauza zatrzymuje syk, bestię i wrak")
+	await _mix(capture)
+	_expect(await _mix(capture) < 0.001, "Cisza na pauzie w głębinie")
+	game._set_state("play")
+	sea.dive_mix(0.5, 5, true, eye)
+	_expect(players.leak.playing and sea._voice.position.distance_to(eye) < 72, "Po wznowieniu słychać syk, głos się zbliża")
+	sea.dive_mix(0.1, 5, false, eye)
+	_expect(not players.leak.playing, "Uszczelnienie natychmiast ucisza syk")
+	for cue in ["pulse", "toll", "snare", "marksman", "impact"]:
+		sea.play(cue)
+	var sea_peak := await _mix(capture)
+	_expect(sea_peak > 0.2 and sea_peak < 1.0, "Harpun podczas ataku oka: %f" % sea_peak)
+	sea.dive_mix(0.1, 5, true, eye)
+	sea.play("loss")
+	sea.dive_mix(7, 5, true, eye)
+	_expect(players.loss.playing and not players.leak.playing and not sea._voice.playing and not players.vent.playing, "Po śmierci nie wraca oddech ani syk")
+	game.free()
+
+	var listener := Camera3D.new()
+	root.add_child(listener)
+	sea = Sound.new()
+	root.add_child(sea)
+	sea._audible = true
+	sea.start_ocean(true)
+	players = sea._players
+	_expect(players.vent.playing and not players.dive.playing and not players.wind.playing, "Powrót do walki pod wodą bez ponownego skoku z powierzchni")
+	var heard := {}
+	for i in Sound.VOICES.size():
+		var side := -1 if i % 2 == 0 else 1
+		var distance := 120 if i == 0 else 45
+		sea.whale(i, Vector3.RIGHT * side * distance)
+		await physics_frame
+		await physics_frame
+		await _mix(capture)
+		var channels := await _stereo(capture)
+		var near := channels.x if side < 0 else channels.y
+		var far := channels.y if side < 0 else channels.x
+		_expect(near > 0.016 and near > far * 1.2, "Kierunek głosu %d: %s" % [i, channels])
+		sea.surge(i, Vector3.LEFT * side * distance)
+		await physics_frame
+		await physics_frame
+		var attack := await _stereo(capture)
+		_expect((attack.y if side < 0 else attack.x) > 0.035, "Słyszalne ostrzeżenie %d: %s" % [i, attack])
+		for emitter in [sea._voice, sea._warning]:
+			var fingerprint := hash(emitter.stream.data)
+			_expect(not heard.has(fingerprint), "Powtórzony głos lub ostrzeżenie: %d" % i)
+			heard[fingerprint] = true
+		for cue in Sound.VOICES[i]:
+			_check_sample(cue)
+		sea._warning.stop()
+	sea.dive_mix(0.02, 6, true, Vector3.ZERO)
+	sea.whale(6, Vector3.FORWARD * 10)
+	sea.dive_mix(7, 6, true, Vector3.ZERO)
+	await physics_frame
+	_expect(sea._voice.playing and not players.leak.playing and not players.vent.playing, "Na dnie zostaje tylko głos z głębi")
+	sea.play("win")
+	_expect(players.win.playing and not sea._voice.playing and not players.vent.playing and not players.dive.playing, "Po zwycięstwie milknie ocean")
+	sea.free()
+	listener.free()

@@ -14,9 +14,14 @@ const SIEGE_DB := {
 }
 
 const OCEAN_DB := {
-	"wind": -14.0, "vent": -12.0, "lapping": -10.0, "abyss": -3.0, "dive": -3.0,
-	"pulse": -4.0, "marksman": -6.0, "snare": -7.0, "impact": -4.0, "toll": -6.0, "slide": -12.0
+	"wind": -14.0, "vent": -17.0, "lapping": -10.0, "abyss": -4.0, "dive": -4.0,
+	"pulse": -6.0, "marksman": -7.0, "snare": -10.0, "impact": -7.0, "toll": -6.0, "slide": -12.0,
+	"rifle": -7.0, "heavy": -5.0, "regulator": -13.0, "leak": -15.0
 }
+const VOICES := [
+	["tentacles", "lash"], ["pupil", "blink"], ["mantle", "shear"],
+	["ribbon", "spines"], ["bell", "suction"], ["crown", "pressure"]
+]
 
 static var _bank: Dictionary[String, AudioStreamWAV] = {}
 static var _pitch_state: int
@@ -45,6 +50,9 @@ var _scan_in := 0.0
 var _groan_in := 0.47
 var _scuff_in := 0.0
 var _pipe_in := 3.8
+var _breaths := 1
+var _ambient_in := 2.6
+var _depth := 0
 
 func _ready() -> void:
 	set_process(false)
@@ -233,7 +241,18 @@ func start_ocean(deep: bool) -> void:
 			_bank[cue] = samples.synthesize(cue)
 		if not _players.has(cue):
 			_player(cue,1)
+	if not _bank.has("seafloor"):
+		for i in VOICES.size():
+			_bank[VOICES[i][0]] = samples.beast(i, false)
+			_bank[VOICES[i][1]] = samples.beast(i, true)
+		for cue in ["hull", "undertow", "seafloor"]:
+			_bank[cue] = samples.synthesize(cue)
 	_combat_mix(OCEAN_DB)
+	_voice = _emitter(0, -3)
+	_warning = _emitter(0, -3)
+	_pipe = _emitter(45, -6)
+	_pipe.unit_size = 12
+	_players.win.stream = _bank.undertow
 	_players.abyss.pitch_scale = 1.25
 	if deep:
 		submerge()
@@ -246,16 +265,55 @@ func submerge() -> void:
 	if not _audible:
 		return
 	if _music:
-		_music.stop()
-		_players.wind.stop()
-		_players.lapping.stop()
-		_players.abyss.stop()
+		_silence()
 		_players.dive.play()
 	_players.vent.pitch_scale = 0.68
 	_players.vent.play()
 	_players.snare.pitch_scale = 0.72
 	_players.slide.pitch_scale = 0.8
 	_players.toll.pitch_scale = 0.67
+
+func whale(index: int, at: Vector3) -> void:
+	if not _audible:
+		return
+	if index == 6:
+		_silence()
+	_voice.unit_size = 110 if index == 0 else 34
+	_emit(_voice, "seafloor" if index == 6 else VOICES[index][0], at)
+
+func surge(index: int, at: Vector3) -> void:
+	if not _audible:
+		return
+	_warning.unit_size = 130 if index == 0 else 70
+	_emit(_warning, VOICES[index][1], at)
+
+func dive_mix(delta: float, level: int, leaking: bool, eye: Vector3) -> void:
+	if not _audible or not _players.vent.playing or _players.vent.stream_paused:
+		return
+	if _depth != level:
+		_depth = level
+		_players.vent.pitch_scale = 0.78 - 0.047 * level
+	if leaking != _players.leak.playing:
+		_players.leak.playing = leaking
+	if _voice.playing:
+		_voice.position = _voice.position.lerp(eye, minf(delta * 0.52, 1.0))
+	_ambient_in -= delta
+	var hush := (_breaths == 0 and _ambient_in < 1.7) or _pipe.playing
+	var bed: float = -49.0 if hush else OCEAN_DB.vent - level
+	if _players.vent.volume_db != bed:
+		_players.vent.volume_db = move_toward(_players.vent.volume_db, bed, delta * 38)
+	if _ambient_in > 0 or _warning.playing or _voice.playing:
+		return
+	if _breaths == 0:
+		var side := 1 if _rng.randi() % 2 else -1
+		_emit(_pipe, "hull", eye + Vector3(side * 10, -5, _rng.randf_range(-6, 8)))
+		_breaths = _rng.randi_range(1, 3)
+		_ambient_in = _rng.randf_range(3.2, 4.7)
+	else:
+		_players.regulator.pitch_scale = _rng.randf_range(0.91, 1.02) + (0.28 if leaking else 0.0)
+		_players.regulator.play()
+		_breaths -= 1
+		_ambient_in = _rng.randf_range(4.6, 6.2) / _players.regulator.pitch_scale
 
 func _process(delta: float) -> void:
 	if _players.wind.stream_paused:
@@ -270,7 +328,9 @@ func _exit_tree() -> void:
 	if not _bus.is_empty():
 		AudioServer.remove_bus(AudioServer.get_bus_index(_bus))
 
-
+func _silence() -> void:
+	for emitter in get_children():
+		emitter.stop()
 
 func play(cue: String) -> void:
 	if not _audible:
@@ -278,8 +338,7 @@ func play(cue: String) -> void:
 	if not _bus.is_empty() and cue in ["win", "loss"]:
 		_siege = false
 		set_process(false)
-		for emitter in get_children():
-			emitter.stop()
+		_silence()
 	elif _siege:
 		match cue:
 			"step":

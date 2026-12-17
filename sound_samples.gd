@@ -161,6 +161,56 @@ func _siege(cue: String) -> AudioStreamWAV:
 			for i in 29:
 				var hz := _rng.randf_range(210, 840)
 				_tone(data, _rng.randf_range(0.06, 1.63), 0.094, 0.039, hz, hz * 1.41, 0.004)
+		"regulator":
+			data.resize(3 * RATE)
+			_noise(data, 0, 0.063, 0.21, 530, 3800)
+			_tone(data, 0, 0.11, 0.12, 380, 193)
+			_noise(data, 0.02, 1.17, 0.81, 370, 2340, 0.31, 5.2)
+			_noise(data, 0.08, 1.07, 0.94, 148, 607, 0.29)
+			_tone(data, 0.08, 1.06, 0.14, 271, 355, 0.34)
+			_noise(data, 1.26, 1.71, 1.17, 82, 760, 0.19, 3.8)
+			_noise(data, 1.3, 1.53, 0.38, 510, 1390, 0.25)
+			for i in 12:
+				var hz := _rng.randf_range(250, 580)
+				_tone(data, 1.31 + i * 0.083, 0.089, 0.04, hz, hz * 1.47, 0.003)
+		"leak":
+			data.resize(2 * RATE + RATE / 4)
+			var slow := 0.0
+			var fast := 0.0
+			for i in data.size():
+				var t := TAU * i / RATE
+				var air := _rng.randf_range(-1, 1)
+				slow += 0.36 * (air - slow)
+				fast += 0.84 * (air - fast)
+				var flutter := 0.68 + 0.16 * sin(4.3*t) + 0.09 * sin(23*t) + 0.06 * sin(67*t)
+				data[i] = flutter * (fast - slow + 0.063 * sin(1640*t + 1.8 * sin(17*t)))
+			var seam := 2 * RATE
+			while seam > RATE and absf(data[seam]) + absf(data[seam - 1]) > 0.08:
+				seam -= 1
+			return _loop(data, RATE, seam)
+		"hull":
+			data.resize(2 * RATE)
+			_tone(data, 0, 1.13, 0.36, 308, 201, 0.39)
+			_noise(data, 0, 0.8, 1.45, 70, 680, 0.32, 29)
+			for at: float in [0.26, 0.32, 0.347, 0.64]:
+				_noise(data, at, 0.086, 0.62, 260, 3400)
+				_tone(data, at, 0.27, 0.37, 196, 60)
+			_tone(data, 0.35, 1.61, 0.44, 99, 84)
+			_tone(data, 0.35, 1.47, 0.21, 476, 432)
+			_tone(data, 0.36, 0.92, 0.067, 1241, 1170)
+		"seafloor":
+			data.resize(4 * RATE)
+			_tone(data, 0, 3.85, 0.78, 118, 34, 0.35)
+			_noise(data, 0, 3.97, 2.21, 29, 370, 0.65, 4)
+			for hz: float in [141.0, 144.1, 212.0, 268.0, 290.0]:
+				_tone(data, 0.24, 3.7, 0.33, hz * 0.89, hz, 1.14)
+			_throat(data, 1.16, 2.79, 37)
+		"undertow":
+			data.resize(3 * RATE)
+			_tone(data, 0, 2.94, 0.44, 85, 54, 0.14)
+			_tone(data, 0, 2.55, 0.27, 214, 211, 0.09)
+			_tone(data, 0.49, 2.48, 0.24, 156, 142, 0.12)
+			_tone(data, 0.5, 2.41, 0.13, 148, 141, 0.15)
 		"pulse":
 			data.resize(3 * RATE)
 			_tone(data, 0, 2.82, 0.33, 54, 35, 0.185)
@@ -304,6 +354,60 @@ func _siege(cue: String) -> AudioStreamWAV:
 			_noise(data, 0.025, 1.74, 3.8, 36, 327, 0.064, 14)
 			for at: float in [0.17, 0.25, 0.38, 0.65]:
 				_noise(data, at, 0.19, 0.34 - at * 0.4, 360, 4700)
+	return _normalized(data)
+
+func beast(index: int, strike: bool) -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	var span := 1.04 if strike else 3.2
+	data.resize(roundi(RATE * span))
+	match index:
+		0:
+			_throat(data, 0, span * 0.87, 67 if strike else 47)
+			_tone(data, 0, span * 0.95, 0.76, 182, 38, 0.047)
+			for at: float in [0.04, 0.24, 0.37]:
+				_noise(data, at * span, 0.48, 1.86, 74, 1060, 0.016, 24)
+				_tone(data, at * span, 0.27, 0.49, 275, 68)
+		1:
+			for at: float in [0.0, 0.34]:
+				_tone(data, at * span, span * 0.61, 0.41, 589, 728, 0.017)
+				_tone(data, at * span, span * 0.61, 0.21, 599, 719, 0.023)
+				_tone(data, at * span, span * 0.6, 0.56, 149, 176, 0.05)
+			_tone(data, span * 0.39, span * 0.6, 0.74, 186, 36, 0.08)
+		2:
+			_noise(data, 0, span, 3.7, 57, 490, span * 0.22, 6)
+			_noise(data, 0, span * 0.74, 1.17, 420, 2110, span * 0.17)
+			_tone(data, 0, span, 0.83, 91, 246, span * 0.19)
+			_tone(data, 0, span, 0.61, 277, 59, span * 0.19)
+			_noise(data, span * 0.28, 0.57, 0.46, 980, 3610, 0.023)
+		3:
+			for i in 11:
+				var at := span * i * (0.092 - i * 0.0039)
+				var hz := 1470 - i * 106
+				_tone(data, at, 0.105, 0.36, hz, hz * 0.41)
+				_tone(data, at, 0.152, 0.38, hz * 0.33, 71)
+				_noise(data, at, 0.071, 0.68, 420, 3200)
+			_tone(data, span * 0.3, span * 0.67, 0.54, 354, 49, span * 0.14)
+		4:
+			_noise(data, 0, span * 0.85, 1.89, 190, 860, span * 0.32, 11)
+			for hz: float in [113.0, 227.0, 231.0, 318.0, 612.0, 814.0]:
+				_tone(data, 0, span, 54.0 / hz, hz * 1.026, hz, 0.009)
+			_tone(data, span * 0.17, span * 0.82, 0.46, 306, 163, span * 0.21)
+		5:
+			for at: float in [0.0, 0.27]:
+				_noise(data, at * span, 0.49, 1.5, 48, 410, 0.027)
+				_tone(data, at * span, span * 0.68, 0.72, 152, 41, 0.019)
+			for hz: float in [58.0, 87.0, 116.0, 123.0, 175.0, 248.0]:
+				_tone(data, 0, span, 0.49, hz * 0.72, hz, span * 0.2)
+	if strike:
+		_noise(data, 0, 0.12, 0.54, 200, 1900)
+		_tone(data, 0, 0.29, 0.38, 127, 48)
+	else:
+		var echo := roundi(RATE * 0.39)
+		for i in range(echo, data.size()):
+			data[i] += data[i - echo] * 0.24
+	return _normalized(data)
+
+func _normalized(data: PackedFloat32Array) -> AudioStreamWAV:
 	var peak := 0.0
 	for value in data:
 		peak = maxf(peak, absf(value))
@@ -387,6 +491,10 @@ func _air(wind: bool) -> AudioStreamWAV:
 			var hum := 0.064 * sin(50 * t) + 0.04 * sin(99.7 * t) + 0.017 * sin(149 * t)
 			var fan := (0.62 * rumble + 0.074 * hiss) * (0.85 + 0.13 * sin(t * 0.31) + 0.14 * sin(t * 12.6))
 			data[i] = drone * swell + fan + hum
+	return _loop(data, rate, frames)
+
+func _loop(data: PackedFloat32Array, rate: int, frames: int) -> AudioStreamWAV:
+	var overlap := data.size() - frames
 	for i in overlap:
 		data[i] = lerpf(data[frames + i], data[i], float(i) / overlap)
 	data.resize(frames)
