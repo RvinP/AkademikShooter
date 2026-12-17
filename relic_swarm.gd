@@ -1,17 +1,42 @@
 extends "res://swarm.gd"
 
-const BELL_RADIUS := 4.5
-const COMET_RADIUS := 3.75
+const Props = preload("res://night_props.gd")
+const CHAIN_REACH := 4.5
+const CHAIN_LIMIT := 7
 
-func bullet(origin: Vector3, direction: Vector3, reach: float, precision: bool) -> String:
-	var hit := _aim(origin,direction,reach)
-	return _wound(hit,3 if precision else 1) if hit else ""
+func use(tool: int, origin: Vector3, direction: Vector3, sword_level: int) -> String:
+	var reach := Props.reach(tool, sword_level)
+	var ray := direction.normalized()
+	match tool:
+		Props.CLAWS, Props.SWORD:
+			return _cut(origin, ray, reach, tool == Props.SWORD)
+		Props.BELLOWS, Props.FLAIL:
+			return _sweep(origin, ray, reach, tool == Props.FLAIL)
+		Props.STAKE:
+			return _pierce(origin, ray, reach)
+	var hit := _aim(origin, ray, reach)
+	if not hit:
+		return ""
+	match tool:
+		Props.COIL:
+			return _chain(origin, hit)
+		Props.PISTOLS:
+			return _wound(hit, 1)
+		Props.HARPOON:
+			var part := _wound(hit, 2)
+			var victim := zombies[hit.index]
+			if not victim.dead:
+				var pull := origin - victim.position
+				pull.y = 0
+				var distance := clampf(pull.length() - 0.9, 0.0, 6.0)
+				victim.shove = pull.normalized() * sqrt(32.0 * distance)
+			return part
+	return ""
 
-func blade(origin: Vector3, direction: Vector3, heavy: bool) -> String:
-	var flat := Vector3(direction.x,0,direction.z)
+func _cut(origin: Vector3, ray: Vector3, reach: float, sword: bool) -> String:
+	var flat := Vector3(ray.x, 0, ray.z)
 	var front := flat.normalized()
-	var reach := 3.15 if heavy else 2.25
-	var edge := 0.38 if heavy else 0.88
+	var edge := 0.38 if sword else 0.88
 	var result := ""
 	for i in deployed:
 		var zombie := zombies[i]
@@ -19,17 +44,17 @@ func blade(origin: Vector3, direction: Vector3, heavy: bool) -> String:
 			continue
 		var offset := zombie.position - origin
 		offset.y = 0
-		if offset.length_squared() > (reach+0.5)*(reach+0.5):
+		if offset.length_squared() > (reach + 0.7) * (reach + 0.7):
 			continue
 		var side := offset.normalized()
 		if side.dot(front) < edge:
 			continue
-		var hit := _trace(i,origin,direction,reach)
+		var hit := _trace(i, origin, ray, reach)
 		if not hit:
-			var sweep := side * flat.length() + Vector3.UP * direction.y
-			hit = _trace(i,origin,sweep,reach)
+			var sweep := side * flat.length() + Vector3.UP * ray.y
+			hit = _trace(i, origin, sweep, reach)
 		if hit:
-			result = _wound(hit,3 if heavy else 2)
+			result = _wound(hit, 3 if sword else 2)
 	return result
 
 func _wound(hit: Hit, power: int) -> String:
@@ -42,39 +67,74 @@ func _wound(hit: Hit, power: int) -> String:
 		zombie.shove *= 0.4
 	return part
 
-func prism(origin: Vector3, direction: Vector3) -> String:
-	return _burst(origin, origin, 10.0, Vector2(direction.x, direction.z).normalized())
+func _pierce(origin: Vector3, ray: Vector3, reach: float) -> String:
+	var nearest := INF
+	var result := ""
+	for i in deployed:
+		var zombie := zombies[i]
+		if zombie.dead or zombie.arrival:
+			continue
+		var offset := zombie.position + Vector3.UP - origin
+		if offset.cross(ray).length_squared() > 1.44:
+			continue
+		var hit := _trace(i, origin, ray, reach)
+		if hit:
+			_wound(hit, 3)
+			var distance := origin.distance_squared_to(hit.point)
+			if distance < nearest:
+				nearest = distance
+				result = hit.part
+	return result
 
-func bell(origin: Vector3, _direction: Vector3) -> String:
-	return _burst(origin, origin, BELL_RADIUS)
-
-func comet(origin: Vector3, direction: Vector3) -> String:
-	var hit := _aim(origin, direction.normalized(), 40.0)
-	if not hit:
-		return ""
-	hit.part = "head"
-	_impact(hit)
-	_burst(origin, hit.point, COMET_RADIUS)
-	return hit.part
-
-func _burst(origin: Vector3, center: Vector3, radius: float, fan := Vector2.ZERO) -> String:
+func _sweep(origin: Vector3, ray: Vector3, reach: float, flail: bool) -> String:
 	var result := ""
 	for i in deployed:
 		var zombie := zombies[i]
 		if zombie.dead or zombie.arrival:
 			continue
 		var target := zombie.position + HEAD
-		var offset := Vector2(target.x - center.x, target.z - center.z)
-		if offset.length_squared() > radius * radius:
+		var offset := target - origin
+		if offset.length_squared() > (reach + 0.5) * (reach + 0.5):
 			continue
-		if fan != Vector2.ZERO and fan.dot(offset.normalized()) < 0.8:
+		if flail:
+			if absf(offset.y) > 1.0:
+				continue
+			if offset.y > 0.18:
+				target.y = zombie.position.y + 1.14
+		elif ray.y * offset.dot(ray) < offset.y - 0.18:
+			target.y = zombie.position.y + 1.14
+		var toward := origin.direction_to(target)
+		if origin.distance_squared_to(target) > reach * reach or (not flail and toward.dot(ray) < 0.8):
 			continue
-		if not routes.clear(center, target) or (origin != center and not routes.clear(origin, target)):
-			continue
-		var hit := Hit.new()
-		hit.index = i
-		hit.part = "head"
-		hit.point = target
-		hit.ray = center.direction_to(target)
-		result = _impact(hit)
+		var hit := _trace(i, origin, toward, reach)
+		if hit:
+			hit.fatal = true
+			result = _impact(hit)
 	return result
+
+func _chain(origin: Vector3, hit: Hit) -> String:
+	var part := hit.part
+	for link in CHAIN_LIMIT:
+		hit.fatal = true
+		_impact(hit)
+		if link + 1 == CHAIN_LIMIT:
+			break
+		var center := zombies[hit.index].position
+		var best := CHAIN_REACH * CHAIN_REACH
+		var next: Hit
+		for i in deployed:
+			var zombie := zombies[i]
+			if zombie.dead or zombie.arrival:
+				continue
+			var gap := center.distance_squared_to(zombie.position)
+			if gap > best:
+				continue
+			var target := zombie.position + (HEAD if part == "head" else Vector3.UP * 1.14)
+			var candidate := _trace(i, hit.point, hit.point.direction_to(target), CHAIN_REACH)
+			if candidate and routes.clear(origin, candidate.point):
+				best = gap
+				next = candidate
+		if not next:
+			break
+		hit = next
+	return part
