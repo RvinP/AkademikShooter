@@ -23,10 +23,10 @@ func _play() -> void:
 		_center("%d   /   %s" % [game.peal,game.plague.TITLE.to_upper()],51,21,GOLD)
 		var tip: String = game.plague.TIP
 		if game.peal == 7:
-			var until: float = game.plague.IMPACT-game.plague_age
+			var until: float = game.plague.time_to_impact(game.player.position,game.plague_age)
 			if until < 0:
 				tip = "Dobij królową!"
-			elif until < 0.4:
+			elif until < 0.32:
 				tip = "SPACJA   /   SKOCZ TERAZ!"
 		_center(tip,79,18,TEXT)
 	_condition()

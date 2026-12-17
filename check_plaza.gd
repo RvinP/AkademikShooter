@@ -30,7 +30,7 @@ func _select_plaza() -> bool:
 
 func _plagues() -> bool:
 	var times := [1.09,0.89,1.31,1.26,1.09,0.99,1.49]
-	for trial in 8:
+	for trial in 10:
 		var number := mini(trial+1,7)
 		var boss = game.queen
 		var point: Vector3 = game.player.position
@@ -48,10 +48,17 @@ func _plagues() -> bool:
 		await _hold(1.0)
 		_expect(game.plague_age == start and game.life == 100,"Pauza wstrzymuje plagę: "+title)
 		_press(KEY_ENTER)
-		if trial == 7:
-			await _hold(1.27-start)
+		var jump := trial == 7 or trial == 9
+		if trial >= 8:
+			_event(KEY_S,true)
+			await _hold(0.38 if trial == 8 else 1.31)
+			_event(KEY_S,false)
+		if jump:
+			await _hold((1.27 if trial == 7 else 1.55)-game.plague_age)
+			var warning: float = game.plague.time_to_impact(game.player.position,game.plague_age)
+			_expect(warning > 0.2 and warning < 0.32,"Ostrzeżenie o skoku podąża za graczem")
 			_press(KEY_SPACE)
-		else:
+		elif trial < 7:
 			await _look(boss.to_global(boss.BODY)-Vector3.UP,times[trial]-start)
 			_frame("plague-%d" % number)
 			if number == 4:
@@ -61,7 +68,7 @@ func _plagues() -> bool:
 		var depth: float = -game.ground.height_at(point)
 		print("PLAGUE: %s | hp=%d | crater=%.2f" % [title,game.life,depth])
 		_expect(depth > 0.08 and game.flood == 0 and boss.health > 0,"Plaga niszczy grunt przed potopem: "+title)
-		if trial == 7:
+		if jump:
 			_expect(game.life == 100,"Skok nad wstrząsem")
 		else:
 			_expect(game.life < 100 and game.life > 0,"Plaga rani nieruchomego gracza: "+title)
@@ -71,6 +78,10 @@ func _plagues() -> bool:
 		if not await _enter(KEY_ESCAPE) or not await _select_plaza():
 			return false
 	return true
+
+func _run_to_rim(seconds: float) -> void:
+	for tick in roundi(60*seconds):
+		await _look(game.camera.global_position+Vector3.BACK,1.0/60)
 
 func _pursuit() -> bool:
 	var start: Vector3 = game.player.position
@@ -85,7 +96,7 @@ func _pursuit() -> bool:
 	_event(KEY_W,true)
 	var bottom := 0.0
 	for tick in 72:
-		await physics_frame
+		await _look(game.camera.global_position+Vector3.BACK,1.0/60)
 		bottom = minf(bottom,game.player.position.y)
 	_expect(bottom < -0.07 and game.player.position.z > point.z+1.6 and absf(game.player.position.y) < 0.1,"Zejście na dno i wyjście z wyrwy w biegu")
 	_press(KEY_I)
@@ -93,12 +104,12 @@ func _pursuit() -> bool:
 	_event(KEY_SHIFT,true)
 	var z: float = game.player.position.z
 	_press(KEY_Q)
-	await _hold(0.15)
+	await _run_to_rim(0.15)
 	_expect(game.player.position.z-z > 2.5,"Unik w kierunku sprintu")
 	_press(KEY_SPACE)
-	await _hold(0.25)
+	await _run_to_rim(0.25)
 	_expect(game.player.position.y > 0.4,"Skok w biegu na placu")
-	await _hold(11.5)
+	await _run_to_rim(11.5)
 	_event(KEY_SHIFT,false)
 	_event(KEY_W,false)
 	var spot: Vector3 = game.player.position

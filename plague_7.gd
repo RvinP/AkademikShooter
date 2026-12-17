@@ -10,6 +10,7 @@ const STEPS := 14
 var _rock := ShaderMaterial.new()
 var _front := OmniLight3D.new()
 var _next := 0
+var _passed := false
 
 func _ready() -> void:
 	var slab := CylinderMesh.new()
@@ -48,15 +49,24 @@ func _ready() -> void:
 func _arrival(step: int) -> float:
 	return IMPACT + BEAT*(step-10)
 
+func time_to_impact(player_position: Vector3, age: float) -> float:
+	var foot := to_local(player_position)
+	if _passed or absf(foot.x) >= 3.8 or foot.z > (STEPS-10.5)*SPACING:
+		return -1.0
+	return IMPACT + foot.z*BEAT/SPACING - age
+
 func advance(game, _before: float, age: float) -> void:
 	_rock.set_shader_parameter("age",age)
 	_front.position = Vector3(0,2,(age-_arrival(10))*SPACING/BEAT)
 	_front.light_energy = 8.0*(1.0-smoothstep(1.7,2.3,age))
+	if not _passed:
+		var foot := to_local(game.player.position)
+		if foot.z <= _front.position.z:
+			_passed = true
+			var jumping: bool = game.elapsed-game.last_jump_at < 0.56 and not game.player.is_on_floor()
+			if not jumping and absf(foot.x) < 3.8 and foot.z <= (STEPS-10.5)*SPACING:
+				game._hurt(46)
 	while _next < STEPS and age >= _arrival(_next):
 		var z := (_next-10)*SPACING
-		var foot := to_local(game.player.position)
-		if absf(foot.x) < 3.8 and absf(foot.z-z) <= SPACING*0.5:
-			if foot.y-game.ground.height_at(game.player.position) < 0.6:
-				game._hurt(46)
 		game.scar(Vector3(0.8*sin(2.4*_next),0,z),6.8)
 		_next += 1

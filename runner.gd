@@ -22,6 +22,7 @@ var step_phase := 0.0
 var jump_held := false
 var jump_speed := 7.1
 var jump_buffer := 0.0
+var last_jump_at := -1.0
 var evade_queued := false
 var evade_direction := Vector3.ZERO
 var evade_wait := 0.0
@@ -152,6 +153,7 @@ func _move(delta: float) -> void:
 			motion = heading * minf(maxf(length,speed*1.27),length+delta*23)
 	jump_buffer = maxf(0,jump_buffer-delta)
 	if jump:
+		last_jump_at = elapsed
 		jump_buffer = 0
 		sound.play("step")
 	if evade_queued:

@@ -4,15 +4,14 @@ extends "res://horde_replay.gd"
 var frames := OS.get_cmdline_user_args().has("--frames")
 
 func _initialize() -> void:
-	if DisplayServer.get_name() != "headless":
-		root.mouse_passthrough = true
+	if frames and (DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.ai")) != OK):
+		printerr("--frames wymaga renderowania z grafiką i zapisu do .ai/")
+		quit(1)
+		return
 	super()
 
 func _frame(label: String) -> void:
 	if not frames:
-		return
-	if DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.ai")) != OK:
-		_expect(false,"--frames wymaga renderowania z grafiką i zapisu do .ai/")
 		return
 	RenderingServer.force_draw(false)
 	var image := root.get_texture().get_image()

@@ -115,8 +115,9 @@ func _fire(game, delta: float) -> void:
 	kick = 1.0
 	heat = minf(1,heat+0.09)
 	cooling = heat >= 1
-	var direction: Vector3 = -game.camera.global_basis.z
-	_ray.from = game.camera.global_position
+	var sight: Transform3D = game.camera.get_camera_transform()
+	var direction := -sight.basis.z
+	_ray.from = sight.origin
 	var head := _hit_distance(direction,HEAD,1.55)
 	var shell := _hit_distance(direction,BODY,3.2)
 	var distance := minf(head,shell)
