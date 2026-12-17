@@ -5,19 +5,26 @@ uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
 void sky() {
 	vec3 eye = EYEDIR;
 	float height = max(0.0, eye.y);
-	vec2 uv = eye.xz / (0.17 + height) * 0.37;
-	float smoke = texture(clouds, uv).r;
-	float rift = texture(clouds, uv * 2.4 + smoke * 0.18).r;
-	float ash = smoke * 0.65 + rift * 0.35;
-	float ember = exp(-height * 3.2);
-	vec3 light = normalize(vec3(0.84, 0.55, -1.0));
-	float d = distance(light, eye);
-	float corona = exp(-abs(d - 0.093) * 7.5);
-	vec3 c = mix(vec3(0.087, 0.061, 0.145), vec3(1.0, 0.258, 0.078), ember);
-	c += vec3(0.95, 0.35, 0.095) * corona;
-	c = mix(c, vec3(0.07, 0.046, 0.11) + 0.14 * ember, smoothstep(0.37, 0.67, ash) * 0.91);
-	c += vec3(1.0, 0.37, 0.16) * smoothstep(0.39, 0.67, rift) * (0.31 * corona + 0.61 * ember);
-	c = mix(vec3(0.084, 0.012, 0.028), c, smoothstep(0.089, 0.092, d));
-	c += vec3(1.0, 0.74, 0.26) * exp(-abs(d - 0.093) * 170.0) * (1.45 - ash);
-	COLOR = c;
+	float ember = exp(-height * 4.1);
+	vec3 horizon = mix(vec3(0.092, 0.094, 0.106), vec3(0.94, 0.26, 0.056), ember);
+	if (AT_CUBEMAP_PASS) {
+		COLOR = horizon;
+	} else {
+		vec2 uv = eye.xz / (0.28 + height) * 0.36;
+		float smoke = texture(clouds, uv).r;
+		float billow = texture(clouds, uv * 2.2 + smoke * 0.24).r;
+		float ash = texture(clouds, uv * 5.6 + billow * 0.16).r;
+		float bank = smoke * 0.59 + billow * 0.28 + ash * 0.13;
+		vec3 storm = mix(vec3(0.042, 0.04, 0.05), vec3(0.29, 0.279, 0.28), smoothstep(0.24, 0.76, bank));
+		storm += vec3(0.57, 0.19, 0.06) * ember * (0.35 + billow);
+		vec3 c = mix(horizon, storm, smoothstep(0.27, 0.57, bank));
+		vec3 light = normalize(vec3(3.0, 16.8, -26.0) - POSITION);
+		float d = distance(light, eye);
+		float rift = d + (bank - 0.5) * 0.48;
+		float rim = exp(-abs(rift - 0.18) * 14.0);
+		float glow = exp(-d * 4.7);
+		c += vec3(0.96, 0.62, 0.25) * (0.58 * rim + 0.84 * glow);
+		c = mix(c, vec3(1.5, 1.22, 0.82) * (0.57 + 0.51 * glow), 1.0 - smoothstep(0.014, 0.23, rift));
+		COLOR = c;
+	}
 }

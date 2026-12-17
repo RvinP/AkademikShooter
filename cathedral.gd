@@ -28,7 +28,6 @@ func build(host: Node3D) -> void:
 	for side: int in [-1, 1]:
 		_belfry(side)
 		_chapel(side)
-	_cloister(host)
 	finish()
 
 func _nave() -> void:
@@ -163,32 +162,3 @@ func _spike(base: Vector3, width: float, height: float) -> void:
 func _cross(base: Vector3, height: float) -> void:
 	put(base + Vector3.UP * height * 0.5, Vector3(0.21, height, 0.21), LAMP, GLOW)
 	put(base + Vector3.UP * height * 0.69, Vector3(height * 0.6, 0.2, 0.21), LAMP, GLOW)
-
-func _cloister(host: Node3D) -> void:
-	for i in range(4, 25):
-		var yaw := i * TAU / 28.0
-		var ray := Vector3.FORWARD.rotated(Vector3.UP, yaw)
-		at(host, ray * 28, yaw)
-		put(Vector3(0, 3.72, 0), Vector3(3.21, 2.02, 0.94), ASH, STONE, OGIVE)
-		put(Vector3(0, 3.72, 0.49), Vector3(2.96, 1.86, 0.12), BRASS, COPPER, OGIVE)
-		for side: int in [-1, 1]:
-			var p := Vector3(side * 2.96, 0, 0)
-			_pier(p, 3.74, 0.59)
-			_spike(p + Vector3.UP * 3.74, 0.9, 3.3)
-		_spike(Vector3(0, 7.1, 0), 0.86, 2.2)
-		at(host, ray * 23.52, yaw)
-		put(Vector3(0, 0.17, 0), Vector3(5.42, 0.34, 0.76), SHALE)
-		put(Vector3(0, 0.37, 0), Vector3(5.42, 0.07, 0.82), BRASS, COPPER)
-		put(Vector3(0, 1.03, 0), Vector3(0.65, 1.4, 0.65), ASH, STONE, DRUM)
-		put(Vector3(0, 1.79, 0), Vector3(1.29, 0.25, 1.29), BRASS, COPPER, DRUM)
-		put(Vector3(0, 2.06, 0), Vector3(0.71, 0.64, 0.71), EMBER, GLOW, BALL)
-		_spike(Vector3(0, 2.4, 0), 0.88, 0.89)
-	for i in range(6, 67):
-		var yaw := i * TAU / 72.0
-		var h := 5.0 + 7.0 * absf(sin(i * 7.17)) + (8 if i % 5 == 0 else 0)
-		var width := 3.5 + 2.0 * absf(cos(i * 5.11))
-		at(host, Vector3.FORWARD.rotated(Vector3.UP, yaw) * (52 + i % 4 * 3), yaw)
-		put(Vector3.UP * h * 0.5, Vector3(width, h, width), SHALE)
-		_spike(Vector3.UP * h, width * 1.17, h * 0.69)
-		for j in range(-1, 2):
-			put(Vector3(j * 0.72, h - 2.02, width * 0.5), Vector3(0.23, 1.68, 0.15), RUBY, GLOW)

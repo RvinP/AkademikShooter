@@ -65,16 +65,38 @@ vec3 gold(vec2 p, float r, float aa, float wear, float patina, vec3 ray) {
 	float stud = line(ring - 2.29, 0.103, aa) * smoothstep(0.85, 0.98, abs(cos(48.0 * a)));
 	float etch = max(groove, max(filigree, line(rim - 0.14, 0.068, aa)));
 	float sun = 0.33 + 0.36 * patina + 0.16 * id + 0.2 * wear;
-	float bearing = dot(ray.xz, normalize(vec2(0.61, 0.82)));
-	float reflection = pow(max(0.0, bearing), 13.0) + 0.6 * pow(abs(ray.z), 48.0);
-	float hammer = abs(0.47 - wear) + 0.06 * id;
-	float glint = reflection * (0.25 + 1.65 * hammer) + 0.37 * pow(abs(sin(a * 4.0 + 0.15)), 6.0);
-	vec3 c = mix(vec3(0.36, 0.136, 0.04), vec3(1.0, 0.675, 0.204), sun * sun);
-	c += vec3(0.54, 0.414, 0.154) * glint;
-	c *= 1.0 - 0.77 * etch;
-	c += vec3(0.56, 0.43, 0.205) * (lip + gilding + stud + burr * 0.61);
-	c = mix(c, vec3(1.0, 0.714, 0.24), line(abs(r - 21.73) - 0.16, 0.061, aa));
-	return c * (1.0 - smoothstep(22.0, 31.0, r) * 0.87);
+	float hammered = abs(0.47 - wear) + 0.06 * id;
+	float glint = pow(abs(ray.z), 64.0) * (0.19 + 1.6 * hammered);
+	vec3 c = mix(vec3(0.059, 0.044, 0.041), vec3(0.59, 0.35, 0.133), sun * sun);
+	c += vec3(0.43, 0.34, 0.22) * glint;
+	c *= 1.0 - 0.81 * etch;
+	c += vec3(0.54, 0.35, 0.14) * (lip + gilding + stud + burr * 0.61) * (0.14 + 0.87 * patina);
+	return c;
+}
+
+vec3 rain(vec3 c, vec2 p, vec3 ray, float wear, float patina) {
+	float wash = texture(clouds, p * vec2(0.058, 0.084) + patina * 0.18).r;
+	float wet = smoothstep(0.37, 0.61, wash + (wear - 0.5) * 0.26);
+	vec2 stain = vec2(p.x + p.y * 0.45, p.y) * vec2(0.13, 0.054);
+	float pool = texture(clouds, stain + wash * 0.061).r;
+	float blood = smoothstep(0.64, 0.68, pool + (wear - 0.5) * 0.18 + (patina - 0.5) * 0.26);
+	vec2 drop = grain(floor(stain * 42.0));
+	float spot = length(fract(stain * 42.0) - 0.15 - drop * 0.7);
+	blood = max(blood, (1.0 - smoothstep(0.05, 0.13, spot)) * step(0.54, pool) * step(0.63, drop.y));
+	c = mix(c * (1.0 - 0.44 * wet), vec3(0.115, 0.007, 0.012) + c * vec3(0.42, 0.082, 0.07), blood);
+	vec2 ahead = -ray.xz / max(0.001, length(ray.xz));
+	float along = dot(p, ahead);
+	float travel = sqrt(max(0.0, along * along + 961.0 - dot(p, p))) - along;
+	vec2 fire = p + ahead * travel;
+	float angle = atan(fire.x, -fire.y + 0.001) + (wear - 0.5) * 0.31;
+	float h = ray.y * travel / max(0.001, length(ray.xz));
+	float flicker = texture(clouds, vec2(angle * 1.27, h * 0.023 - age * 0.18)).r;
+	float flare = smoothstep(0.09, 0.24, abs(angle)) * smoothstep(-0.74, 0.97, cos(angle * 18.0));
+	float streak = flare * (0.11 + 0.89 * smoothstep(0.28, 0.71, flicker + wear * 0.29));
+	float sheen = (0.14 + 0.86 * max(wet, blood)) * exp(-max(h, 0.0) * 0.099);
+	c += vec3(1.1, 0.32, 0.051) * streak * sheen;
+	c += vec3(0.13, 0.12, 0.113) * wet * pow(1.0 - ray.y, 3.0);
+	return c;
 }
 
 void fragment() {
@@ -85,6 +107,9 @@ void fragment() {
 	float patina = texture(clouds, p * 0.027).r;
 	vec3 ray = normalize(CAMERA_POSITION_WORLD - vec3(p.x, 0.0, p.y));
 	vec3 c = gold(p, r, aa, wear, patina, ray);
+	c = rain(c, p, ray, wear, patina);
+	c = mix(c, vec3(1.0, 0.714, 0.24), line(abs(r - 21.73) - 0.16, 0.061, aa));
+	c *= 1.0 - smoothstep(22.0, 37.0, r) * 0.87;
 	vec2 offset = p - center;
 	float d = length(offset) - radius;
 	float power = max(warning, surge);
@@ -113,11 +138,13 @@ void fragment() {
 			c += hot * (0.28 + 0.68 * smoothstep(0.47, 0.79, flame)) * exposed * power;
 		}
 	}
-	float border = line(d, 0.125, aa) + line(d + 0.47, 0.053, aa);
-	float safe = 1.0 - smoothstep(-aa, aa, d);
-	vec3 mint = vec3(0.14, 1.0, 0.77);
-	vec3 haven = vec3(0.012, 0.17, 0.206) + mint * (0.45 * wear + 0.24 * patina + 0.27 * pulse * exp(-abs(d)));
-	haven += line(d + 0.89, 0.09, aa) * mint * smoothstep(0.61, 0.91, cos(atan(offset.y, offset.x + 0.0001) * 32.0));
-	c = mix(c, haven, safe) + border * vec3(0.71, 1.0, 1.0) + mint * exp(-abs(d) * 2.6) * 0.46;
+	if (radius > 0.0) {
+		float border = line(d, 0.125, aa) + line(d + 0.47, 0.053, aa);
+		float safe = 1.0 - smoothstep(-aa, aa, d);
+		vec3 mint = vec3(0.14, 1.0, 0.77);
+		vec3 haven = vec3(0.012, 0.17, 0.206) + mint * (0.45 * wear + 0.24 * patina + 0.27 * pulse * exp(-abs(d)));
+		haven += line(d + 0.89, 0.09, aa) * mint * smoothstep(0.61, 0.91, cos(atan(offset.y, offset.x + 0.0001) * 32.0));
+		c = mix(c, haven, safe) + border * vec3(0.71, 1.0, 1.0) + mint * exp(-abs(d) * 2.6) * 0.46;
+	}
 	ALBEDO = mix(c, c * vec3(0.22, 0.53, 0.68), smoothstep(0.05, 0.53, flood));
 }

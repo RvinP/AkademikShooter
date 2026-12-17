@@ -1,12 +1,15 @@
 extends Node3D
 
 const Cathedral = preload("res://cathedral.gd")
+const RuinedCity = preload("res://ruined_city.gd")
 const HALO = preload("res://plaza_halo.gdshader")
 
 var _env := Environment.new()
 var _sun := DirectionalLight3D.new()
 var _clouds: ImageTexture
 var _paving := ShaderMaterial.new()
+var _windows := ShaderMaterial.new()
+var _blaze := ShaderMaterial.new()
 var _beacon: MeshInstance3D
 var _boundary: MeshInstance3D
 var _wave: MeshInstance3D
@@ -25,9 +28,20 @@ func _ready() -> void:
 	image.generate_mipmaps()
 	_clouds = ImageTexture.create_from_image(image)
 	_evening()
+	var hill := Node3D.new()
+	hill.scale = Vector3.ONE * 0.52
+	hill.position.z = -29.0
+	add_child(hill)
 	var church := Cathedral.new()
-	church.build(self)
+	church.build(hill)
 	church.free()
+	_windows.shader = preload("res://plaza_windows.gdshader")
+	_windows.set_shader_parameter("clouds", _clouds)
+	_blaze.shader = preload("res://plaza_blaze.gdshader")
+	_blaze.set_shader_parameter("clouds", _clouds)
+	var city := RuinedCity.new()
+	city.build(self, _windows, _blaze)
+	city.free()
 	var square := PlaneMesh.new()
 	square.size = Vector2(144, 144)
 	_surface(square, _paving, preload("res://plaza_gold.gdshader"))
@@ -64,27 +78,27 @@ func _evening() -> void:
 	_env.sky.radiance_size = Sky.RADIANCE_SIZE_64
 	_env.sky.sky_material = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color("9d8da9")
-	_env.ambient_light_energy = 0.49
+	_env.ambient_light_color = Color("9a9392")
+	_env.ambient_light_energy = 0.46
 	_env.fog_enabled = true
-	_env.fog_light_color = Color("a15452")
-	_env.fog_density = 0.0058
+	_env.fog_light_color = Color("844b36")
+	_env.fog_density = 0.0075
 	_env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = _env
 	add_child(world)
-	_sun.rotation_degrees = Vector3(-26, -53, 0)
-	_sun.light_color = Color("ffcc8d")
+	_sun.rotation_degrees = Vector3(-36, -44, 0)
+	_sun.light_color = Color("ffdaaa")
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 69
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(_sun)
 	for side: int in [-1, 1]:
 		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(7 * side, 4.5, -28)
-		lamp.light_color = Color("ff792b")
-		lamp.light_energy = 6.2
-		lamp.omni_range = 15.0
+		lamp.position = Vector3(12 * side, 4.5, -23)
+		lamp.light_color = Color("ff7326")
+		lamp.light_energy = 8.0
+		lamp.omni_range = 16.0
 		add_child(lamp)
 
 func _halo(kind: int, height: float) -> MeshInstance3D:
@@ -122,8 +136,13 @@ func _cinders() -> void:
 func advance(elapsed: float, peal: int, refuge: Vector3, radius: float, warning: float, surge: float, flood: float) -> void:
 	var center := Vector2(refuge.x, refuge.z)
 	var impact := surge * surge * surge
-	_sun.light_energy = 1.43 + 3.4 * impact
+	_sun.light_energy = 1.28 + 3.4 * impact
 	_env.background_energy_multiplier = 0.93 + 0.29 * warning + 1.62 * impact
+	_windows.set_shader_parameter("age", elapsed)
+	_blaze.set_shader_parameter("age", elapsed)
+	if radius <= 0.0:
+		warning = 0.0
+		surge = 0.0
 	_paving.set_shader_parameter("age", elapsed)
 	_paving.set_shader_parameter("center", center)
 	_paving.set_shader_parameter("radius", radius)
@@ -136,7 +155,7 @@ func advance(elapsed: float, peal: int, refuge: Vector3, radius: float, warning:
 	_paving.set_shader_parameter("reach", reach)
 	if _wave.visible:
 		_place(_wave, elapsed, center, reach)
-	_boundary.visible = flood < 0.14
+	_boundary.visible = radius > 0.0 and flood < 0.14
 	_beacon.visible = _boundary.visible
 	if _boundary.visible:
 		_place(_boundary, elapsed, center, radius)
