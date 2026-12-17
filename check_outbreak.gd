@@ -67,10 +67,11 @@ func _acid() -> void:
 	var form := boss._form
 	_expect(form.spit.visible and cues == ["spit"] and hits == 0, "Widoczny pocisk przed trafieniem")
 	var pos := form.spit.position
-	var clip := form._figure.animation.current_animation_position
+	var blade := form.butcher.blade
+	var stance := blade.global_transform
 	await physics_frame
 	await physics_frame
-	_expect(pos == form.spit.position and clip == form._figure.animation.current_animation_position, "Pauza lotu i sylwetki")
+	_expect(pos == form.spit.position and stance == blade.global_transform, "Pauza lotu i sylwetki")
 	player = Vector3(4.5, 0, -8)
 	_tick(31)
 	_expect(hits == 0 and not form.spit.visible, "Unik za ścianą chroni przed trafieniem")
@@ -82,6 +83,45 @@ func _acid() -> void:
 	_start(1, Vector3(0, 0, -16))
 	_tick(65)
 	_expect(hits == 1 and not boss._form.spit.visible, "Kwas trafia nieruchomy cel")
+
+func _cleaver() -> void:
+	var spawn := Vector3(0, 0, -12)
+	player = spawn + Vector3.BACK * 1.5
+	_start(1, spawn)
+	var blade := boss._form.butcher.blade
+	_tick(34)
+	var raised := blade.global_transform
+	_expect(raised.origin.y > 2.8 and cues.is_empty() and not hits, "Rzeźnik podnosi tasak przed ciosem")
+	await physics_frame
+	_expect(blade.global_transform == raised, "Pauza zatrzymuje zamach")
+	_tick(6)
+	_expect(cues == ["heavy"] and not hits, "Świst przed zetknięciem ostrza z celem")
+	_tick(6)
+	_expect(wounds == [22] and blade.global_position.y < 1.4, "Ostrze trafia stojącego gracza")
+	_tick(20)
+	_expect(hits == 1, "Powrót ramienia nie zadaje obrażeń")
+	_tick(52)
+	_expect(wounds == [22, 22] and cues == ["heavy", "heavy"], "Po odpoczynku rzeźnik ponawia cios")
+	_start(1, spawn)
+	_tick(34)
+	player += Vector3.LEFT * 1.25
+	_tick(24)
+	_expect(cues == ["heavy"] and not hits, "Krok w bok w zasięgu tasaka omija ostrze")
+	_tick(64)
+	_expect(wounds == [22] and boss.target().x < -0.1, "Po chybieniu rzeźnik wraca do pościgu")
+	player = spawn + Vector3.BACK * 1.5
+	_start(1, spawn)
+	_tick(34)
+	player.z += 1.6
+	_tick(19)
+	_expect(cues == ["heavy"] and not hits, "Odskok poza zasięg ostrza chroni przed ciosem")
+	player = Vector3(2.7, 0, -8)
+	_start(1, Vector3(1.7, 0, -8))
+	_tick(34)
+	player.x = 3.84
+	_expect(not routes.clear(boss.target(), player + Vector3.UP), "Osłona leży między tasakiem a graczem")
+	_tick(19)
+	_expect(not hits and cues == ["heavy"], "Tasak nie rani przez ścianę")
 
 func _worm() -> void:
 	player = Vector3(11, 0, 19)
@@ -205,27 +245,51 @@ func _plague() -> void:
 	var first := boss._form.growths[0]
 	var small := first.scale.x
 	player = Vector3(0, 0, -18)
-	_tick(51)
+	_tick(27)
 	_expect(first.visible and first.scale.x > small and first.position.distance_to(beside + Vector3.UP) < 1.1, "Rozrost na najbliższej ścianie")
 	_expect(not routes.clear(first.position, first.position - first.basis.z * 0.2), "Tkanka przytwierdzona do rzeczywistej przeszkody")
+	var lash := boss._form.lashes[1]
+	var barb := lash.get_child(1) as Node3D
+	player = Vector3(0.32, 0, -8)
+	_tick(14)
+	_expect(lash.visible and not hits, "Narośl celuje w gracza na korytarzu")
 	player = Vector3(4.48, 0, -8)
-	_tick(21)
-	_expect(cues == ["snare"] and hits == 0, "Ściana zatrzymuje zarodniki")
+	_tick(26)
+	_expect(cues == ["snare"] and not hits and barb.global_position.x < first.position.x, "Macka nie sięga przez ścianę")
 	player = Vector3(0, 0, -18)
-	_tick(68)
+	_tick(48)
 	_expect(first.visible and boss._form.growths[1].visible, "Stara narośl trwa po rozsianiu kolejnej")
-	player = beside
-	_tick(11)
-	_expect(hits == 1 and boss.target().distance_to(player) > 3.5, "Zarodniki starej narośli dosięgają gracza z dala od rdzenia")
+	player = Vector3(0.32, 0, -8)
+	_tick(16)
+	var coiled := barb.global_position
+	_expect(lash.visible and not hits and coiled.distance_to(player + Vector3.UP) > 1.0, "Macka wysuwa się przed uderzeniem")
+	await physics_frame
+	_expect(coiled == barb.global_position, "Pauza zatrzymuje mackę")
+	_tick(12)
+	_expect(cues == ["snare", "snare"] and not hits, "Uderzenie nie trafia przed kontaktem")
+	_tick(6)
+	_expect(wounds == [14] and boss.target().distance_to(player) > 3.5 and barb.global_position.distance_to(player + Vector3.UP) < 0.4, "Pazur starej narośli trafia z dala od rdzenia")
+	_tick(15)
+	_expect(not lash.visible and hits == 1, "Macka cofa się bez kolejnego trafienia")
 	var old: WeakRef = weakref(first)
 	boss.queue_free()
 	await process_frame
 	await process_frame
 	_expect(old.get_ref() == null, "Po zabiciu zarazy narośle znikają")
+	player = Vector3(1.5, 0, -8)
+	_start(3, Vector3(0, 0, -8))
+	_tick(46)
+	_expect(boss._form.lashes[0].visible and not hits, "Rdzeń zapowiada wypad")
+	player.z -= 1.8
+	_tick(26)
+	_expect(cues == ["snare"] and not hits, "Unik przed mackami rdzenia i ściany")
+	_tick(90)
+	_expect(wounds == [14], "Jedna rana mimo równoczesnych uderzeń")
 
 func _run() -> void:
 	_build()
 	await _acid()
+	await _cleaver()
 	_worm()
 	await _corral(true)
 	await _corral(false)
