@@ -106,7 +106,7 @@ func advance(delta: float, player: Vector3) -> void:
 	var moving := (not clear or distance > reach) and (_charge <= 0.0 or _wave == 3)
 	var direction := ground - _foot
 	if moving:
-		_routes.chase(player)
+		_routes.chase_ground(player)
 		var step := _routes.towards(_foot, ground) - _foot
 		var speed := 11.6 if distance > 12.0 else 6.8
 		_foot = _routes.slide(_foot, step.limit_length(speed * delta))

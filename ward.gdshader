@@ -33,15 +33,19 @@ void fragment() {
 	c *= 1.0 + 0.22 * grit + 0.13 * fleck;
 	if (kind == 1) {
 		float runoff = noise_at(UV * vec2(21.0, 0.95)) + noise_at(UV * vec2(89.0, 3.2)) * 0.43;
-		float damp = 1.0 - smoothstep(0.0, 0.84, world.y - runoff * 0.16 + stain * 0.49);
+		float height = world.y;
+		if (abs(world.x) > 29.5 && abs(world.x) < 42.5 && world.z >= 13.0 && height > 4.81) {
+			height -= 4.8;
+		}
+		float damp = 1.0 - smoothstep(0.0, 0.84, height - runoff * 0.16 + stain * 0.49);
 		float chips = stain + fleck * 0.3 + grit * 0.16 + damp * 0.24;
 		float edge = smoothstep(0.305, 0.35, chips);
 		float peel = smoothstep(0.34, 0.37, chips);
 		c *= 0.94 + 0.27 * stain - 0.34 * damp + 0.16 * runoff - 0.35 * edge;
 		c = mix(c, vec3(0.49, 0.445, 0.368) * (0.92 + fleck * 0.6 + grit * 0.4 - 0.46 * damp), peel);
-		c *= 1.0 - 0.28 * smoothstep(3.55, 4.8, world.y);
-		rough = mix(world.y < 1.37 ? 0.45 : 0.86, 0.98, peel);
-		if (vertical < -0.99 && world.y >= 3.3 && world.y <= 4.81) {
+		c *= (0.54 + 0.46 * smoothstep(0.0, 0.37, height)) * (1.0 - 0.37 * smoothstep(3.55, 4.8, height));
+		rough = mix(height < 1.37 ? 0.67 : 0.86, 0.98, peel);
+		if (vertical < -0.99 && height >= 3.3 && height <= 4.81) {
 			c *= 1.0 - 0.52 * joint(world.xz / vec2(1.2, 0.6), 0.009);
 		}
 	} else if (kind == 2 || kind == 8) {
@@ -53,6 +57,7 @@ void fragment() {
 		} else if (world.z > -22.0 || abs(world.x) > 18.0) {
 			float walk = min(abs(world.z), min(abs(world.x), abs(abs(world.x) - 36.0)));
 			float stripe = abs(walk - 1.52);
+			c *= 1.0 - 0.35 * smoothstep(2.27, 2.92, walk) * (1.0 - smoothstep(2.92, 3.48, walk));
 			c = mix(c, vec3(0.225, 0.36, 0.34), 0.52 * smoothstep(1.61, 1.64, walk));
 			c = mix(c, vec3(0.78, 0.56, 0.29), 1.0 - smoothstep(0.018, 0.038, stripe + fleck * 0.024));
 		}

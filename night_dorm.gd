@@ -1,9 +1,8 @@
-extends "res://room_fittings.gd"
+extends "res://ward_gallery.gd"
 
 const AMBER := 0xffb556
 const ICE := 0x7bcfee
 const EXIT := 0x66f6be
-const HEIGHT := 4.8
 const BOUNDS := Rect2(-55.5, -47.25, 111, 121.5)
 const GATE := Vector3(0, 0, -43)
 const RUNE := Vector3(0, 0, -17)
@@ -73,7 +72,13 @@ func _layout() -> void:
 	_partition(0, 73.62, 110, 0.24)
 	for side: int in [-1, 1]:
 		_slab(side * 36.5, -46.5, 37, -22, 3.32)
-		_slab(side * 36.5, -22, 37, 73.5, HEIGHT)
+		_slab(side * 25.5,-22,15,73.5,HEIGHT-0.2)
+		_slab(side * 47,-22,16,73.5,HEIGHT-0.2)
+		_slab(side * 36,-22,6,13,HEIGHT)
+		_slab(side * 36,13,6,73.5,HEIGHT*2)
+		_gallery(side)
+		_sign(Vector3(side*34.52,3.25,13),"↑  PIĘTRO",AMBER,PI,2.53)
+		_sign(Vector3(side*37.48,3.25,72),"↑  PIĘTRO",AMBER,0,2.53)
 		_partition(side * 36.5, -46.62, 37, 0.24)
 		_partition(side * 55.12, 13.5, 0.24, 120)
 		_wing(side, AMBER if side < 0 else ICE, bedrooms)
@@ -320,12 +325,13 @@ func _annex(side: int) -> void:
 		for offset: float in [33.78, 38.22]:
 			_glazing(side * offset, edge * 2.9, 1.56, true)
 		_partition(side * 36, edge * 2.9, 2.88, 0.24, true)
-		_sign(Vector3(side * 36, 3.39, edge * 2.78), "MAGAZYN   /   A" if side < 0 else "MAGAZYN   /   B", tint, PI if edge > 0 else 0, 3.45)
+		_sign(Vector3(side*36,3.39,edge*2.78),"↑  SCHODY" if edge > 0 else "MAGAZYN",tint,PI if edge > 0 else 0,3.45)
 		_lockers(side * (36 + 2.21 * edge), edge * 2.47, 3, PI if edge > 0 else 0.0)
 	for x in [18, 26, 36, 45, 52]:
 		_fluorescent(side * x, 0, tint)
 	for z in [-17, -8, 9, 17, 26, 37, 46, 55, 66]:
-		_fluorescent(side * 36, z, 0xb2d9ed if z % 3 else 0xffc478)
+		if z < 13:
+			_fluorescent(side * 36,z,0xb2d9ed if z % 3 else 0xffc478)
 		_window(Vector3(side * 55, 1.77, z), -side * PI / 2)
 	for x in [23, 36, 48]:
 		var pos := Vector3(x * side, 3.25, -34.35)
