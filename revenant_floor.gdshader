@@ -1,27 +1,25 @@
 shader_type spatial;
 
-varying float age;
+uniform sampler2D mottling : repeat_enable, filter_linear_mipmap;
+varying flat vec2 spill;
 
 void vertex() {
-	age = INSTANCE_CUSTOM.x;
+	spill = INSTANCE_CUSTOM.xy;
 }
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
-	float r = length(p);
-	float a = atan(p.y, p.x);
-	float wave = sin(9.0 * a + 1.2) + 0.6 * sin(15.0 * a) + 0.3 * cos(37.0 * a);
-	float spike = pow(max(0.0, sin(13.0 * a + wave)), 12.0);
-	float edge = r - 0.48 - wave * 0.09 - spike * 0.34;
-	vec2 fleck = fract(p * 8.0) - 0.5;
-	float size = fract(sin(dot(floor(p * 8.0), vec2(64.1, 23.7))) * 415.7);
-	if (edge > 0.0 && (r > 0.97 || length(fleck) > 0.16 - size * 0.5)) {
+	vec2 offset = vec2(spill.y, spill.y * 3.7);
+	float pool = texture(mottling, p * vec2(0.13, 0.24) + offset).r;
+	float clot = texture(mottling, p * 0.93 - offset).r;
+	float edge = length(p) - 0.56 + (pool - 0.5) * 0.65 + (clot - 0.5) * 0.19;
+	if (edge > 0.0 && clot < 0.73 + edge * 0.56) {
 		discard;
 	}
-	float rim = smoothstep(-0.09, 0.0, edge);
-	ALBEDO = vec3(0.52, 0.008, 0.025) * (1.0 - 0.58 * age - 0.29 * rim);
-	EMISSION = ALBEDO * 0.19;
-	ROUGHNESS = 0.13 + age * 0.46;
-	SPECULAR = 0.76;
-	NORMAL_MAP = vec3(0.5 + 0.13 * p * rim, 1.0);
+	float dry = smoothstep(-0.15, 0.0, edge) + spill.x;
+	vec3 fresh = vec3(0.38, 0.045, 0.049) * (0.61 + 0.53 * pool + 0.27 * clot);
+	ALBEDO = mix(fresh, vec3(0.135, 0.036, 0.028), min(1.0, dry * 0.68));
+	ROUGHNESS = min(0.91, 0.25 + 0.38 * dry + 0.17 * clot);
+	SPECULAR = 0.32;
+	NORMAL_MAP = vec3(0.5 + 0.08 * p * smoothstep(-0.08, 0.0, edge), 1.0);
 }
