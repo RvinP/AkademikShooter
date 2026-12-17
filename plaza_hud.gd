@@ -20,7 +20,7 @@ func _play() -> void:
 		_panel(Rect2(26+43.5*i,83,2,5),Color.BLACK)
 	if game.plague:
 		_panel(Rect2(396,24,488,70))
-		_center("%d   /   %s" % [game.peal,game.plague.TITLE.to_upper()],51,21,GOLD,true)
+		_center("%d   /   %s" % [game.peal,game.plague.TITLE.to_upper()],51,21,GOLD)
 		var tip: String = game.plague.TIP
 		if game.peal == 7:
 			var until: float = game.plague.IMPACT-game.plague_age
