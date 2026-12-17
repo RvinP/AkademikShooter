@@ -8,7 +8,12 @@ const Routes = preload("res://swarm_routes.gd")
 const Dorm = preload("res://night_dorm.gd")
 const Form = preload("res://outbreak_form.gd")
 const WINDUP := 0.62
-const SPORE_RANGE := 3.5
+const CLEAVER_REACH := 2.12
+const LIFT := 0.8
+const CUT := 0.32
+const RECOVER := 0.84
+const LASH_RANGE := 3.5
+const LASH_TIME := 0.28
 const Worm = preload("res://worm.gd")
 
 var title: String
@@ -22,6 +27,7 @@ var _foot: Vector3
 var _time := 0.0
 var _cooldown := 0.45
 var _charge := 0.0
+var _swing := 0.0
 var _window: Vector3
 var _landing: Vector3
 var _through := Vector3.INF
@@ -46,9 +52,9 @@ func setup(wave: int, spawn: Vector3, routes: Routes, dorm: Dorm) -> void:
 	var center := spawn + Vector3.UP * 1.65
 	match wave:
 		1:
-			title = "Portier Wiktor Żółć"
-			hint = "Unikaj kwasu i zielonych kałuż"
-			radius = 0.77
+			title = "Rzeźnik z chłodni"
+			hint = "Unikaj kwasu. Odskocz spod tasaka"
+			radius = 0.9
 		2:
 			title = "Cmentarna Dżdżownica"
 			hint = "Wypełza z okna na dziedziniec"
@@ -59,8 +65,8 @@ func setup(wave: int, spawn: Vector3, routes: Routes, dorm: Dorm) -> void:
 			_worm = Worm.new(routes, center)
 			_worm.attack.connect(attack.emit)
 		3:
-			title = "Zaraza ścienna"
-			hint = "Oddal się od narośli i rdzenia"
+			title = "Żywa ściana"
+			hint = "Omijaj macki. Strzelaj w rdzeń"
 			radius = 0.83
 			center.y = 1.45
 			_cooldown = 1.0
@@ -102,26 +108,48 @@ func advance(delta: float, player: Vector3) -> void:
 	var ground := Vector3(player.x, 0, player.z)
 	var distance := _foot.distance_to(ground)
 	var clear := distance <= 13.0 and _routes.clear(target(), player + Vector3.UP)
-	var reach := 6.0 if _wave == 1 else 1.42
-	var moving := (not clear or distance > reach) and (_charge <= 0.0 or _wave == 3)
+	var locked := _charge > 0 or _swing > 0 or _burst > 0
+	var moving := not locked and (not clear or distance > 1.55)
 	var direction := ground - _foot
 	if moving:
 		_routes.chase(player)
 		var step := _routes.towards(_foot, ground) - _foot
 		var speed := 11.6 if distance > 12.0 else 6.8
+		if _wave == 1:
+			speed = 5.2 if distance > 12.0 else 2.86
 		_foot = _routes.slide(_foot, step.limit_length(speed * delta))
 		if not clear:
 			direction = step
-	if direction.length_squared() > 0.0001:
+	if not locked and direction.length_squared() > 0.0001:
 		_form.head.rotation.y = atan2(direction.x, direction.z)
 	_form.head.position.x = _foot.x
 	_form.head.position.z = _foot.z
 	match _wave:
-		1: _acid(delta, player, clear)
+		1: _butcher(delta, player, clear, distance)
 		3: _infect(delta, player)
 	_form.pose(delta, _time, moving, _charge)
+	if not _exposed and _swing > LIFT and _swing <= LIFT + CUT:
+		var blade := _form.butcher.blade
+		_contact(player, target(), blade.to_global(Form.Butcher.HEEL), blade.to_global(Form.Butcher.TIP), 22)
 
-func _acid(delta: float, player: Vector3, clear: bool) -> void:
+func _contact(player: Vector3, source: Vector3, a: Vector3, b: Vector3, harm: int) -> void:
+	var pair := Geometry3D.get_closest_points_between_segments(a, b, player + Vector3.UP * 0.28, player + Vector3.UP * 1.53)
+	if pair[0].distance_squared_to(pair[1]) <= 0.16 and _routes.clear(source, pair[1]) and _routes.clear(pair[0], pair[1]):
+		_exposed = true
+		damage.emit(harm)
+
+func _chop(delta: float) -> void:
+	if _swing <= LIFT and _swing + delta > LIFT:
+		attack.emit("heavy")
+	_swing += delta
+	var reset := 1.0 - smoothstep(LIFT + CUT + 0.11, LIFT + CUT + RECOVER, _swing)
+	_form.butcher.lift = smoothstep(0.0, LIFT - 0.1, _swing) * reset
+	_form.butcher.cut = smoothstep(LIFT, LIFT + CUT, _swing) * reset
+	if reset <= 0:
+		_swing = 0.0
+		_cooldown = 0.31
+
+func _butcher(delta: float, player: Vector3, clear: bool, distance: float) -> void:
 	_burn -= delta
 	for i in _form.pools.size():
 		var pool := _form.pools[i]
@@ -139,14 +167,22 @@ func _acid(delta: float, player: Vector3, clear: bool) -> void:
 			_burn = 0.8
 	if _form.spit.visible:
 		_fly(delta, player)
+	elif _swing > 0:
+		_chop(delta)
 	elif _cooldown <= 0 and (_charge > 0 or clear):
+		if _charge == 0 and distance <= CLEAVER_REACH:
+			_exposed = false
+			_chop(delta)
+			return
 		if _charge == 0:
 			_aim = Vector3(player.x, 0.035, player.z)
 		_charge += delta / WINDUP
 		if _charge >= 1:
 			_charge = 0.0
 			_cooldown = 2.2
-			_mouth = target() + Vector3.UP * 0.35
+			_mouth = _form.butcher.mouth()
+			if not _routes.clear(target(), _mouth):
+				return
 			_flight = 0.0
 			_form.spit.position = _mouth
 			_form.spit.show()
@@ -257,44 +293,63 @@ func _spread(player: Vector3) -> void:
 		_sites.remove_at(chosen)
 		_roots += 1
 
+func _can_lash(point: Vector3) -> bool:
+	for i in _roots + 1:
+		var source := target() if i == 0 else _form.growths[i - 1].position
+		if source.distance_squared_to(point) <= LASH_RANGE * LASH_RANGE and _routes.clear(source, point):
+			return true
+	return false
+
 func _infect(delta: float, player: Vector3) -> void:
-	_form.head.position.y = 1.4 + sin(_time * 2.9) * 0.17
+	if _burst <= 0 and _charge <= 0:
+		_form.head.position.y = 1.4 + sin(_time * 2.9) * 0.17
 	_growth -= delta
 	if _growth <= 0 and _roots < _form.growths.size() and _burst <= 0 and _cooldown >= 0.8:
 		_growth = 1.23
 		_spread(player)
-	if _cooldown <= 0:
+	if _burst > 0:
+		_burst += delta
+		if _burst >= 0.68:
+			_burst = 0.0
+	elif _cooldown <= 0 and (_charge > 0 or _can_lash(player + Vector3.UP)):
+		if _charge == 0:
+			_aim = player + Vector3.UP
 		_charge += delta / 0.84
 		if _charge >= 1.0:
 			_charge = 0.0
 			_cooldown = 2.1
-			_burst = 0.56
+			_burst = delta
 			_exposed = false
 			attack.emit("snare")
 	for i in _roots + 1:
 		var source := target()
 		if i > 0:
 			var root := _form.growths[i - 1]
-			var size := 1.0 if i < _roots else smoothstep(0.0, 0.87, 1.23 - _growth)
-			root.scale = Vector3.ONE * maxf(0.01, size * (1.0 + _charge * 0.24))
+			var size := 1.0 if i < _roots else maxf(0.01, smoothstep(0.0, 0.87, 1.23 - _growth))
+			var pulse := sin(_time * 5.8 - i * 1.7)
+			var breadth := 1.0 + _charge * 0.12 + pulse * 0.044
+			var depth := 1.0 + 0.18 * pulse + 0.45 * _charge
+			root.scale = Vector3(breadth, breadth, depth * size) * size
 			if size < 1.0:
 				continue
 			source = root.position
-		var cloud := _form.clouds[i]
-		cloud.visible = _charge > 0 or _burst > 0
-		if not cloud.visible:
-			continue
-		cloud.rotation.y = _time * 1.9
-		if _burst <= 0:
-			cloud.position = source
-			cloud.scale = Vector3.ONE * (1.34 - _charge * 0.58)
-		else:
-			if _burst == 0.56:
-				cloud.position = source
-			var reach := lerpf(SPORE_RANGE, 0.76, maxf(0, _burst - delta) / 0.56)
-			cloud.scale = Vector3.ONE * reach
-			var body := player + Vector3.UP
-			if not _exposed and cloud.position.distance_to(body) <= reach and _routes.clear(cloud.position, body):
-				_exposed = true
-				damage.emit(14)
-	_burst -= delta
+		_lash(i, source, player)
+
+func _lash(i: int, source: Vector3, player: Vector3) -> void:
+	var lash := _form.lashes[i]
+	if _charge <= 0 and _burst <= 0:
+		lash.hide()
+		return
+	var distance := source.distance_to(_aim)
+	if distance < 0.001 or distance > LASH_RANGE + 1.5 or not _routes.clear(source, _aim):
+		lash.hide()
+		return
+	var axis := (_aim - source) / distance
+	var reach := clampf(distance, 0.64, LASH_RANGE)
+	var length := minf(reach, 0.67 + 0.52 * sin(PI * _charge))
+	if _burst > 0:
+		var stroke := smoothstep(0.0, LASH_TIME, _burst) - smoothstep(0.36, 0.68, _burst)
+		length = lerpf(minf(0.67, reach), reach, stroke)
+	var previous := _form.lash(i, source, axis, length, _time * 6.3 + i)
+	if not _exposed and _burst > 0 and _burst < 0.36:
+		_contact(player, source, previous, source + axis * length, 14)

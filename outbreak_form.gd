@@ -1,11 +1,10 @@
 extends Node3D
 
 const M = preload("res://masonry.gd")
-const Figure = preload("res://figure.gd")
+const Butcher = preload("res://butcher.gd")
 const Worm = preload("res://worm.gd")
 const Tissue = preload("res://worm_tissue.gd")
 const ACID := 0xcaff39
-const SPORE := 0xff8292
 const INK := Color("27171a")
 const FLESH := Color("9d5346")
 const IVORY := Color("f5dab0")
@@ -16,9 +15,9 @@ var head := Node3D.new()
 var spit: Node3D
 var pools: Array[Node3D] = []
 var growths: Array[Node3D] = []
-var clouds: Array[Node3D] = []
+var lashes: Array[Node3D] = []
+var butcher: Butcher
 var _light := OmniLight3D.new()
-var _figure: Figure
 var _limbs: Array[Node3D] = []
 var _segments: Array[Node3D] = []
 var _tissue := Tissue.new()
@@ -38,17 +37,14 @@ func setup(wave: int, center: Vector3) -> void:
 	head.add_child(_light)
 	_light.position.z = 0.84
 	_light.omni_range = 3.8
-	_light.light_color = [Color("d9ea85"), Color("ff9454"), Color("fd8b84")][wave - 1]
-	if wave == 2:
-		_worm()
-	else:
-		var m := M.new()
-		if wave == 1:
-			_porter(m)
-		else:
-			_plague(m)
-		m.finish()
-		m.free()
+	_light.light_color = [Color("ffd4aa"), Color("ff9454"), Color("fd8b84")][wave - 1]
+	match wave:
+		1:
+			_light.position = Vector3(-0.49, 0.96, 1.51)
+			butcher = Butcher.new(head, _tissue.material.get_shader_parameter("grain"))
+			_acid()
+		2: _worm()
+		3: _plague()
 	_flare.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flare.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flare.albedo_color = Color(1.0, 0.82, 0.61, 0.72)
@@ -59,41 +55,8 @@ func flash() -> void:
 	for piece in _skin:
 		piece.material_overlay = _flare
 
-func _porter(m: M) -> void:
-	_figure = Figure.new(Figure.PORTER, true)
-	head.add_child(_figure)
-	_figure.position.y = -head.position.y
-	_figure.visual.scale = Vector3(1.68, 1.43, 1.61)
-	for mesh: MeshInstance3D in _figure.visual.find_children("*", "MeshInstance3D"):
-		for i in mesh.mesh.get_surface_count():
-			var skin: BaseMaterial3D = mesh.get_active_material(i).duplicate()
-			skin.albedo_color = Color("92aea0")
-			mesh.set_surface_override_material(i, skin)
-	var sac := _joint(head, Vector3(-0.49, 0.24, -0.07))
-	_limbs.append(sac)
-	var bile := Color("c6da68")
-	_tissue.grow([Vector4(0,-0.68,0,0.02), Vector4(0,-0.39,0,0.33), Vector4(-0.06,0.04,0,0.51), Vector4(0,0.47,-0.09,0.43), Vector4(0.1,0.64,-0.05,0.06)], INK, Color("97884a"), 0.94, 24)
-	for i in 12:
-		var turn := Basis(Vector3.UP, i * TAU / 12)
-		var k := 0.06 * sin(i * 3.7)
-		_tissue.grow([Vector4(0,-0.54,0.2,0.04), Vector4(0.05,-0.31,0.32,0.107), Vector4(k,0.1,0.42,0.18 + k), Vector4(0,0.44,0.34,0.1), Vector4(-0.11,0.6,0.12,0.02)], FLESH, bile, 0.83, 11, 0.57, turn)
-		_tissue.grow([Vector4(0,-0.52,0.29,0.024), Vector4(0,-0.31,0.43,0.028), Vector4(k,0.08,0.56 + k,0.018), Vector4(0.07,0.42,0.42,0.011), Vector4(-0.01,0.54,0.32,0.003)], INK, FLESH, 1, 6, 0, turn)
-	_tissue.attach(sac)
-	var throat := _joint(head, Vector3(0,0.35,0.19))
-	_limbs.append(throat)
-	_tissue.grow([Vector4(0,0,-0.18,0.14), Vector4(0,0,0.06,0.21), Vector4(0,-0.05,0.19,0.11), Vector4(0,0,0.29,0.15)], INK, FLESH, 0.8, 18)
-	_tissue.grow([Vector4(0,0,0.19,0.005), Vector4(0,0,0.27,0.11)], INK, bile, 0.83, 18, 1)
-	_tissue.attach(throat)
-	for side: int in [-1, 1]:
-		for i in 3:
-			var root := _joint(head, Vector3(side * 0.26, 0.18 - i * 0.22, -0.19))
-			_limbs.append(root)
-			var path: Array[Vector4] = []
-			for j in 10:
-				var p := Vector4(side * (0.19 * j - 0.014 * j * j), (0.27 - 0.088 * i) * j - 0.039 * j * j, 0.016 * j * j, 0.014 * (9.1 - j))
-				path.append(p)
-			_tissue.grow(path, FLESH, bile, 0.85, 10, 0.78)
-			_tissue.attach(root)
+func _acid() -> void:
+	var m := M.new()
 	spit = _joint(self)
 	spit.hide()
 	m.at(spit)
@@ -110,6 +73,8 @@ func _porter(m: M) -> void:
 			var p := Vector3(0.64 + 0.51 * sin(i * 1.73), 0.014, 0).rotated(Vector3.UP, i * 2.4)
 			m.put(p, Vector3(0.53, 0.036, 0.51), 0x91ce0d, M.GLOW, M.BALL)
 			m.put(p, Vector3(0.12, 0.13, 0.12), ACID, M.GLOW, M.BALL)
+	m.finish()
+	m.free()
 
 func _worm() -> void:
 	_tissue.grow([Vector4(0,0,-0.81,0.41), Vector4(0,0,-0.56,0.69), Vector4(0,0,-0.48,0.57), Vector4(0,0,-0.32,0.66), Vector4(0,0,-0.16,0.73), Vector4(0,0,0.09,0.76), Vector4(0,0,0.38,0.69), Vector4(0,0,0.45,0.49)], INK, GRISTLE, 0.98, 36)
@@ -164,7 +129,51 @@ func coil(spine: PackedVector3Array, barbs: float, time: float) -> void:
 		piece.basis = turn * Basis(Vector3.BACK, bend * 0.23) * Basis.from_scale(Vector3(pulse, pulse, 1.15) * size)
 		previous = point
 
-func _plague(m: M) -> void:
+func _colony() -> ArrayMesh:
+	_tissue.grow([Vector4(0,0,-0.28,0.83), Vector4(0,0,0.01,0.9), Vector4(0,-0.06,0.16,0.73), Vector4(0,-0.15,0.34,0.48), Vector4(0,-0.19,0.46,0.05)], INK, Color("a02925"), 1.22, 38)
+	for i in 12:
+		var turn := Basis(Vector3.BACK, i * TAU / 12)
+		var k := 0.13 * sin(i * 3.6)
+		var length := 1.15 + k
+		_tissue.grow([Vector4(k,length,-0.09,0.035), Vector4(0,0.77,0.02,0.14), Vector4(k,0.52,0.15,0.23 + 0.33 * k), Vector4(0,0.33,0.29,0.17), Vector4(0.09,0.26,0.49,0.11), Vector4(0.03,0.16,0.51,0.02)], Color("49111d"), Color("ed6656"), 0.91, 16, 0.38, turn)
+		for j in range(-2,3):
+			var x := j * 0.044
+			_tissue.grow([Vector4(k,0.95,0.055,0.004), Vector4(x * 0.65,0.71,0.166,0.018), Vector4(k + x,0.51,0.35 + k * 0.33,0.031), Vector4(x,0.32,0.46,0.026), Vector4(0.09 + x * 0.62,0.24,0.58,0.016), Vector4(0.03,0.16,0.51,0.003)], Color("751220"), Color("ffac8c"), 0.77, 7, 0.38, turn)
+		_tissue.grow([Vector4(0.11,0.17,0.56,0.031), Vector4(-0.07,0.32,0.48,0.038), Vector4(k + 0.04,0.56,0.36,0.027), Vector4(-0.12,0.76,0.15,0.018), Vector4(0.16,length,0,0.009)], Color("471326"), Color("ae3333"), 1, 8, 0, turn)
+		_tissue.grow([Vector4(0,0.63,0.27,0.025), Vector4(0.16,0.79,0.11,0.021), Vector4(0.12,0.91,0.05,0.022), Vector4(0.35,1.05,0,0.002)], Color("882426"), INK, 1, 8, 0, turn)
+		if i % 2:
+			_tissue.grow([Vector4(-0.08,0.34,0.39,0.069), Vector4(-0.04,0.27,0.56,0.057), Vector4(0,0.21,0.69,0.028), Vector4(0.02,0.11,0.71,0.002)], FLESH, IVORY, 0.85, 10, 0.4, turn)
+	return _tissue.finish()
+
+func _lashes() -> void:
+	_tissue.grow([Vector4(0,0,0,0.19), Vector4(0,0,0.24,0.16), Vector4(0.08,0,0.47,0.14), Vector4(-0.06,0,0.78,0.073), Vector4(0,0,1.0,0.052)], INK, Color("b33d38"), 1.0, 14)
+	for i in 6:
+		var turn := Basis(Vector3.BACK, i * TAU / 6)
+		_tissue.grow([Vector4(0,0.12,0.02,0.046), Vector4(0.1,0.1,0.24,0.05), Vector4(0.08,0.09,0.44,0.039), Vector4(-0.05,0.065,0.71,0.025), Vector4(0,0.054,0.99,0.017)], FLESH, Color("ffab86"), 0.82, 9, 0.62, turn)
+	var cord := _tissue.finish()
+	for i in 3:
+		var turn := Basis(Vector3.BACK, i * TAU / 3)
+		_tissue.grow([Vector4(0,0,-0.32,0.056), Vector4(0,0.09,-0.24,0.086), Vector4(0,0.14,-0.17,0.078), Vector4(0.05,0.17,-0.09,0.048), Vector4(0.07,0.09,-0.03,0.03), Vector4(0.01,0,0,0.003)], Color("a42e1e"), IVORY, 0.83, 11, 0.86, turn)
+	var barb := _tissue.finish()
+	for i in COLONIES + 1:
+		var lash := _joint(self)
+		lashes.append(lash)
+		lash.hide()
+		_tissue.attach(lash, cord)
+		_tissue.attach(lash, barb)
+
+func lash(index: int, source: Vector3, axis: Vector3, length: float, coil_angle: float) -> Vector3:
+	var node := lashes[index]
+	var barb := node.get_child(1) as Node3D
+	var previous := barb.global_position if node.visible else source
+	node.show()
+	node.position = source
+	node.basis = Basis.looking_at(axis, Vector3.RIGHT if absf(axis.y) > 0.98 else Vector3.UP, true) * Basis(Vector3.BACK, coil_angle)
+	node.get_child(0).scale.z = length - 0.19
+	barb.position.z = length
+	return previous
+
+func _plague() -> void:
 	_tissue.grow([Vector4(0,0,-0.76,0.02), Vector4(0,0,-0.43,0.59), Vector4(0,0,-0.21,0.76), Vector4(0,0,0.24,0.64), Vector4(0,0,0.57,0.46), Vector4(0,0,0.71,0.31), Vector4(0,0,0.6,0.004)], INK, Color("cf604a"), 1.15, 24, 0.72)
 	_tissue.attach(head)
 	for i in 13:
@@ -179,22 +188,9 @@ func _plague(m: M) -> void:
 			var x := j * 0.077
 			_tissue.grow([Vector4(0,-0.16,0.36,0.058), Vector4(x,0.14,0.26,0.052), Vector4(x,0.39,0.29,0.04), Vector4(k + x * 0.6,0.58,0.34,0.035), Vector4(k,0.83 + k,0.19,0.004)], FLESH, Color("ef997b"), 0.9, 7, 0.68)
 		_tissue.attach(leaf)
-	for i in 15:
-		var turn := Basis(Vector3.BACK, TAU * i / 15)
-		_tissue.grow([Vector4(0,0,0.11,0.18), Vector4(0,0.32,0.08,0.146), Vector4(0.082,0.49,0.09,0.086), Vector4(0,0.65,0,0.05), Vector4(0.14,0.88 + 0.15 * sin(i),0,0.004)], FLESH, INK, 0.73, 9, 0, turn)
-		_tissue.grow([Vector4(0,0,0.31,0.051), Vector4(0,0.2,0.24,0.076), Vector4(0.07,0.46,0.17,0.041), Vector4(0,0.62,0.06,0.004)], Color("ff9076"), FLESH, 0.83, 8, 0.65, turn)
-	var colony := _tissue.finish()
-	for n in COLONIES + 1:
-		var cloud := _joint(self)
-		clouds.append(cloud)
-		cloud.hide()
-		m.at(cloud)
-		for i in 52:
-			var y := (i - 25.5) / 27.0
-			var p := Vector3(sqrt(1.0 - y*y), y, 0).rotated(Vector3.UP, i * 2.4)
-			m.put(p, Vector3.ONE * (0.032 + 0.045 * absf(sin(i))), SPORE if i % 3 else 0xffd5af, M.GLOW, M.BALL)
-		if n == 0:
-			continue
+	_lashes()
+	var colony := _colony()
+	for n in COLONIES:
 		var growth := _joint(self)
 		growths.append(growth)
 		growth.hide()
@@ -207,16 +203,10 @@ func pose(delta: float, time: float, moving: bool, charge: float) -> void:
 			for piece in _skin:
 				piece.material_overlay = null
 	_light.light_energy = 0.75 + sin(time * 4.5) * 0.18 + charge * 3.5
-	if _figure:
-		_figure.pose(delta * (1.6 if moving else 1.0), _figure.global_position + head.basis.z, moving)
-		_figure.visual.rotation.x = -charge * 0.14
-		var breath := sin(time * 4.2)
-		_limbs[0].scale = Vector3(1.0 + breath * 0.07, 1.0 - breath * 0.04, 1.0) * (1.0 + charge * 0.29)
-		_limbs[0].rotation.z = 0.11 * sin(time * 3.1)
-		_limbs[1].scale = Vector3(1.0, 1.0, 1.0 + 0.71 * charge)
-		for i in range(2, _limbs.size()):
-			_limbs[i].rotation.x = 0.26 * sin(time * 3.5 + i) - charge * 0.46
-			_limbs[i].rotation.z = 0.13 * cos(time * 5.5 - 1.4 * i)
+	if butcher:
+		butcher.pose(delta, time, moving, head.position, charge)
+		_light.light_color = Color("ffd4aa").lerp(Color("caff39"), charge)
+		_light.light_energy += 0.43 + butcher.lift * 1.52
 	elif not _segments.is_empty():
 		for i in _limbs.size():
 			_limbs[i].rotation.x = 0.09 * sin(time * 5.1 + i) + 0.16 - 1.05 * charge
