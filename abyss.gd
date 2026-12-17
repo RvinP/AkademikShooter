@@ -17,6 +17,8 @@ var eyes: Array[MeshInstance3D] = []
 var _tissue := Tissue.new()
 var _rng := RandomNumberGenerator.new()
 var _globe := SphereMesh.new()
+var _lens := _globe.generate_triangle_mesh()
+var _sockets: TriangleMesh
 var _iris := ShaderMaterial.new()
 var _blind := StandardMaterial3D.new()
 
@@ -31,9 +33,16 @@ func _ready() -> void:
 	_blind.albedo_color = INK
 	_blind.roughness = 0.64
 	_mantle()
-	_dentition()
 	for side: int in [-1, 1]:
 		_orbits(side)
+	var sockets := _tissue.finish()
+	var rigid := _tissue.material.duplicate() as ShaderMaterial
+	rigid.set_shader_parameter("rigid", true)
+	sockets.surface_set_material(0, rigid)
+	_sockets = sockets.generate_triangle_mesh()
+	_tissue.attach(self, sockets)
+	_dentition()
+	for side: int in [-1, 1]:
 		_fins(side)
 		_barbels(side)
 		_limbs(side)
@@ -53,13 +62,15 @@ func pose(t: float, viewer: Vector3, danger: float, recoil: float, sink: float) 
 func pierce(origin: Vector3, direction: Vector3) -> bool:
 	for eye in eyes:
 		var local := eye.global_transform.affine_inverse()
-		var start := local * origin
-		var ray := (local.basis * direction).normalized()
-		var depth := -start.dot(ray)
-		if depth > 0.0 and (start + ray * depth).length_squared() <= _globe.radius * _globe.radius:
-			eye.material_override = _blind
-			eyes.erase(eye)
-			return true
+		var hit := _lens.intersect_ray(local * origin, (local.basis * direction).normalized())
+		if hit.is_empty():
+			continue
+		var contact: Vector3 = hit.position
+		if not _sockets.intersect_segment(to_local(origin), eye.transform * contact).is_empty():
+			return false
+		eye.material_override = _blind
+		eyes.erase(eye)
+		return true
 	return false
 
 func lash() -> ArrayMesh:

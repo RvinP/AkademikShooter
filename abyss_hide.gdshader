@@ -5,19 +5,22 @@ uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float age;
 uniform float gape;
 uniform float wound;
+uniform bool rigid = false;
 varying vec3 skin;
 
 void vertex() {
 	skin = VERTEX;
-	float jaw = smoothstep(5.0, 17.0, skin.z) * (1.0 - smoothstep(12.0, 16.0, abs(skin.y)));
-	jaw *= (1.0 - smoothstep(8.0, 17.0, abs(skin.x))) * clamp(skin.y / 5.0, -1.0, 1.0);
-	VERTEX.y -= 8.0 * (1.0 - gape) * jaw;
-	VERTEX.z += 1.5 * gape * jaw;
-	float drift = age * 1.13 + 0.21 * skin.y + 0.16 * skin.x;
-	float flex = COLOR.a * COLOR.a;
-	VERTEX.xz += flex * vec2(3.2 * sin(drift), 2.8 * cos(drift * 1.3));
-	VERTEX.y += flex * sin(1.7 * age + skin.z * 0.16) * 3.7;
-	VERTEX.x += smoothstep(26.0, 41.0, abs(skin.x)) * sin(age + skin.y * 0.1) * 3.5;
+	if (!rigid) {
+		float jaw = smoothstep(5.0, 17.0, skin.z) * (1.0 - smoothstep(12.0, 16.0, abs(skin.y)));
+		jaw *= (1.0 - smoothstep(8.0, 17.0, abs(skin.x))) * clamp(skin.y / 5.0, -1.0, 1.0);
+		VERTEX.y -= 8.0 * (1.0 - gape) * jaw;
+		VERTEX.z += 1.5 * gape * jaw;
+		float drift = age * 1.13 + 0.21 * skin.y + 0.16 * skin.x;
+		float flex = COLOR.a * COLOR.a;
+		VERTEX.xz += flex * vec2(3.2 * sin(drift), 2.8 * cos(drift * 1.3));
+		VERTEX.y += flex * sin(1.7 * age + skin.z * 0.16) * 3.7;
+		VERTEX.x += smoothstep(26.0, 41.0, abs(skin.x)) * sin(age + skin.y * 0.1) * 3.5;
+	}
 }
 
 void fragment() {

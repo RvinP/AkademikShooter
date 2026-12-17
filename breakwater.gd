@@ -65,7 +65,7 @@ func _attack(delta: float, eye: Vector3) -> void:
 		var toward := Vector3(_monster.position.x - eye.x, 0, _monster.position.z - eye.z).normalized()
 		_lash.position = _mark + toward.rotated(Vector3.UP, -side * 0.58) * 17.0
 		_bearing = Basis.looking_at(_lash.position.direction_to(_mark))
-		hint = "Macka! W lewo · A + Q" if side > 0 else "Macka! W prawo · D + Q"
+		hint = "Macka! Zrób unik [Q]"
 		warning.emit()
 	if _until <= 0.0:
 		_until += 3.45 + float(health) / maximum

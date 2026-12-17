@@ -33,6 +33,11 @@ func _run() -> void:
 	camera.position.x -= 7.0
 	_advance(25)
 	_expect(warnings == 2 and harm == first and stage.danger == 0.0, "Macka nie śledzi uniku w bok")
+	camera.position = Vector3(0, 26.1, -8)
+	stage.advance(9.5 - stage._age, camera.position)
+	var outer: MeshInstance3D = stage._monster.eyes.back()
+	var rim := outer.to_global(Vector3(-0.51, 0, 0))
+	_expect(not stage.shoot(camera.position, camera.position.direction_to(rim)), "Brzeg oczodołu zasłania oko przed harpunem")
 	_advance(900)
 	_expect(harm >= 100 and stage.health == stage.maximum, "Samo czekanie zabija gracza, nie bestię")
 	_windup()
@@ -52,8 +57,9 @@ func _advance(frames: int) -> void:
 		stage.advance(STEP, camera.position)
 
 func _windup() -> void:
+	var previous := warnings
 	for frame in 150:
-		if stage.danger > 0.0:
+		if warnings > previous and stage.danger > 0.0:
 			return
 		_advance(1)
 	_expect(false, "Brak kolejnego zamachu")
