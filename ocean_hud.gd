@@ -40,7 +40,7 @@ func _play() -> void:
 		_center("%s   ruch      Mysz   celowanie      Esc   pauza" % Keys.movement(),669,17)
 	_harpoon()
 	if game.testing:
-		_panel(Rect2(26,24,257,38))
+		_panel(Rect2(26,24,278,38))
 		var status := "wł." if game.immortal else "wył."
 		_text("TEST   /   I   Nieśmiertelność: "+status,42,49,15,MINT if game.immortal else DIM,true)
 
