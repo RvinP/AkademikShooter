@@ -18,7 +18,7 @@ func _play() -> void:
 	_text(str(game.life), 151, 656, 14, MINT if game.life > 40 else RED, true)
 	var left: int = 925 - 22 * (game.unlocked.size() - 4)
 	_panel(Rect2(left,630,1254-left,64))
-	var selected: String = game.gear.NAMES[game.slot]
+	var selected: String = game.gear.names[game.slot]
 	if not game.unlocked[game.slot]:
 		selected = "Zbierz sprzęt"
 	elif game.slot == 0:
@@ -33,10 +33,10 @@ func _play() -> void:
 			_panel(Rect2(x-2,661,14,2), GOLD)
 	var wait_time: float = game.next_use[game.slot] - game.elapsed
 	if wait_time > 0:
-		_panel(Rect2(left,691,(1254-left)*(1-wait_time/game.INTERVAL[game.slot]),3), MINT)
+		_panel(Rect2(left,691,(1254-left)*(1-wait_time/game.intervals[game.slot]),3), MINT)
 	if game.elapsed < 5:
-		_panel(Rect2(437,650,406,39))
-		_center("Shift  Sprint     Spacja  Skok     %s  Unik     Esc  Pauza" % Keys.label(KEY_Q), 676, 16)
+		_panel(Rect2(437,579,406,39))
+		_center("Shift  Sprint     Spacja  Skok     %s  Unik     Esc  Pauza" % Keys.label(KEY_Q), 605, 16)
 
 func _evade() -> void:
 	var center := Vector2(640,360)

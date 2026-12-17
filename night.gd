@@ -7,8 +7,8 @@ const Trails = preload("res://night_trails.gd")
 const Bodies = preload("res://revenants.gd")
 const Hud = preload("res://night_hud.gd")
 const REACH := 1.35
-const INTERVAL := [0.42, 0.51, 0.33, 0.095, 0.65, 1.3, 0.85]
 
+var intervals: Array[float] = [0.42, 0.51, 0.33, 0.095, 0.65, 1.3, 0.85]
 var props := Props.new()
 var trails := Trails.new()
 var capacity := 0
@@ -25,7 +25,6 @@ var nova := 0.0
 var waypoint := Vector3(0,0,6)
 
 func _ready() -> void:
-	gear = Gear.new()
 	add_child(sound)
 	add_child(props)
 	add_child(trails)
@@ -51,6 +50,7 @@ func _ready() -> void:
 	_set_state("play")
 
 func _setup_level() -> void:
+	gear = Gear.new()
 	hud = Hud.new()
 	var campus := Campus.new()
 	add_child(campus)
@@ -58,7 +58,7 @@ func _setup_level() -> void:
 	_demons(campus)
 	swarm = load("res://swarm.gd").new()
 	swarm.setup(campus)
-	unlocked.resize(Props.SPARK + 1)
+	unlocked.resize(Props.RIFLE + 1)
 	props.setup(gear)
 
 func _demons(campus: Node3D) -> void:
@@ -89,7 +89,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			slot = choice
 			swing = 0
 		else:
-			_notice("Znajdź sprzęt: " + Gear.NAMES[choice])
+			_notice("Znajdź sprzęt: " + gear.names[choice])
 
 func _physics_process(delta: float) -> void:
 	if state != "play":
@@ -105,14 +105,14 @@ func _physics_process(delta: float) -> void:
 		return
 	if click_slot >= 0:
 		_attack(click_slot)
-	elif attacking and slot == Props.SPARK:
+	elif attacking and slot == Props.RIFLE:
 		_attack(slot)
 	if pulse:
 		_supernova()
 	click_slot = -1
 	pulse = false
 	trails.advance(delta)
-	swing = maxf(0,swing-delta/minf(0.26,INTERVAL[slot]))
+	swing = maxf(0,swing-delta/minf(0.26,intervals[slot]))
 	if gear.visible:
 		gear.hold(slot,step_phase,sin(swing*PI),elapsed)
 	props.pose(elapsed,player.position,nova)
@@ -150,16 +150,19 @@ func _collect() -> void:
 				props.exit_light.visible = seals == Props.SEALS.size()
 				_notice("Wróć do bramy" if props.exit_light.visible else "Pieczęć   %d / 3" % seals)
 			_:
-				if item.kind == Props.BAR:
-					bars += 1
-				if not unlocked[slot]:
-					slot = item.kind
-				unlocked[item.kind] = true
-				gear.visible = true
-				_notice("Szybszy zamach" if item.kind == Props.BAR and bars > 1 else "%d    %s" % [item.kind+1,Gear.NAMES[item.kind]])
+				_pickup(item.kind)
 		item.visible = false
 		sound.play("key")
 	_check_exit(foot)
+
+func _pickup(kind: int) -> void:
+	if kind == Props.BAR:
+		bars += 1
+	if not unlocked[slot]:
+		slot = kind
+	unlocked[kind] = true
+	gear.visible = true
+	_notice("Szybszy zamach" if kind == Props.BAR and bars > 1 else "%d    %s" % [kind+1,gear.names[kind]])
 
 func _check_exit(foot: Vector3) -> void:
 	if seals == Props.SEALS.size():
@@ -176,35 +179,36 @@ func _attack(tool: int) -> void:
 		return
 	if elapsed < next_use[tool]:
 		return
-	next_use[tool] = elapsed + INTERVAL[tool]
-	var origin := camera.global_position
-	var direction := -camera.global_basis.z
-	var hit: String
+	next_use[tool] = elapsed + intervals[tool]
 	trails.begin(tool,camera)
-	match tool:
-		Props.BAR:
-			next_use[tool] -= 0.075*(bars-1)
-			hit = swarm.strike(origin,direction,false)
-		Props.SWORD:
-			hit = swarm.slash(origin,direction)
-		Props.STARS:
-			hit = swarm.stars(origin,direction)
-		Props.SPARK:
-			hit = swarm.spark(origin,direction)
-		Props.PRISM:
-			hit = swarm.prism(origin,direction)
-		Props.BELL:
-			hit = swarm.bell(origin,direction)
-		Props.COMET:
-			hit = swarm.comet(origin,direction)
+	var hit := _use(tool,camera.global_position,-camera.global_basis.z)
 	trails.finish()
 	if tool == slot:
 		swing = 1
-	sound.play("flash" if tool >= Props.SPARK else "slide")
 	if not hit.is_empty():
 		hit_time = 0.17
-		if tool != Props.SPARK:
+		if tool != Props.RIFLE or trails.ballistic:
 			sound.play("crack")
+
+func _use(tool: int, origin: Vector3, direction: Vector3) -> String:
+	sound.play("flash" if tool >= Props.RIFLE else "slide")
+	match tool:
+		Props.BAR:
+			next_use[tool] -= 0.075*(bars-1)
+			return swarm.strike(origin,direction,false)
+		Props.SWORD:
+			return swarm.slash(origin,direction)
+		Props.STARS:
+			return swarm.stars(origin,direction)
+		Props.RIFLE:
+			return swarm.spark(origin,direction)
+		Props.PRISM:
+			return swarm.prism(origin,direction)
+		Props.BELL:
+			return swarm.bell(origin,direction)
+		Props.COMET:
+			return swarm.comet(origin,direction)
+	return ""
 
 func _supernova() -> void:
 	if charges == 0:
