@@ -5,6 +5,7 @@ enum { PRISM = 4, BELL, COMET }
 const VIOLET := Color("cb9aff")
 const GOLD := Color("ffdf67")
 const EMBER := Color("ff603b")
+var names := NAMES
 var bar := Node3D.new()
 var sword := Node3D.new()
 var stars := Node3D.new()
@@ -27,12 +28,10 @@ func _devices() -> void:
 	for tool in tools:
 		_rig.add_child(tool)
 		tool.position = Vector3(0,-6,-13)
-		if tool != bar:
-			_box(tool, Vector3.ZERO, Vector3(153,28,30), TEAL, 6)
-			for side in [-1,1]:
-				_box(tool, Vector3(side*49,0,0), Vector3(9,33,33), BRASS, 3)
+	for tool in [stars,prism,bell,comet]:
+		_handle(tool)
 	_crowbar()
-	_blade()
+	_weapons()
 	stars.add_child(wheel)
 	wheel.position = Vector3(0,87,-23)
 	_round(wheel, Vector3.ZERO, 57, 14, BRASS)
@@ -48,6 +47,21 @@ func _devices() -> void:
 		var ray := Vector3.UP.rotated(Vector3.BACK, angle)
 		_part(wheel, point, ray*47, Vector3(41,63,10), SILVER).rotation.z = angle+0.36
 		_part(wheel, point, ray*44, Vector3(10,48,13), MINT).rotation.z = angle+0.36
+	_prism(point)
+	_bell()
+	_comet(point)
+	for tint in [VIOLET, GOLD, EMBER]:
+		_materials[tint].shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+func _handle(tool: Node3D) -> void:
+	_box(tool, Vector3.ZERO, Vector3(153,28,30), TEAL, 6)
+	for side in [-1,1]:
+		_box(tool, Vector3(side*49,0,0), Vector3(9,33,33), BRASS, 3)
+
+func _weapons() -> void:
+	_handle(sword)
+	_handle(spark)
+	_blade()
 	spark.add_child(halo)
 	halo.position = Vector3(0,58,-59)
 	_part(halo, _ball, Vector3.ZERO, Vector3(41,41,95), PAPER)
@@ -60,11 +74,6 @@ func _devices() -> void:
 	for side in [-1,1]:
 		_box(spark, Vector3(side*65,32,-32), Vector3(19,72,29), BRASS, 7).rotation.x = -0.75
 		_box(spark, Vector3(side*65,56,-90), Vector3(14,14,92), MINT, 5)
-	_prism(point)
-	_bell()
-	_comet(point)
-	for tint in [VIOLET, GOLD, EMBER]:
-		_materials[tint].shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 func _prism(point: CylinderMesh) -> void:
 	prism.add_child(shards)
@@ -135,11 +144,14 @@ func pickup(slot: int) -> Node3D:
 		model.rotation.z = 0.9
 	return model
 
+func _select(active: Node3D) -> void:
+	for tool in tools:
+		tool.visible = tool == active
+
 func hold(slot: int, phase: float, swing: float, time: float) -> void:
 	pose(0, phase, swing, 0)
 	var active := tools[slot]
-	for tool in tools:
-		tool.visible = tool == active
+	_select(active)
 	if active == bar or active == sword:
 		_rig.rotation.z += 0.74 + swing*1.02
 		_rig.rotation.y += swing*0.66
@@ -162,7 +174,11 @@ func hold(slot: int, phase: float, swing: float, time: float) -> void:
 		fire.position.z = -swing*125
 		_rig.rotation.x -= swing*0.36
 		_rig.position += Vector3(0,0.012,0.023)*swing
+	_arms()
+
+func _arms(left := Transform3D.IDENTITY, right := Transform3D.IDENTITY) -> void:
 	var local: Transform3D = _rig.transform.affine_inverse()
 	for cuff in sleeves:
 		var elbow := Vector3(0.075 + signf(cuff.x)*0.102, -0.16, -0.055)
-		_span(sleeves[cuff], cuff, local * elbow, 76, 72)
+		var grip := left if cuff.x < 0 else right
+		_span(sleeves[cuff], grip * cuff, local * elbow, 76, 72)

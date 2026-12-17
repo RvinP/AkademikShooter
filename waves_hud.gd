@@ -1,5 +1,21 @@
 extends "res://night_hud.gd"
 
+func _play() -> void:
+	super()
+	if game.slot not in game.ammo:
+		return
+	var stock: Dictionary = game.ammo[game.slot]
+	var loading: bool = game.reload_left > 0
+	var tint := GOLD if loading else (TEXT if stock.magazine else RED)
+	var hint := "%s  Przeładuj" % Keys.label(KEY_R) if stock.reserve else "Brak zapasu"
+	if loading:
+		hint = "Ładowanie  %.1f s" % game.reload_left
+	_panel(Rect2(1040,663,204,26))
+	_text(hint,1040,682,14,tint)
+	_text("%02d / %03d" % [stock.magazine,stock.reserve],1162,682,16,tint,true)
+	if loading:
+		_panel(Rect2(1040,691,214*(1.0-game.reload_left/game.GUNS[game.slot].reload_time),3),GOLD)
+
 func _mission() -> void:
 	_panel(Rect2(26,24,414,72))
 	var place := "POLITECHNIKA" if game.checkpoint else "AKADEMIK"
@@ -24,14 +40,15 @@ func _result() -> void:
 		_center("Pokonaj wyznaczoną liczbę zombie w każdej fali. Potem biegnij do bramy.", 211, 21, MINT)
 		_center("%s   ruch       Shift   sprint       Spacja   skok       Mysz   widok" % Keys.movement(), 262, 19)
 		_center(EVADE_TIP % Keys.label(KEY_Q), 302, 19, MINT)
-		_center("1   Łom       2   Miecz widmowy       3   Gwiazdy       4   Karabin iskrowy", 342, 19)
-		_center("5   Pryzmat   /   wachlarz        6   Dzwon   /   krąg        7   Kometa   /   wybuch", 382, 19, GOLD)
-		_center("LPM   użyj sprzętu       PPM   Supernowa", 422, 19)
-		var tip := "Na placu sprawdź boczne aleje. W gmachu uważaj na czary demonów." if game.checkpoint else "W połowie korytarza znajdziesz Dzwon w lewym skrzydle, a Kometę w prawym."
-		_center(tip, 474, 18, DIM)
+		_center("1   Łom       2   Miecz stalowy       3   Gwiazdy       4   Karabin automatyczny", 342, 19)
+		_center("5   Pryzmat   /   wachlarz        6   Dzwon   /   krąg        7   Kometa   /   wybuch", 378, 19, GOLD)
+		_center("8   Miecz dwuręczny   /   szerokie cięcie        9   Karabin wyborowy   /   pojedynczy strzał", 414, 19)
+		_center("LPM   atak (przytrzymaj dla serii)       %s   przeładuj       PPM   Supernowa" % Keys.label(KEY_R), 450, 19, MINT)
+		var tip := "Na placu szukaj broni w bocznych alejach. Zielone skrzynki zawierają amunicję." if game.checkpoint else "Lewe skrzydło: Dzwon i miecz dwuręczny. Prawe: Kometa i karabin wyborowy. Zielone skrzynki: amunicja."
+		_center(tip, 496, 18, DIM)
 		if not game.checkpoint:
-			_center("Podnieś runę przy wyjściu. Podejdź do popękanej ściany, wyceluj i naciśnij %s." % Keys.label(KEY_E), 506, 18, MINT)
-		_center("ESC   Wznów grę          M   Porzuć bieg", 554, 22, GOLD)
+			_center("Podnieś runę przy wyjściu. Podejdź do popękanej ściany, wyceluj i naciśnij %s." % Keys.label(KEY_E), 528, 18, MINT)
+		_center("ESC   Wznów grę          M   Porzuć bieg", 576, 22, GOLD)
 		return
 	var won: bool = game.state == "won"
 	var place := "Politechnika" if game.checkpoint else "Akademik"
