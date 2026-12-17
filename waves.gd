@@ -61,6 +61,7 @@ class Checkpoint:
 				taken.append(i)
 
 var checkpoint: Checkpoint
+var saved: Dictionary
 var ammo: Dictionary
 var shards := 0
 var reload_left := 0.0
@@ -105,6 +106,9 @@ func _setup_level() -> void:
 			props.drops[i].hide()
 		_notice("Jaskinia   /   Druga połowa próby")
 	else:
+		if not saved.is_empty():
+			for kind: int in saved.hotbar:
+				_pickup(kind)
 		_notice("Jaskinia   /   Zbieraj sprzęt w biegu")
 	swarm = preload("res://relic_swarm.gd").new()
 	swarm.prepare(cave,Grotto.BOUNDS)
@@ -347,4 +351,5 @@ func _check_exit(foot: Vector3) -> void:
 func _restart() -> void:
 	var next = load(scene_file_path).instantiate()
 	next.checkpoint = checkpoint
+	next.saved = saved
 	_continue_to(next)

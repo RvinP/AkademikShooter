@@ -31,7 +31,7 @@ func advance(delta: float, player: CharacterBody3D, pack: Array[Watcher], sound)
 		_next = 0.4
 		var best := 38.0
 		for hunter in pack:
-			if not hunter.visible:
+			if not hunter.visible or hunter.fallen > 0 or hunter.strike > 0:
 				continue
 			var distance := hunter.position.distance_to(player.position)
 			if distance < best and distance > 7:
@@ -41,13 +41,17 @@ func advance(delta: float, player: CharacterBody3D, pack: Array[Watcher], sound)
 			return
 		visible = true
 		_age = 0
+	if not is_instance_valid(_thrower) or _thrower.fallen > 0 or not _thrower.visible:
+		if is_instance_valid(_thrower):
+			_thrower.throw_phase = -1
+		_thrower = null
+		if _age < WINDUP:
+			hide()
+			return
 	var previous := _age
 	_age += delta
-	if _age < 0.88:
-		_thrower.throw_phase = _age/0.88
-	elif _thrower:
-		_thrower.throw_phase = -1
-		_thrower = null
+	if _thrower:
+		_thrower.throw_phase = minf(1,_age/0.88)
 	if _age < WINDUP:
 		position = _thrower.throwing_hand()
 		return
@@ -57,6 +61,9 @@ func advance(delta: float, player: CharacterBody3D, pack: Array[Watcher], sound)
 		target = player.position+forward*(5.2+maxf(0,player.velocity.dot(forward))*FLIGHT)
 		target.y = 0.13
 		sound.echo("bough",_start)
+	if _thrower and _age >= 0.88:
+		_thrower.throw_phase = -1
+		_thrower = null
 	var t := (_age-WINDUP)/FLIGHT
 	if t < 1:
 		position = _start.lerp(target,t)+Vector3.UP*(13.0*t*(1.0-t))

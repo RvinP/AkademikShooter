@@ -2,6 +2,7 @@ extends "res://hud.gd"
 
 const Trail = preload("res://pilgrimage.gd")
 const Mouth = Trail.Mouth
+const BELOW := ["Zejście", "Obóz pod skałą", "Czarny Staw", "Las bez słońca", "Kamienny Krąg", "Zatopiony Chór", "Gęstwina", "Ostatni Ogień", "Wąwóz", "Brama Prób"]
 var _needle := PackedVector2Array([Vector2(0,-12), Vector2(9,9), Vector2(0,5), Vector2(-9,9)])
 
 func _play() -> void:
@@ -13,7 +14,10 @@ func _play() -> void:
 		_center("AKT 0     /     PRZED ŚWITEM",592,16,MINT)
 		_center("W    Wyjdź z kapsuły",632,23)
 	else:
+		game.kit.draw(self,game)
 		_compass()
+		if game.outside < 6:
+			_center("LPM   Atak        Q   Unik        Shift   Bieg        1–4   Broń",112,18)
 
 func _compass() -> void:
 	var foot: Vector3 = game.player.position
@@ -31,8 +35,9 @@ func _compass() -> void:
 	draw_set_transform(Vector2(51,57),atan2(local.x,-local.z))
 	draw_colored_polygon(_needle,GOLD)
 	draw_set_transform(Vector2.ZERO)
-	_text(Trail.PLACES[district],78,50,18,TEXT,true)
-	_text("Jaskinia   %d m" % ceili(Vector2(p.x,p.z).length()),78,74,16,GOLD)
+	_text(BELOW[district] if game.underground else Trail.PLACES[district],78,50,18,TEXT,true)
+	var goal := "Próby" if game.underground else "Jaskinia"
+	_text("%s   %d m" % [goal,ceili(Vector2(p.x,p.z).length())],78,74,16,GOLD)
 	var echo = game.echoes
 	if not echo.label.is_empty():
 		var tip: String = echo.label
@@ -47,10 +52,22 @@ func _compass() -> void:
 
 func _result() -> void:
 	_panel(Rect2(0,0,1280,720),INK)
-	_center("Przed świtem",279,52)
-	_center("E   Reaguj na to, co dzieje się po drodze. Za trzecim obozem szukaj jaskini.",356,21,MINT)
-	_center("WASD   Ruch          Shift   Bieg          Mysz   Rozglądanie się",414,18)
+	if game.state == "lost":
+		_center("Porażka",279,52,RED)
+		_center("Powrót do punktu kontrolnego   /   %d m" % game.checkpoint,356,21,MINT)
+		return
+	_center("Pod ziemią" if game.underground else "Przed świtem",279,52)
+	_center("Idź za ogniem do bramy prób." if game.underground else "Za trzecim obozem szukaj jaskini.",342,21,MINT)
+	_center("WASD   Ruch        Shift   Bieg        Spacja   Skok        Q   Unik",401,18)
+	_center("LPM   Atak        1–4   Broń        E   Reakcja na szlaku",439,18)
+	if game.testing:
+		_center("I   Nieśmiertelność: " + ("wł." if game.immortal else "wył."),489,18,GOLD)
+
+func sync_actions() -> void:
+	super()
+	if game.state == "lost":
+		actions.get_child(0).text = "Wróć na szlak"
 
 func _pause_actions() -> Button:
 	super()
-	return _option(actions,"Pomiń prolog",KEY_ENTER)
+	return _option(actions,"Do prób" if game.underground else "Do jaskini",KEY_ENTER)

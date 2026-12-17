@@ -3,24 +3,33 @@ extends "res://runner.gd"
 const OPEN := 5.0
 const SILENCE := 20.0
 const WATCHERS := 7
+const CHECKPOINTS := [250,455,735,1000,1270,1550,1810,2060,2280]
+@export var underground := false
+var checkpoint := 0
+var saved: Dictionary
+var kit
+var threats
 const Trail = preload("res://pilgrimage.gd")
 const Forest = preload("res://primeval.gd")
 const Elders = preload("res://forest_elders.gd")
 var elders := Elders.new()
 var echoes := preload("res://trail_echo.gd").new()
 var choir := preload("res://choir.gd").new(Vector3(-24,3.7,-1416))
-var forest := Forest.new()
+var forest: Forest
 const Watcher = preload("res://watcher.gd")
 const Run = preload("res://watcher_run.gd")
-var pod := preload("res://chronopod.gd").new()
+const Pod = preload("res://chronopod.gd")
+var pod: Pod
 var outside := -1.0
 var watchers: Array[Watcher] = []
 var _runs: Dictionary[Watcher,Run] = {}
+var hunting := false
+var _ambush := 0.0
+var _next_z := INF
 var _call := 0.0
-var _step := 0
 
 func _ready() -> void:
-
+	forest = load("res://underforest.gd").new() if underground else Forest.new()
 	add_child(forest)
 	var bounds := StaticBody3D.new()
 	forest.add_child(bounds)
@@ -32,23 +41,37 @@ func _ready() -> void:
 		_box(bounds,Vector3(side,4,center),Vector3(1,8,length))
 	for end in [Trail.NORTH-0.5,Trail.SOUTH+0.5]:
 		_box(bounds,Vector3(0,4,end),Vector3(width,8,1))
-	for foot: Vector3 in Elders.POSITIONS:
-		var footprint := Vector3(5*Elders.SCALE,6,5*Elders.SCALE)
-		if foot.z < -100:
-			footprint = Vector3(12,6,19) if foot.x < 0 else Vector3(22,6,29)
-		_box(bounds,foot + Vector3.UP*3,footprint)
-	for foot: Vector3 in echoes.Gods.POSITIONS:
-		_box(bounds,foot + Vector3.UP*3,Vector3(16,6,16))
 	add_child(elders)
 	add_child(echoes)
 	add_child(choir)
-	pod.position.z = 5
-	forest.add_child(pod)
-
+	if underground:
+		elders.hide()
+		echoes.gods.hide()
+		echoes.sky.hide()
+	else:
+		pod = Pod.new()
+		pod.position.z = 5
+		forest.add_child(pod)
 	add_child(sound)
 	sound.forest()
-	gear = Node3D.new()
-	_spawn(pod.position)
+	kit = load("res://trail_kit.gd").new()
+	threats = load("res://trail_threats.gd").new()
+	threats.slain = saved.get("slain",0)
+	add_child(threats)
+	add_child(kit)
+	kit.setup(self)
+	if underground or not saved.is_empty():
+		elapsed = OPEN
+		outside = 0
+		if pod:
+			pod.advance(OPEN)
+		var z := 5 if underground and not checkpoint else -checkpoint
+		_spawn(Vector3(Trail.road(z),0,z))
+		forest.follow(player.position)
+	else:
+		_spawn(pod.position)
+	if not saved.is_empty():
+		kit.restore(self,saved)
 	camera.far = 860
 	hud = preload("res://prologue_hud.gd").new()
 	var layer := CanvasLayer.new()
@@ -56,7 +79,8 @@ func _ready() -> void:
 	hud.game = self
 	layer.add_child(hud)
 	_set_state("play")
-	_wake(0)
+	if outside < 0:
+		_wake(0)
 	_warm_trail()
 
 func _warm_trail() -> void:
@@ -92,7 +116,16 @@ func _box(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	body.add_child(collider)
 
 func _enter_cave() -> void:
-	_continue_to(load("res://waves.tscn").instantiate())
+	var next = load("res://waves.tscn" if underground else "res://descent.tscn").instantiate()
+	next.saved = kit.save_loadout(self)
+	_continue_to(next)
+
+func _restart() -> void:
+	var next = load(scene_file_path).instantiate()
+	next.checkpoint = checkpoint
+	next.saved = kit.save_loadout(self)
+	next.saved.slain = threats.slain
+	_continue_to(next)
 
 func menu_action(key: Key) -> void:
 	if state == "pause" and key == KEY_ENTER:
@@ -101,10 +134,19 @@ func menu_action(key: Key) -> void:
 		super(key)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if state == "play" and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
-		echoes.respond(self)
-	elif state != "play" or elapsed >= OPEN:
+	if state != "play":
 		super(event)
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if testing and event.keycode == KEY_I:
+			immortal = not immortal
+			_notice("Nieśmiertelność: " + ("wł." if immortal else "wył."))
+		elif outside >= 0 and event.keycode == KEY_E:
+			echoes.respond(self)
+	if elapsed >= OPEN:
+		super(event)
+		if outside >= 0:
+			kit.handle_input(event,self)
 
 func _physics_process(delta: float) -> void:
 	if state != "play":
@@ -124,10 +166,22 @@ func _physics_process(delta: float) -> void:
 			outside += delta
 		elif player.position.z < pod.position.z - 1.4:
 			outside = 0
-		if outside >= SILENCE:
-			sound.trail(delta,player.position)
-			_run_watchers(delta)
 	echoes.advance(delta,self)
+	if outside >= 0:
+		hurt = maxf(0,hurt-delta)
+		for mark: int in CHECKPOINTS:
+			if -player.position.z < mark:
+				break
+			if checkpoint < mark:
+				checkpoint = mark
+				_notice("Punkt kontrolny   /   %d m" % mark)
+		kit.advance(delta,self)
+		threats.advance(delta,self)
+		if state == "play":
+			echoes.camps.combat(delta,self)
+		if state == "play" and outside >= SILENCE:
+			sound.trail(delta,player.position,-1 if underground else threats.slain)
+			_run_watchers(delta)
 	hud.queue_redraw()
 
 func _wake(last: float) -> void:
@@ -143,42 +197,97 @@ func _wake(last: float) -> void:
 	if last < 4.4 and elapsed >= 4.4:
 		sound.play("door")
 
+func collect_targets(shot) -> void:
+	for body in watchers:
+		if not body.visible or _runs[body].health <= 0:
+			continue
+		var hit := _hit_watcher.bind(body)
+		var chest := body.position + body.basis.z*0.14
+		shot.offer(chest + Vector3.UP*1.07,0.51,hit)
+		shot.offer(chest + Vector3.UP*1.6,0.31,hit)
+	threats.offer(shot)
+	echoes.camps.offer(shot)
+
+func _hit_watcher(_tool: int, damage: int, body: Watcher) -> void:
+	var runner := _runs[body]
+	runner.health -= damage
+	if runner.health <= 0:
+		body.fallen = 0.001
+		body.strike = 0
+		body.throw_phase = -1
+		sound.echo("impact",body.position)
+	_alert()
+
+func _alert() -> void:
+	if hunting:
+		return
+	hunting = true
+	_call = outside
+	for runner: Run in _runs.values():
+		runner.alert()
+	_notice("Łowcy atakują!   /   Q   Unik")
+
+func _ambush_clear(center: Vector3) -> bool:
+	for body in watchers:
+		if body.position.distance_squared_to(center) < 70*70:
+			return false
+	return true
+
+func _start_ambush(center: Vector3, space: PhysicsDirectSpaceState3D) -> void:
+	for body in watchers:
+		body.queue_free()
+	watchers.clear()
+	_runs.clear()
+	var trees := forest.trunks_near(center)
+	for index in WATCHERS:
+		var runner := Run.new(index)
+		var body := Watcher.new(index)
+		if not runner.conceal(body,trees,center,-player.basis.z,watchers,space):
+			body.free()
+			break
+		body.hide()
+		add_child(body)
+		watchers.append(body)
+		_runs[body] = runner
+	_ambush = outside
+	_call = outside
+	_next_z = center.z - (30 if watchers.is_empty() else 280)
+	hunting = false
+
 func _run_watchers(delta: float) -> void:
 	var center := Vector3(player.position.x,0,player.position.z)
 	var velocity := Vector3(player.velocity.x,0,player.velocity.z)
 	var space := get_world_3d().direct_space_state
-	var trees: PackedVector4Array
-	if watchers.size() < WATCHERS:
-		trees = forest.trunks_near(center)
-		for index in range(watchers.size(),WATCHERS):
-			var runner := Run.new(index)
-			var body := Watcher.new(index)
-			if not runner.conceal(body,trees,center,-player.basis.z,watchers,space):
-				body.free()
-				break
-			body.hide()
-			add_child(body)
-			watchers.append(body)
-			_runs[body] = runner
+	if center.z <= _next_z and _ambush_clear(center):
+		_start_ambush(center,space)
 		return
-	var time := outside - SILENCE
-	for i in WATCHERS:
-		if time < 0.42*i:
+	var time := outside - _ambush
+	if time >= 10 and not watchers.is_empty():
+		_alert()
+	var trees: PackedVector4Array
+	for i in watchers.size():
+		if not hunting and time < 0.42*i:
 			break
 		var body := watchers[i]
 		var runner := _runs[body]
-		var distant := body.position.distance_squared_to(center) > 10000 and not camera.is_position_in_frustum(body.position + Vector3.UP)
-		if distant:
+		if runner.health <= 0:
+			if body.fallen < 1:
+				body.fallen = minf(1,body.fallen+delta/0.7)
+				body.pose(time,0,camera.global_position)
+			continue
+		if body.position.distance_squared_to(center) > 100*100:
 			body.hide()
+			continue
 		if not body.visible:
-			if distant or runner.hidden_from.distance_squared_to(center) > 0.25:
+			if runner.hidden_from.distance_squared_to(center) > 0.25:
 				if trees.is_empty():
 					trees = forest.trunks_near(center)
 				if not runner.conceal(body,trees,center,-player.basis.z,watchers,space):
 					continue
 			sound.watcher(body.position,false)
-		runner.advance(body,delta,time,center,velocity,camera.global_position,watchers,space)
-	if time >= _call:
-		sound.watcher(watchers[_step % WATCHERS].position + Vector3.UP*1.6,true)
-		_step += 2
-		_call += 4.7
+		if outside >= _call:
+			sound.watcher(body.position + Vector3.UP*1.6,true)
+			_call = outside + 4.7
+		runner.advance(body,delta,time,center,velocity,self,space)
+		if state != "play":
+			break
