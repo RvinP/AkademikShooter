@@ -5,6 +5,9 @@ signal warning
 
 const PERIOD := 4.2
 const WINDUP := 1.35
+const LAUNCH := 0.25
+const RETRACT := 0.6
+const OPEN := RETRACT + 0.45
 const REACH := 5.2
 const START := Vector3(0, 10, 24)
 const Tissue = preload("res://worm_tissue.gd")
@@ -22,7 +25,7 @@ var _snow := ShaderMaterial.new()
 var _jaw := MeshInstance3D.new()
 var _throat: ShaderMaterial
 var _age := 0.0
-var _cycle := 0.65
+var _cycle := OPEN
 var _flinch := 0.0
 var _fall := 0.0
 var _lock: Vector3
@@ -54,7 +57,7 @@ func advance(delta: float, eye: Vector3) -> void:
 		if eye.distance_squared_to(_lock) <= REACH * REACH:
 			struck.emit(34)
 	danger = clampf(1.0 - (PERIOD - _cycle) / WINDUP, 0.0, 1.0)
-	var opening := smoothstep(0.18, 0.65, _cycle) * (1.0 - smoothstep(0.16, 0.58, danger))
+	var opening := smoothstep(RETRACT, OPEN, _cycle) * (1.0 - smoothstep(0.0, LAUNCH, danger))
 	opening *= 1.0 - smoothstep(0.0, 0.43, _flinch)
 	if opening < 0.04:
 		opening = 0
@@ -81,12 +84,12 @@ func shoot(origin: Vector3, direction: Vector3) -> bool:
 	return true
 
 func _lunge() -> void:
-	_jaw.visible = danger > 0 or _cycle < 0.6
+	_jaw.visible = danger >= LAUNCH or _cycle < RETRACT
 	if not _jaw.visible:
 		return
-	var extension := 0.24 * smoothstep(0.0, 0.56, danger) + 0.76 * smoothstep(0.56, 1.0, danger)
+	var extension := 0.24 * smoothstep(LAUNCH, 0.56, danger) + 0.76 * smoothstep(0.56, 1.0, danger)
 	if danger == 0:
-		extension = 1.0 - smoothstep(0.04, 0.6, _cycle)
+		extension = 1.0 - smoothstep(0.04, RETRACT, _cycle)
 	var root := _body.to_global(Vector3(_side * 32, -20, 33))
 	_jaw.look_at_from_position(root, _lock, Vector3.UP, true)
 	_jaw.global_position = root.lerp(_lock, extension)

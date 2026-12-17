@@ -24,7 +24,7 @@ func _run() -> void:
 
 func _defense() -> void:
 	var eye := Hadal.START
-	for dodge: Vector3 in [Vector3.RIGHT * 7, Vector3.DOWN * 9, Vector3.FORWARD * 10, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]:
+	for dodge: Vector3 in [Vector3(-12, -8, 0), Vector3.RIGHT * 7, Vector3.DOWN * 9, Vector3.FORWARD * 10, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]:
 		var warnings := _warnings
 		var before := _damage
 		for tick in 100:
@@ -33,12 +33,19 @@ func _defense() -> void:
 				break
 		_expect(_warnings == warnings + 1 and _damage == before, "Najpierw ostrzeżenie, bez obrażeń")
 		eye += dodge
-		for tick in 21:
+		for tick in 8:
+			_stage.advance(STEP, eye)
+		_expect(not _stage.shoot(eye, eye.direction_to(_stage.aim)) and not _stage.vulnerable, "Nie można strzelić przez wysuwającą się paszczę")
+		for tick in 13:
 			_stage.advance(STEP, eye)
 		_expect(_stage.danger > 0.7 and _damage == before, "Przed uderzeniem jest czas na unik")
 		_expect(not _stage.vulnerable and not _stage.shoot(eye, eye.direction_to(_stage.aim)), "Zamknięte oko odpiera harpun")
-		for tick in 9:
+		for tick in 11:
 			_stage.advance(STEP, eye)
+		_expect(not _stage.shoot(eye, eye.direction_to(_stage.aim)) and not _stage.vulnerable, "Ćwierć sekundy po ciosie paszcza nadal zasłania oko")
+		for tick in 5:
+			_stage.advance(STEP, eye)
+		_expect(not _stage.vulnerable, "Oko pozostaje zamknięte do wycofania paszczy")
 		if dodge == Vector3.ZERO:
 			_expect(_damage - before in range(25, 35), "Jeden cios w nieruchomy cel")
 		else:
