@@ -37,5 +37,7 @@ void fragment() {
 	ALBEDO = mix(tissue, pigment, eye);
 	ROUGHNESS = mix(0.92 - 0.38 * wet - 0.16 * enamel, 0.21, eye);
 	SPECULAR = 0.19 + wet * 0.16;
-	EMISSION = tissue * 0.21 + vec3(0.088, 0.079, 0.082) * rim + embers * pigment * eye * 2.8;
+	float bounce = max(0.0, dot(NORMAL, vec3(0.58, 0.31, 0.75)));
+	vec3 heat = vec3(1.0, 0.48, 0.33) * bounce * bounce;
+	EMISSION = tissue * (0.32 + heat) + vec3(0.135, 0.09, 0.078) * rim + embers * pigment * eye * 2.8;
 }

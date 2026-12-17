@@ -61,9 +61,11 @@ Pierwsza podniesiona broń dostaje **1**, następna **2** i tak dalej do **8**. 
 - **Kotwa rzeźnika** przyciąga ofiarę, **młot łańcuchowy** omiata również tył. **Kauter** razi wachlarzem ognia, a **defibrylator** przerzuca wyładowanie między przeciwnikami.
 - **Pistolety ubojowe** strzelają na przemian, kiedy trzymasz **LPM**. **Gwoździarka** przebija cele w jednej linii. Kopie i zielone skrzynki dają zapas amunicji. **R** przeładowuje.
 
-**LPM** używa wybranej broni. **PPM** zużywa ładunek Supernowej. **G** rzuca Krwawy żer, nawet z pustymi rękami. W akademiku i we wsi zaklęcie wysysa życie z maksymalnie czterech widocznych przeciwników w promieniu 12 m. Odzyskujesz po 5 punktów za cel. Po trafieniu odczekaj 10 sekund. Apteczka przywraca do 50 punktów kondycji.
+**LPM** używa wybranej broni. **PPM** zużywa ładunek Supernowej. **G** rzuca Krwawy żer, nawet z pustymi rękami. W akademiku i we wsi zaklęcie wysysa życie z maksymalnie czterech widocznych przeciwników w promieniu 12 m. Odzyskujesz po 5 punktów za cel. Boss ma pierwszeństwo i traci 5 punktów życia. Po trafieniu odczekaj 10 sekund. Apteczka przywraca do 50 punktów kondycji.
 
-Do wsi przenosisz sprzęt w tej samej kolejności, amunicję i ładunki. Po szóstej walce przejdź przez bramę do **stoczni**. Wybierz jedną broń: **1** Iglica przebija cele, **2** Rój razi grupy, **3** Burznik szybko powtarza wyładowania. Dopiero wtedy zaczyna się osiem sekund na dobiegnięcie po buty antygrawitacyjne. Po tym czasie tytani ruszą, ale buty nadal da się podnieść. **Spacja** wznosi, **Ctrl** obniża lot. Puść oba klawisze, żeby zawisnąć. **WASD** steruje lotem, **Shift** przyspiesza. W locie celuj w rozżarzone rdzenie. Po 24 tytanach zmierzysz się z dwoma większymi władcami.
+Do wsi przenosisz sprzęt w tej samej kolejności, amunicję i ładunki. Po szóstej walce przejdź przez bramę do **stoczni**. Wybierz jedną broń: **1** Iglica przebija cele, **2** Rój razi grupy, **3** Burznik szybko powtarza wyładowania. Dopiero wtedy zaczyna się osiem sekund na dobiegnięcie po buty antygrawitacyjne. Po tym czasie tytani ruszą, ale buty nadal da się podnieść. **Spacja** wznosi, **Ctrl** obniża lot. Puść oba klawisze, żeby zawisnąć. **WASD** steruje lotem, **Shift** przyspiesza. W locie celuj w rozżarzone rdzenie, zwykle na wysokości około 60 m. Po 24 tytanach wznieś się na około 150 m, żeby pokonać dwóch władców.
+
+Żeby od razu wypróbować lot, uruchom `godot --path . res://titans.tscn`. Na ekranie wyboru broni **Esc** wraca do menu głównego.
 
 Po pokonaniu obu władców zaczyna się **Wielki Potop**. Wynik jest już Twój. Możesz obejrzeć finał, zacząć nową grę **Enterem** albo wrócić do menu klawiszem **M**.
 

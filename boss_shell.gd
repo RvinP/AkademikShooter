@@ -7,6 +7,7 @@ const IRON := 0x544b40
 const BRONZE := 0xaa7542
 
 static var _finish: ShaderMaterial
+static var _globe := SphereMesh.new()
 var _count := 0
 
 func _init() -> void:
@@ -43,7 +44,7 @@ func iris(eye: MeshInstance3D, tint: Color) -> ShaderMaterial:
 	material.shader = preload("res://boss_iris.gdshader")
 	material.set_shader_parameter("grain", _finish.get_shader_parameter("grain"))
 	material.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
-	eye.mesh = SphereMesh.new()
+	eye.mesh = _globe
 	eye.material_override = material
 	return material
 

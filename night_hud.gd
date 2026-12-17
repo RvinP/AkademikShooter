@@ -28,7 +28,7 @@ func _play() -> void:
 	for i in game.hotbar.size():
 		var kind: int = game.hotbar[i]
 		var ink := GOLD if kind == game.slot else TEXT
-		var x: int = left+266+22*i
+		var x: int = 1222 - 22 * (game.hotbar.size()-1-i)
 		_text(str(i+1),x,656,16,ink,true)
 		if kind == game.slot:
 			_panel(Rect2(x-2,661,14,2),GOLD)

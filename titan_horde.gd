@@ -3,6 +3,7 @@ extends Node3D
 const Figure = preload("res://figure.gd")
 const M = preload("res://masonry.gd")
 const Body = preload("res://foundry_dead.gd")
+const Shell = preload("res://boss_shell.gd")
 const CHAR := 0x271c1e
 const FIRE := 0xff4216
 const FORMS := [
@@ -22,6 +23,7 @@ var _side: int
 var _time: float
 var _recoil := 0.0
 var _fall := 0.0
+var _iris: ShaderMaterial
 
 func setup(index: int, m: M) -> void:
 	var form: Dictionary = FORMS[index % FORMS.size()]
@@ -33,18 +35,21 @@ func setup(index: int, m: M) -> void:
 	_actor.scale = Vector3.ONE * ((7.4 + (index * 7 % 13) * 0.28) / _actor.height)
 	_actor.visual.scale = Vector3(form.width, 1, 1.22)
 	_actor.shadow.scale.x = form.width
-	_body = Body.new(_actor, index, _side, form.skin, Color.hex((form.glow << 8) | 255))
+	var glow := Color.hex((form.glow << 8) | 255)
+	_body = Body.new(_actor, index, _side, form.skin, glow)
 	_body.rig.add_child(core)
-	_furnace(m, form.glow)
+	_furnace(m, glow)
 	_ordnance(m)
 	pose(fmod(_time, 1.0), false, 0, false)
 
-func _furnace(m: M, glow: int) -> void:
+func _furnace(m: M, glow: Color) -> void:
 	_body.socket(core)
 	m.at(core)
 	m.put(Vector3.FORWARD * 0.067, Vector3(0.52, 0.5, 0.3), CHAR, M.COPPER, M.BALL)
-	m.put(Vector3.ZERO, Vector3(0.39, 0.43, 0.23), glow, M.GLOW, M.BALL)
-	m.put(Vector3.BACK * 0.091, Vector3(0.16, 0.29, 0.087), 0xffedac, M.GLOW, M.BALL)
+	var eye := MeshInstance3D.new()
+	core.add_child(eye)
+	eye.scale = Vector3(0.39, 0.43, 0.23)
+	_iris = Shell.new().iris(eye, glow)
 
 func _ordnance(m: M) -> void:
 	add_child(rock)
@@ -88,6 +93,7 @@ func pose(delta: float, walking: bool, charge: float, kick: bool) -> void:
 	_body.pose(delta, _time, walking, charge, kick, _recoil, _fall)
 	core.transform = _body.rig.get_bone_global_pose(_body.spine).translated_local(Vector3(0, _actor.height * 0.09, 0.21))
 	core.scale = Vector3.ONE * (1.0 + 0.054 * sin(_time * 5) + charge * 0.2 + _recoil * 0.8)
+	_iris.set_shader_parameter("flare", maxf(_recoil * 3.0, charge * 0.48))
 	if warning.visible:
 		_wave.scale = Vector3.ONE * maxf(0.01, 1.0 - charge)
 		rock.rotation = Vector3(_time * 4, _time * 6, 0)
