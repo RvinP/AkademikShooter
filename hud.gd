@@ -204,9 +204,9 @@ func _help() -> void:
 	_text("Wzleć nad wyspy. Puść Spację i Ctrl, by zawisnąć.",80,427,19)
 	_text("Wyląduj przed zamkiem i naciśnij Enter.",80,455,19)
 	_text("Wielki Potop",80,489,25,MINT,true)
-	_text("Strzelaj harpunem w świecące oczy bestii.",80,527,19)
-	_text("W głębi celuj w otwartą źrenicę.",80,555,19)
-	_text("Po porażce Enter powtarza bieżące starcie.",80,583,19)
+	_text("Zgaś oczy bestii. Nurkuj od wraku do wraku.",80,527,19)
+	_text("Wyciek? Przytrzymaj %s albo płyń do zbiornika." % Controls.label(KEY_R),80,555,19)
+	_text("Enter powtarza starcie z zebranym sprzętem.",80,583,19)
 	_text("Sterowanie",653,161,25,MINT,true)
 	var controls := [
 		[Controls.movement() + " / mysz","Ruch i celowanie"],

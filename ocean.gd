@@ -1,28 +1,50 @@
 extends "res://runner.gd"
 
-const Props = preload("res://night_props.gd")
-const RELOAD := 0.9
+const STAGES := [
+	preload("res://breakwater.gd"), preload("res://hadal.gd"), preload("res://mantle.gd"),
+	preload("res://ribbon.gd"), preload("res://bell.gd"), preload("res://corona.gd")
+]
+const SHOTS := ["marksman","rifle","pulse","heavy"]
+const START := Vector3(0,10,24)
+const DIVE_MINIMUM := Vector3(-32,-75,-8)
 const COLLAPSE := 2.4
 const MINIMUM := Vector3(-32,-12,-8)
 const MAXIMUM := Vector3(32,19,40)
 const DODGE := 7.0
 
+var encounter := 0
 var stage
+var water
+var canister: Node3D
 var deep := false
-var reload_left := 0.0
+var crossing := false
+var route
 var transition := 0.0
+var entered := 0.0
+var surface_y := 0.0
+var leaking := false
+var air := 100.0
+var patch := 0.0
+var inventory: Array[int] = [0]
+var weapon := 0
+var reload_left := 0.0
+var reload_span := 0.0
 var checkpoint_time := 0.0
+var checkpoint_depth := 0.0
+var checkpoint_weapon := 0
+var checkpoint_count := 1
 var trails := preload("res://night_trails.gd").new()
 
 func _ready() -> void:
 	elapsed = checkpoint_time
+	deep = encounter > 0
 	add_child(sound)
 	sound.start_ocean(deep)
 	add_child(trails)
 	trails.glow.disable_fog = true
-	slot = Props.STAKE
 	gear = preload("res://harpoon.gd").new()
 	_spawn(Vector3.ZERO)
+	slot = gear.kind_slot(weapon)
 	camera.far = 1000
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -32,23 +54,52 @@ func _ready() -> void:
 	_begin()
 
 func _begin() -> void:
-	if deep:
-		stage = preload("res://hadal.gd").new()
-	else:
-		stage = preload("res://breakwater.gd").new()
+	crossing = false
+	checkpoint_time = elapsed
+	checkpoint_weapon = weapon
+	checkpoint_count = inventory.size()
+	surface_y = START.y + checkpoint_depth
+	life = 100
+	stage = STAGES[encounter].new()
 	stage.struck.connect(_hurt)
 	stage.warning.connect(_warn)
 	add_child(stage)
-	var eye := Vector3(0,10,24)
+	if encounter >= 2:
+		water = preload("res://brine.gd").new(encounter)
+		stage.add_child(water)
+	if deep:
+		_place_canister()
+	_position(stage.aim)
+	sound.whale(encounter,stage.aim)
+
+func _descend() -> void:
+	surface_y = START.y + (depth() if deep else 10.0)
+	stage.free()
+	stage = null
+	water = null
+	canister = null
+	deep = true
+	crossing = true
+	route = preload("res://seabed.gd").new(encounter+1)
+	add_child(route)
+	_position(route.goal)
+	if encounter+1 < STAGES.size():
+		sound.whale(encounter+1,route.goal)
+
+func depth() -> float:
+	return maxf(0,surface_y-camera.global_position.y) if deep else 0.0
+
+func _position(target: Vector3) -> void:
+	entered = elapsed
+	var eye := START
 	if not deep:
 		eye.y = stage.height_at(eye)+2.1
 	player.position = eye - camera.position
 	player.rotation.y = 0
 	player.velocity = Vector3.ZERO
-	pitch = atan2(stage.aim.y-eye.y,eye.z-stage.aim.z) * (1.0 if deep else 0.55)
+	pitch = atan2(target.y-eye.y,eye.z-target.z) * (1.0 if deep else 0.55)
 	camera.rotation = Vector3(pitch,0,0)
 	camera.fov = 66 if deep else 60
-	life = 100
 	hurt = 0
 	hit_time = 0
 	evade_wait = 0
@@ -57,15 +108,24 @@ func _begin() -> void:
 	gear.hold(slot,step_phase,1,elapsed)
 	_set_state("play")
 
+func _set_state(next: String) -> void:
+	if next == "lost":
+		leaking = false
+		patch = 0
+	super(next)
+
 func _restart() -> void:
 	var next = load(scene_file_path).instantiate()
-	if state == "lost" and deep:
-		next.deep = true
+	if state == "lost":
+		next.encounter = encounter
 		next.checkpoint_time = checkpoint_time
+		next.checkpoint_depth = checkpoint_depth
+		next.inventory = inventory.slice(0,checkpoint_count)
+		next.weapon = checkpoint_weapon
 	_continue_to(next)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if state == "play" and transition > 0:
+	if state == "play" and (transition > 0 or (crossing and route.revealing)):
 		return
 	super(event)
 	if state != "play" or not event is InputEventKey or not event.pressed or event.echo:
@@ -74,6 +134,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		immortal = not immortal
 	elif event.physical_keycode == KEY_Q and evade_queued and _direction() == Vector3.ZERO:
 		evade_direction = Vector3.RIGHT if player.position.x <= 0 else Vector3.LEFT
+	else:
+		var index: int = event.keycode - KEY_1
+		if index >= 0 and index < inventory.size() and weapon != inventory[index]:
+			_equip(inventory[index])
+			sound.play("load")
+
+func _equip(kind: int) -> void:
+	weapon = kind
+	slot = gear.kind_slot(kind)
+	click_slot = -1
+	attacking = false
+	gear.loading = 0
+	gear.hold(slot,step_phase,1,elapsed)
 
 func _direction() -> Vector3:
 	var direction := super()
@@ -89,9 +162,11 @@ func _move(delta: float) -> void:
 	var burst := clampf(evade_wait - (EVADE_COOLDOWN-EVADE_DURATION),0,delta)
 	var motion := _direction() * (12.0 if Input.is_key_pressed(KEY_SHIFT) else 9.0)
 	player.velocity = motion.lerp(evade_direction*(DODGE/EVADE_DURATION),burst/delta)
+	if not crossing and encounter == 4:
+		player.velocity += stage.pull
 	evade_wait = maxf(0,evade_wait-delta)
 	step_phase += delta * player.velocity.length() * 0.46
-	var eye := (camera.global_position + player.velocity*delta).clamp(MINIMUM,MAXIMUM)
+	var eye := (camera.global_position + player.velocity*delta).clamp(DIVE_MINIMUM if crossing else MINIMUM,MAXIMUM)
 	if not deep:
 		eye.y = stage.height_at(eye)+2.1
 	player.position = eye - camera.position
@@ -99,40 +174,88 @@ func _move(delta: float) -> void:
 	camera.rotation.z = move_toward(camera.rotation.z,bank,delta*0.52)
 
 func _warn() -> void:
-	if deep:
-		sound.play("pulse")
-	sound.play("toll" if deep else "abyss")
+	sound.surge(encounter,stage.aim)
+
+func _hurt(amount: int) -> void:
+	var before := life
+	super(amount)
+	if deep and life < before and life > 0:
+		leaking = true
+
+func _place_canister() -> void:
+	canister = Node3D.new()
+	canister.position = Vector3(-14,4,8)
+	canister.rotation.z = -0.21
+	stage.add_child(canister)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color("497273")
+	steel.metallic = 0.45
+	var tank := CapsuleMesh.new()
+	tank.material = steel
+	tank.height = 2.8
+	var hull := MeshInstance3D.new()
+	hull.mesh = tank
+	canister.add_child(hull)
+	var beacon := StandardMaterial3D.new()
+	beacon.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beacon.albedo_color = Color("ffcb63")
+	var ring := CylinderMesh.new()
+	ring.material = beacon
+	ring.top_radius = 0.54
+	ring.bottom_radius = 0.54
+	ring.height = 0.25
+	for y: float in [-0.8,0.8,1.43]:
+		var band := MeshInstance3D.new()
+		band.mesh = ring
+		band.position.y = y
+		if y > 1:
+			band.scale = Vector3(0.39,1.7,0.39)
+		canister.add_child(band)
+
+func _seal() -> void:
+	leaking = false
+	patch = 0
+	air = 100
+	sound.play("key")
+	_notice("Skafander szczelny. Pełny zapas powietrza.")
+
+func _repair(delta: float) -> void:
+	if not crossing and canister.visible and camera.global_position.distance_squared_to(canister.global_position) <= 16:
+		canister.hide()
+		_seal()
+		return
+	patch = minf(1,patch+delta/2.0) if Input.is_physical_key_pressed(KEY_R) else 0.0
+	if patch == 1:
+		_seal()
 
 func _fire() -> void:
-	var eye := camera.global_position
-	var ray := -camera.global_basis.z
-	var distance := eye.distance_to(stage.aim)
-	trails.begin(Props.HARPOON,camera,0)
-	trails.start = gear.shoot(slot,step_phase,elapsed)
-	reload_left = RELOAD
-	sound.play("marksman")
-	sound.play("snare")
-	if stage.shoot(eye,ray):
-		trails.impact(-1,"boss",eye+ray*distance,ray,false)
-		hit_time = 0.24
-		sound.play("impact")
-		if stage.health == 0:
-			transition = COLLAPSE
-			sound.play("abyss" if deep else "toll")
-	else:
-		trails.miss(eye+ray*180,player.collision_mask)
-	trails.finish()
+	reload_span = gear.interval(weapon)
+	reload_left = reload_span
+	sound.play(SHOTS[weapon])
+	if weapon == 0:
+		sound.play("snare")
+	if not gear.fire_at(weapon,stage,camera,trails,step_phase,elapsed):
+		return
+	hit_time = 0.24
+	sound.play("impact")
+	if weapon == 3 and leaking:
+		_seal()
+	if stage.health == 0:
+		transition = COLLAPSE
+		sound.play("abyss" if deep else "toll")
 
 func _cycle(delta: float) -> void:
 	if reload_left > 0:
 		if reload_left > 0.22 and reload_left-delta <= 0.22 and transition == 0:
 			sound.play("slide")
 		reload_left = maxf(0,reload_left-delta)
-		gear.loading = 1.0-smoothstep(0.0,RELOAD-0.18,reload_left) if reload_left > 0 else 0.0
-	if transition == 0 and reload_left == 0 and (attacking or click_slot == slot):
+		gear.loading = 1.0-smoothstep(0.0,reload_span-0.18,reload_left) if reload_left > 0 else 0.0
+	if not crossing and transition == 0 and patch == 0 and reload_left == 0 and (attacking or click_slot == slot):
 		_fire()
 	else:
 		gear.hold(slot,step_phase,1,elapsed)
+		if patch > 0:
+			gear.position.y -= 0.11*smoothstep(0,0.12,patch)
 	click_slot = -1
 
 func _physics_process(delta: float) -> void:
@@ -141,14 +264,69 @@ func _physics_process(delta: float) -> void:
 	elapsed += delta
 	hurt = maxf(0,hurt-delta)
 	hit_time = maxf(0,hit_time-delta)
+	message_time = maxf(0,message_time-delta)
 	trails.advance(delta)
-	if transition == 0:
-		_move(delta)
-	_cycle(delta)
-	stage.advance(delta,camera.global_position)
-	if transition > 0:
-		_collapse(delta)
+	if not crossing or not route.revealing:
+		if transition == 0:
+			_move(delta)
+			if leaking:
+				_repair(delta)
+		_cycle(delta)
+	if crossing:
+		_cross(delta)
+	else:
+		if water:
+			water.advance(delta)
+		stage.advance(delta,camera.global_position)
+		if transition > 0:
+			_collapse(delta)
+	if state != "play":
+		return
+	if deep:
+		if leaking and not immortal and transition == 0:
+			air = maxf(0,air-delta*5.0)
+			if air == 0:
+				life = 0
+				_set_state("lost")
+				sound.play("loss")
+				return
+		sound.dive_mix(delta,encounter+int(crossing),leaking,camera.global_position)
 	hud.queue_redraw()
+
+func _cross(delta: float) -> void:
+	var eye := camera.global_position
+	if not route.taken and eye.distance_squared_to(route.wreck) <= 16:
+		route.salvage()
+		_seal()
+		if encounter < 3:
+			inventory.append(encounter+1)
+			_equip(encounter+1)
+			_notice("%d   %s   /   Pełny zbiornik" % [inventory.size(),gear.kind_name(weapon)])
+	var watching: bool = route.revealing
+	var reached: bool = route.advance(delta,eye)
+	if route.revealing:
+		if not watching:
+			gear.hide()
+			leaking = false
+			patch = 0
+			player.velocity = Vector3.ZERO
+			sound.whale(6,route.goal)
+		var line: Vector3 = eye.direction_to(route.goal)
+		var blend := 1.0-exp(-delta*4.5)
+		player.rotation.y = lerp_angle(player.rotation.y,atan2(-line.x,-line.z),blend)
+		pitch = lerpf(pitch,asin(line.y),blend)
+		camera.rotation = Vector3(pitch,0,0)
+	if not reached:
+		return
+	if encounter+1 == STAGES.size():
+		_set_state("won")
+		sound.play("win")
+	else:
+		checkpoint_depth = depth()
+		route.free()
+		route = null
+		encounter += 1
+		_begin()
 
 func _collapse(delta: float) -> void:
 	var age := COLLAPSE-transition
@@ -165,13 +343,5 @@ func _collapse(delta: float) -> void:
 		camera.fov = 60 - 5*sin(t*PI/COLLAPSE) + 22*pull
 		if age < 1.68 and t >= 1.68:
 			sound.submerge()
-	if transition > 0:
-		return
-	if deep:
-		_set_state("won")
-		sound.play("win")
-	else:
-		stage.free()
-		deep = true
-		checkpoint_time = elapsed
-		_begin()
+	if transition == 0:
+		_descend()
