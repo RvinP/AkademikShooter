@@ -9,6 +9,7 @@ const RED := Color("ff8868")
 var game
 var font := ThemeDB.fallback_font
 var heavy := FontVariation.new()
+var title_font: SystemFont
 var menu: VBoxContainer
 var back: Button
 var actions: HBoxContainer
@@ -52,17 +53,17 @@ func _draw() -> void:
 		_: _result()
 
 func setup_menu() -> void:
+	title_font = SystemFont.new()
+	title_font.font_names = PackedStringArray(["Baskerville","Palatino Linotype","Liberation Serif","DejaVu Serif"])
 	menu = VBoxContainer.new()
-	menu.position = Vector2(59,221)
-	menu.add_theme_constant_override("separation",7)
+	menu.position = Vector2(80,316)
+	menu.add_theme_constant_override("separation",6)
 	add_child(menu)
 	_option(menu,"Nowa gra",KEY_F)
 	_option(menu,"Pomoc",KEY_F1)
-	_option(menu,"Student",KEY_K)
 	_option(menu,"Galeria postaci",KEY_TAB)
 	_option(menu,"Wyjdź",KEY_ESCAPE)
 	back = _option(self,"Wróć do menu",KEY_ESCAPE)
-	back.position = Vector2(59,596)
 	back.hide()
 
 func _option(host: Control, title: String, key: Key) -> Button:
@@ -75,10 +76,10 @@ func _option(host: Control, title: String, key: Key) -> Button:
 	button.add_theme_font_size_override("font_size",22)
 	var plain := StyleBoxFlat.new()
 	plain.content_margin_left = 22
-	plain.bg_color = Color(0.13,0.2,0.21,0.46)
+	plain.bg_color = Color(0.10,0.18,0.16,0.55)
 	var active := plain.duplicate() as StyleBoxFlat
-	active.bg_color = Color(0.19,0.25,0.24,0.97)
-	active.border_width_left = 4
+	active.bg_color = Color("25433a")
+	active.set_border_width_all(1)
 	active.border_color = GOLD
 	button.add_theme_stylebox_override("normal",plain)
 	button.add_theme_color_override("font_color",TEXT)
@@ -124,122 +125,87 @@ func sync_actions() -> void:
 func _pause_actions() -> Button:
 	return _option(actions,"Wznów",KEY_ESCAPE)
 
-func sync_menu() -> void:
-	var from_help := back.visible
+func sync_menu(previous: String = "") -> void:
 	menu.visible = game.state == "title"
-	sync_actions()
-	back.visible = game.state in ["help","lab"]
-	if game.state == "lab":
-		back.text = "Wróć"
-		back.position = Vector2(26,555)
-		back.custom_minimum_size.x = 220
-		back.size.x = 220
-	elif back.visible:
-		back.text = "Wróć do menu"
-		back.position = Vector2(59,596)
-		back.custom_minimum_size.x = 422
+	back.visible = not menu.visible
+	if menu.visible:
+		menu.get_child(2 if previous == "lab" else (1 if previous == "help" else 0)).grab_focus()
+	else:
+		var lab: bool = game.state == "lab"
+		back.text = "Wróć" if lab else "Wróć do menu"
+		back.position = Vector2(26,555) if lab else Vector2(80,604)
+		back.custom_minimum_size.x = 220 if lab else 422
+		back.reset_size()
 		back.grab_focus()
-	elif menu.visible:
-		menu.get_child(1 if from_help else 0).grab_focus()
 
 func _cover() -> void:
-	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(601,0),Vector2(528,720),Vector2(0,720)]), PackedColorArray([INK]))
 	if game.state == "help":
 		_help()
 		return
-	_text("Ostatni termin",54,114,62,TEXT,true)
-	_text("Oblężenie",59,165,23,MINT,true)
-	_text("Prolog   /   Akademik   /   Dark Village   /   Stocznia",59,195,17,DIM)
-	_text("↑  ↓   Wybierz",59,658,16,DIM)
-	_text("Enter   Zatwierdź",317,658,16,DIM)
+	var shade := Color("061713ef")
+	var clear := Color(shade,0)
+	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(812,0),Vector2(730,720),Vector2(0,720)]),PackedColorArray([shade,clear,clear,shade]))
+	draw_string(title_font,Vector2(76,144),"Ponad",HORIZONTAL_ALIGNMENT_LEFT,-1,90,TEXT)
+	draw_string(title_font,Vector2(76,230),"koronami",HORIZONTAL_ALIGNMENT_LEFT,-1,104,TEXT)
+	var stem := Vector2(291,275)
+	for side in [-1,1]:
+		var edge := Vector2(side,0)
+		draw_line(stem+edge*24,stem+edge*211,Color(GOLD,0.65),1,true)
+		draw_colored_polygon(PackedVector2Array([stem,stem+edge*6+Vector2.UP*8,stem+edge*19+Vector2.UP*10,stem+edge*11+Vector2.UP*2]),GOLD)
+	draw_line(stem+Vector2.DOWN*6,stem+Vector2.UP*17,GOLD,2,true)
+	_text("↑  ↓   Wybierz",80,638,17,DIM)
+	_text("Enter   Zatwierdź",337,638,17,DIM)
 
 func _help() -> void:
-	_text("Pomoc",55,90,52,TEXT,true)
-	_text("Oblężenie",59,149,25,MINT,true)
-	_text("Wyjdź z kapsuły. Gdy zza drzew wyjrzą",59,187,19)
-	_text("ludzie, naciśnij E, by wejść do akademika.",59,215,19)
-	_text("Zbieraj broń w biegu. Po trzecim bossie",59,257,19)
-	_text("ruszaj do wsi, po szóstym do stoczni.",59,285,19)
-	_panel(Rect2(59,316,422,1),DIM)
-	var controls := [["WASD / mysz","Ruch i celowanie"],["Shift / Spacja / Q","Sprint, skok i unik"],["LPM / PPM","Atak i Supernowa"],["G","Krwawy żer: wyssij życie"],["R / E","Przeładuj lub użyj runy"],["Spacja / Ctrl","W stoczni: lot w górę / w dół"],["Esc / M","Pauza, potem wyjście do menu"]]
+	const Controls = preload("res://bindings.gd")
+	_panel(Rect2(0,0,1280,720),INK)
+	_text("Pomoc",78,92,48,TEXT,true)
+	_text("Las",80,161,25,MINT,true)
+	_text("Idź prosto przez las (%s) i wejdź do jaskini." % Controls.label(KEY_W),80,199,19)
+	_text("Jaskinia",80,261,25,MINT,true)
+	_text("Zbieraj broń w biegu. Odeprzyj sześć fal",80,299,19)
+	_text("i pokonaj bossów. Po ostatniej walce rusz",80,327,19)
+	_text("pieszo przez złote przejście.",80,355,19)
+	_text("Podniebne wyspy",80,417,25,MINT,true)
+	_text("Przy wyjściu z jaskini podnieś dar lotu.",80,455,19)
+	_text("Wznieś się nad wyspy i doleć do zamku.",80,483,19)
+	_text("Puść Spację i Ctrl, żeby zawisnąć w powietrzu.",80,511,19)
+	_text("Sterowanie",653,161,25,MINT,true)
+	var controls := [
+		[Controls.movement() + " / mysz","Ruch i celowanie"],
+		["Shift / Spacja","Sprint i skok"],
+		[Controls.label(KEY_Q),"Unik w kierunku ruchu"],
+		["1–8","Broń w kolejności zebrania"],
+		["LPM","Atak. Przytrzymaj, by strzelać serią."],
+		["PPM","Supernowa"],
+		[Controls.label(KEY_R),"Przeładuj pistolety lub gwoździarkę"],
+		[Controls.label(KEY_G),"Krwawy żer: wyssij życie z wrogów"],
+		["Spacja / Ctrl","Lot w górę i w dół"],
+		["Shift w locie","Przyspiesz"],
+		["Esc / M","Pauza, potem powrót do menu"]
+	]
 	for i in controls.size():
-		_text(controls[i][0],59,361+i*43,17,GOLD,true)
-		_text(controls[i][1],228,361+i*43,17)
+		_text(controls[i][0],653,199+i*37,18,GOLD,true)
+		_text(controls[i][1],820,199+i*37,18)
+	_text("Szpony chirurga, miecz ubojowy, kotwa rzeźnika, pistolety ubojowe,",653,607,16,DIM)
+	_text("kauter, młot łańcuchowy, defibrylator i gwoździarka.",653,634,16,DIM)
 
 func _lab() -> void:
 	_panel(Rect2(26,26,310,142))
 	var method := "LUDO HERO" if game.Figure.hero else "LOKALNE 3D"
-	var change := "H   " if game.previous == "title" else ""
-	_text("%s%s    /    %02d   Z   %02d" % [change, method, 1 + game.model.identity, game.model.CAST.size()], 47, 59, 15, GOLD, true)
+	_text("H   %s    /    %02d   Z   %02d" % [method, 1 + game.model.identity, game.model.CAST.size()], 47, 59, 15, GOLD, true)
 	_text(game.model.CAST[game.model.identity].label, 45, 107, 36, TEXT, true)
 	_text("%d cm     /     %s" % [roundi(game.model.height*100), ["zbliżenie", "3,2 m", "6 m"][game.distance_index]], 48, 144, 18, DIM)
 	_panel(Rect2(945,26,309,142))
-	_text("L       " + ("Światło neutralne" if game.neutral else "Światło korytarza"), 965, 66, 18, MINT)
+	_text("L       " + ("Światło neutralne" if game.neutral else "Światło lasu"), 965, 66, 18, MINT)
 	_text("C       " + ("Cień pod stopami" if game.contact else "Bez cienia"), 965, 102, 18)
 	_text("Spacja     " + ("Zatrzymaj ruch" if game.moving else "Wznów ruch"), 965, 138, 18)
 	_panel(Rect2(26,640,1228,54))
 	_center("←  →   Postać          1  2  3   Odległość          A / D lub przeciągnij   Obrót  %03d°          TAB   Wróć" % (roundi(rad_to_deg(game.model.turn)) % 360), 674, 19)
 
-func _objective() -> String:
-	if game.finals:
-		return game.finals.objective()
-	if not game.has_key:
-		return "217   /   Klucz w żółtej skrzynce"
-	if not game.powered:
-		return "218   /   Włącz prąd na ścianie naprzeciw drzwi"
-	if game.beast:
-		return "3   Supernowa    /    LPM na bestię    /    Pieczęcie: %d" % game.beast.seals.size()
-	if game.unlocked:
-		return "Wyjdź na schody po drugiej stronie sali"
-	if not game.dean:
-		return "Otwórz salę na końcu korytarza"
-	var remaining := PackedStringArray()
-	for title in game.EXAMS:
-		if title not in game.passed:
-			remaining.append(title)
-	return "Terminale do zaliczenia:   " + "   •   ".join(remaining)
-
 func _play() -> void:
-	if game.hurt > 0.55:
-		draw_rect(Rect2(0,0,1280,720),Color(0.85,0.12,0.04,(game.hurt-0.55)*0.58),false,58,true)
-	if game.recoil > 0:
-		_panel(Rect2(0,0,1280,720), Color(0.75,0.93,1.0,game.recoil*0.16))
-	_panel(Rect2(26,24,568,72))
-	var heading: String = "CEL   /   PIĘTRO 2"
-	if game.finals:
-		heading = game.finals.heading()
-	elif game.dean:
-		heading = "EGZAMINY   %d / %d" % [game.passed.size(), game.EXAMS.size()]
-	_text(heading, 45, 49, 15, GOLD, true)
-	_text(_objective(), 44, 80, 20, TEXT, true)
-	_panel(Rect2(1119,24,135,58))
-	var left := ceili(game.ROUND_TIME - game.round_time)
-	_text("%02d:%02d" % [floori(left/60.0),left%60], 1144, 63, 27, RED if left < 16 else TEXT, true)
-	_sight(game.recoil)
-	if game.hint:
-		var width := font.get_string_size(game.hint,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x + 38
-		_panel(Rect2(640-width/2,405,width,47))
-		_center(game.hint,436,19)
+	_sight(0.0)
 	_condition()
-	_panel(Rect2(925,630,329,64))
-	var gear: String = ["1    Aparat", "2    Projektor", "3    Supernowa"][game.slot]
-	_text(gear, 945, 660, 21, TEXT, true)
-	var caption: String = ["Pojedynczy błysk", "Błysk grupowy", "Błysk do 18 m" if game.finals else "Rozbija pieczęcie"][game.slot]
-	if game.reload_left > 0:
-		caption = "Przeładowanie"
-	elif game.charges[game.slot] == 0:
-		caption = "R   Przeładuj"
-	_text(caption, 946, 682, 14, GOLD)
-	_text("%d / %d" % [game.charges[game.slot], game.CAPACITY[game.slot]], 1157, 673, 25, TEXT, true)
-	if game.reload_left > 0:
-		_panel(Rect2(925,691,329*(1-game.reload_left/game.LOAD_TIME[game.slot]),3), GOLD)
-	if game.exam:
-		_panel(Rect2(420,549,440,58))
-		_center("Egzamin %s     /     Zostań przy terminalu     %.1f s" % [game.exam.get_meta("title"), game.exam_left], 583, 18)
-		_panel(Rect2(420,601,440*(1-game.exam_left/game.EXAM_TIME),6), MINT)
-	elif game.round_time < 5:
-		_panel(Rect2(411,650,458,39))
-		_center("3   Supernowa      LPM   Błysk      R   Odnów" if game.finals else "1   Aparat      2   Projektor      LPM   Błysk      Esc   Pauza", 676, 16)
 
 func _sight(recoil: float, notice_top := 146) -> void:
 	var center := Vector2(640, 360)
@@ -263,13 +229,6 @@ func _condition() -> void:
 func _result() -> void:
 	_panel(Rect2(0,0,1280,720), Color(0.01,0.03,0.04,0.76))
 	if game.state == "pause":
-		_center("Pauza", 181, 60)
-		_center(_objective(), 250, 22, MINT)
-		_center("WASD   ruch       Shift   bieg       E   użyj       F   rozbij       R   przeładuj", 323, 21)
-		_center("LPM   błysk          1   aparat do 14 m          2   projektor do 6,5 m", 365, 21)
-		_center("3   Supernowa     /     Rozbij świetlne pola i unikaj kul." if game.finals else "Zostań przy terminalu przez 4 s. Po przerwie wznów egzamin klawiszem E.", 424, 20)
-		_center("Tab   Obejrzyj postacie", 512, 22, GOLD)
+		_center("Pauza", 300, 60)
 	else:
-		var title := "Sesja za Tobą!" if game.state == "won" else ("Koniec czasu" if game.life else "Dopadli cię")
-		_center(title, 277, 59, MINT if game.state == "won" else RED)
-		_center("Czas   %.1f s          Egzaminy   %d / %d          Błyski   %d          Zatrzymania   %d" % [game.first_time + game.round_time,game.passed.size(),game.EXAMS.size(),game.uses,game.stunned_count], 364, 23)
+		_center("Zwycięstwo" if game.state == "won" else "Porażka", 300, 60, MINT if game.state == "won" else RED)
