@@ -202,10 +202,10 @@ func _loadout() -> void:
 	_panel(Rect2(898,630,356,64))
 	var prefix := "" if game.crossing else "LPM   "
 	_text(prefix+game.gear.kind_name(kind),915,656,17,TEXT,true)
-	var trait: String = TRAITS[kind]
+	var weapon_hint: String = TRAITS[kind]
 	if kind == 3 and not game.crossing and game.reload_left == 0:
-		trait = "Puść LPM, by strzelić" if game.gear.charge == 1 else "Trzymaj LPM, by naładować"
-	_text(trait,915,681,15,MINT if game.gear.charge == 1 else DIM)
+		weapon_hint = "Puść LPM, by strzelić" if game.gear.charge == 1 else "Trzymaj LPM, by naładować"
+	_text(weapon_hint,915,681,15,MINT if game.gear.charge == 1 else DIM)
 	for i in game.inventory.size():
 		var selected: bool = game.inventory[i] == kind
 		var x: int = 1226 - 20*(game.inventory.size()-1-i)
