@@ -46,16 +46,25 @@ func _block(pos: Vector3, size: Vector3, tint := 0x888b7b, material := PLASTER) 
 func _deck(side: int, left: float, right: float, start: float, end: float) -> void:
 	_block(Vector3(side*(left+right)*0.5,HEIGHT-0.14,(start+end)*0.5),Vector3(right-left,0.28,end-start),0x8e8d7f,TILE)
 
+func _bar(bars: Array[Transform3D], a: Vector3, b: Vector3, radius: float, tint: int) -> void:
+	var axis := b-a
+	var size := Vector3(radius*2,axis.length(),radius*2)
+	var frame := Transform3D(Basis(Quaternion(Vector3.UP,axis.normalized())),(a+b)*0.5)
+	_piece(self,frame.origin,size,tint,STEEL,frame.basis,ROUND)
+	bars.append(frame.scaled_local(size))
+
 func _rail(a: Vector3, b: Vector3) -> void:
 	var span := (b-a).abs()
 	var post := Vector3.UP*1.04
-	_solid((a+b+post)*0.5,span+post+Vector3(0.058,0,0.058))
-	_rod(self,a+post,b+post,0.048,BRASS)
-	_rod(self,a+post*0.41,b+post*0.41,0.026,INK)
+	var guard := _solid((a+b+post)*0.5,span+post+Vector3(0.058,0,0.058))
+	var bars: Array[Transform3D] = []
+	_bar(bars,a+post,b+post,0.048,BRASS)
+	_bar(bars,a+post*0.41,b+post*0.41,0.026,INK)
 	var count := ceili(span.length()*1.25)
 	for i in count+1:
 		var p := a.lerp(b,float(i)/count)
-		_rod(self,p,p+post,0.027,TRIM)
+		_bar(bars,p,p+post,0.027,TRIM)
+	guard.set_meta(&"rail_bars",bars)
 
 func _stairs(side: int, edge: int) -> void:
 	var base := Vector3(side*(36.0+edge*1.48),0,43.0+edge*28.0)
@@ -70,12 +79,14 @@ func _stairs(side: int, edge: int) -> void:
 		_piece(self,tread+Vector3(0,0.086,edge*0.14),Vector3(2.26,0.014,0.07),0xb29953,STEEL)
 	for end: int in [-1,1]:
 		var start := base+Vector3.RIGHT*end*1.09
+		var bars: Array[Transform3D] = []
 		for i in range(0,STEPS+1,4):
 			var p := start+climb*(float(i)/STEPS)
-			_rod(self,p,p+Vector3.UP,0.031,INK)
-		_rod(self,start+Vector3.UP,start+climb+Vector3.UP,0.053,BRASS)
+			_bar(bars,p,p+Vector3.UP,0.031,INK)
+		_bar(bars,start+Vector3.UP,start+climb+Vector3.UP,0.053,BRASS)
 		var guard := _solid(start+climb*0.5+Vector3.UP*0.48,Vector3(0.06,1.08,climb.length()-0.52))
 		guard.basis = turn
+		guard.set_meta(&"rail_bars",bars)
 	_rail(Vector3(side*(36-edge*2.95),HEIGHT,43+edge*18),Vector3(side*(36-edge*0.4),HEIGHT,43+edge*18))
 
 func _surgery(side: int, edge: int) -> void:
