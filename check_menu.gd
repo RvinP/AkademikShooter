@@ -65,10 +65,11 @@ func _frame(label: String) -> void:
 	var path := "res://.ai/menu-%s.png" % label
 	_expect(image != null and not image.is_empty() and image.save_png(path) == OK,"Zapis klatki: " + path)
 
-func _physical_escape() -> void:
+func _held_key(physical: Key, logical: Key = KEY_NONE) -> void:
 	for phase in 3:
 		var event := InputEventKey.new()
-		event.physical_keycode = KEY_ESCAPE
+		event.physical_keycode = physical
+		event.keycode = logical
 		event.pressed = phase != 2
 		event.echo = phase == 1
 		Input.parse_input_event(event)
@@ -102,11 +103,13 @@ func _levels() -> void:
 			_expect(current_scene.crossing and current_scene.route.revealing and current_scene.inventory == [0,1,2,3],"Dno otchłani otwiera oko z całym arsenałem")
 		elif route[0] == 4:
 			_expect(not current_scene.deep and current_scene.encounter == 0 and current_scene.inventory == [0],"Wielki Potop po teście dna zaczyna się na powierzchni z jedną bronią")
-		_physical_escape()
+		_held_key(KEY_R,KEY_P)
+		_expect(current_scene.state == "play","Fizyczne R nie zatrzymuje gry w układzie Dvorak")
+		_held_key(KEY_ESCAPE)
 		await _hold(0.1)
 		_expect(current_scene.state == "pause" and current_scene.hud.actions.is_visible_in_tree(),"Fizyczny Esc zatrzymuje grę tylko raz: " + route[1])
-		_press(KEY_P)
-		_expect(current_scene.state == "play","P wznawia grę po Esc: " + route[1])
+		_held_key(KEY_P,KEY_L)
+		_expect(current_scene.state == "play","Fizyczne P wznawia grę po Esc: " + route[1])
 		_press(KEY_P)
 		_expect(current_scene.state == "pause","P zatrzymuje grę bez Esc: " + route[1])
 		if not await _enter(KEY_ESCAPE):
@@ -129,7 +132,7 @@ func _run() -> void:
 	_expect(game.state == "title" and hud.menu.visible,"Powrót do menu myszą")
 	_press(KEY_F1)
 	_expect(game.state == "help","F1 otwiera pomoc")
-	_physical_escape()
+	_held_key(KEY_ESCAPE)
 	await _hold(0.1)
 	_expect(game.state == "title","Fizyczny Esc zamyka pomoc")
 	_press(KEY_UP)

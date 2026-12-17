@@ -41,7 +41,7 @@ func _play() -> void:
 	if game.elapsed < 5 and game.message_time <= 0:
 		var hint_y := 555
 		_panel(Rect2(437,hint_y,406,39))
-		_center("Shift  Sprint    Spacja  Skok    %s  Unik    Esc/P  Pauza" % Keys.label(KEY_Q), hint_y+26, 16)
+		_center("Shift  Sprint    Spacja  Skok    %s  Unik    Esc/%s  Pauza" % [Keys.label(KEY_Q),Keys.label(KEY_P)], hint_y+26, 16)
 
 func _evade() -> void:
 	var center := Vector2(640,360)

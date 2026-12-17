@@ -6,6 +6,9 @@ var frames := OS.get_cmdline_user_args().has("--frames")
 func _frame(label: String) -> void:
 	if not frames:
 		return
+	if DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.ai")) != OK:
+		_expect(false,"--frames wymaga renderowania z grafiką i zapisu do .ai/")
+		return
 	RenderingServer.force_draw(false)
 	var image := root.get_texture().get_image()
 	var path := "res://.ai/plaza-%s.png" % label
@@ -14,9 +17,6 @@ func _frame(label: String) -> void:
 func _survive_plaza() -> bool:
 	if game.scene_file_path != "res://plaza.tscn" or game.state != "play" or not game.testing or game.immortal:
 		_expect(false,"Wejście na Złoty plac bez ochrony")
-		return false
-	if frames and (DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://.ai")) != OK):
-		_expect(false,"--frames wymaga renderowania z grafiką i zapisu do .ai/")
 		return false
 	_expect(game.gear.visible and game.queen.visible and game.queen.health == game.queen.HEALTH,"Królowa i karabin od wejścia na plac")
 	if not await _defeat_queen():

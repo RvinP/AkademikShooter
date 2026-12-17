@@ -71,10 +71,11 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_ESCAPE:
+	var physical: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	if event.keycode == KEY_ESCAPE or physical == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		menu_action(KEY_ESCAPE)
-	elif event.keycode == KEY_P and state in ["play","pause"]:
+	elif physical == KEY_P and state in ["play","pause"]:
 		get_viewport().set_input_as_handled()
 		_set_state("pause" if state == "play" else "play")
 
