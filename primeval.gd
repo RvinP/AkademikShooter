@@ -6,7 +6,9 @@ const EDGE := 80
 const EXTENT := 112
 const ROW := EXTENT * 2 + 1
 const Elders = preload("res://forest_elders.gd")
+const Mouth = preload("res://forest_mouth.gd")
 const WAKE := Vector2(0, 5)
+const CLIFF := Rect2(-21, Mouth.EXIT.z - 17, 42, 24)
 
 var trunks := PackedVector4Array()
 var _shade := PackedFloat32Array()
@@ -24,6 +26,12 @@ func _ready() -> void:
 	_patina = ImageTexture.create_from_image(image)
 	_dawn()
 	_shade.resize(ROW * ROW)
+	var mouth := Mouth.new()
+	mouth.material_override = _material(preload("res://forest_mouth.gdshader"))
+	add_child(mouth)
+	for z in range(int(Mouth.EXIT.z) - 12, int(Mouth.EXIT.z) + 9):
+		for x in range(-6, 7):
+			_shade[(z + EXTENT) * ROW + x + EXTENT] = 1.0 - smoothstep(-3, 8, z - Mouth.EXIT.z)
 	_woodland()
 	_valley()
 	_shade.clear()
@@ -173,11 +181,14 @@ func _ray() -> Vector3:
 func _glade(p: Vector3) -> float:
 	var north := absf(p.x - 12.0 * sin(p.z * 0.116) - 0.28 * p.z)
 	var east := absf(p.z - 9.0 * sin(p.x * 0.149) + 0.19 * p.x)
-	return minf(north, east) + 2.8 * _land.get_noise_2d(p.x * 0.42, p.z * 0.42)
+	var glade := minf(north, east) + 2.8 * _land.get_noise_2d(p.x * 0.42, p.z * 0.42)
+	if p.z < WAKE.y and p.z > Mouth.EXIT.z:
+		glade = minf(glade, absf(p.x))
+	return glade
 
 func _reserved(p: Vector3, radius: float) -> bool:
 	var point := Vector2(p.x, p.z)
-	if point.length() < 9.0 + radius or _glade(p) < 3.0 + radius:
+	if CLIFF.has_point(point) or point.length() < 9.0 + radius or _glade(p) < 3.0 + radius:
 		return true
 	for base: Vector3 in Elders.POSITIONS:
 		var giant := Vector2(base.x,base.z)
@@ -312,6 +323,8 @@ func _scree(corner: Vector3, rock: Mesh) -> void:
 	var poses: Array[Transform3D] = []
 	for i in 64:
 		var center := corner + Vector3(_rng.randf() * 32, 0, _rng.randf() * 32)
+		if absf(center.x) < 5 and CLIFF.has_point(Vector2(center.x, center.z)):
+			continue
 		var edge := maxf(absf(center.x), absf(center.z)) - EDGE
 		var width := _rng.randf_range(0.067, 0.39)
 		if edge > 1.0:
@@ -346,6 +359,8 @@ func _meadow(corner: Vector3, tuft: Mesh, fern: Mesh) -> void:
 	var ferns: Array[Transform3D] = []
 	for i in 640:
 		var p := corner + Vector3(_rng.randf() * 16, -0.024, _rng.randf() * 16)
+		if absf(p.x) < 5 and CLIFF.has_point(Vector2(p.x, p.z)):
+			continue
 		var edge := smoothstep(7.0, 12.0, p.length()) * smoothstep(1.2, 4.1, _glade(p))
 		var growth := _land.get_noise_2d(p.x * 2.4, p.z * 2.4) + edge * 0.49
 		if growth < _rng.randf() * 0.73 - 0.1:
