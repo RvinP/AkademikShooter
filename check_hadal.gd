@@ -10,7 +10,9 @@ func _start() -> void:
 	_stage = Hadal.new()
 	root.add_child(_stage)
 	_stage.struck.connect(func(amount: int): _damage += amount)
-	_stage.warning.connect(func(): _warnings += 1)
+	_stage.warning.connect(func():
+		_warnings += 1
+		_expect(_stage.danger > 0.0, "Sygnał razem z błyskiem oka"))
 
 func _run() -> void:
 	_start()
@@ -23,31 +25,38 @@ func _run() -> void:
 	quit(int(failures != 0))
 
 func _defense() -> void:
-	var eye := Hadal.START
-	for dodge: Vector3 in [Vector3(-12, -8, 0), Vector3.RIGHT * 7, Vector3.DOWN * 9, Vector3.FORWARD * 10, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]:
+	var eye := Vector3(32, 19, 40)
+	for dodge: Vector3 in [Vector3.LEFT, Vector3.DOWN, Vector3.FORWARD, Vector3.LEFT, Vector3.DOWN, Vector3.UP, Vector3.RIGHT, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]:
 		var warnings := _warnings
 		var before := _damage
+		var vertical := warnings % 2 == 1
 		for tick in 100:
 			_stage.advance(STEP, eye)
 			if _stage.danger > 0:
 				break
+			if vertical:
+				_expect(not _stage.vulnerable, "Oko nie otwiera się pomiędzy ciosami")
 		_expect(_warnings == warnings + 1 and _damage == before, "Najpierw ostrzeżenie, bez obrażeń")
-		eye += dodge
-		for tick in 8:
+		_expect(_stage.vertical == vertical, "Po ukąszeniu nadchodzi szeroki atak")
+		for tick in 30:
+			if tick >= 6:
+				eye += dodge * 9.0 * STEP
 			_stage.advance(STEP, eye)
-		_expect(not _stage.shoot(eye, eye.direction_to(_stage.aim)) and not _stage.vulnerable, "Nie można strzelić przez wysuwającą się paszczę")
-		for tick in 13:
-			_stage.advance(STEP, eye)
-		_expect(_stage.danger > 0.7 and _damage == before, "Przed uderzeniem jest czas na unik")
-		_expect(not _stage.vulnerable and not _stage.shoot(eye, eye.direction_to(_stage.aim)), "Zamknięte oko odpiera harpun")
-		for tick in 11:
+			if tick == 7:
+				_expect(not _stage.shoot(eye, eye.direction_to(_stage.aim)) and not _stage.vulnerable, "Nie można strzelić przez wysuwającą się paszczę")
+			if tick == 17:
+				_expect(_stage.danger > 0.7 and _damage == before, "Przed uderzeniem jest czas na unik")
+				_expect(not _stage.vulnerable and not _stage.shoot(eye, eye.direction_to(_stage.aim)), "Zamknięte oko odpiera harpun")
+			if _stage.danger == 0.0:
+				break
+		for tick in 5:
 			_stage.advance(STEP, eye)
 		_expect(not _stage.shoot(eye, eye.direction_to(_stage.aim)) and not _stage.vulnerable, "Ćwierć sekundy po ciosie paszcza nadal zasłania oko")
 		for tick in 5:
 			_stage.advance(STEP, eye)
 		_expect(not _stage.vulnerable, "Oko pozostaje zamknięte do wycofania paszczy")
-		if dodge == Vector3.ZERO:
-			_expect(_damage - before in range(25, 35), "Jeden cios w nieruchomy cel")
+		if dodge == Vector3.ZERO or (vertical and dodge.y == 0.0):
+			_expect(_damage - before in range(25, 35), "Cios trafia przy bezruchu lub złej osi powtórnego uniku")
 		else:
 			_expect(_damage == before, "Unik po namierzeniu: %s" % dodge)
 	_expect(_damage >= 100 and _stage.health == _stage.maximum, "Bierność zabija gracza, nie potwora")
@@ -67,7 +76,7 @@ func _attack() -> void:
 	for i in range(1, _stage.maximum):
 		eye = Vector3(32 if i % 2 else -32, 19 if i % 4 < 2 else -12, -8 if i % 3 else 40)
 		var open_ticks := 0
-		for tick in 100:
+		for tick in 120:
 			_stage.advance(STEP, eye)
 			open_ticks = open_ticks + 1 if _stage.vulnerable and _stage.danger == 0 else 0
 			if open_ticks == 10:

@@ -22,30 +22,41 @@ func _fight(boss: Raker, dodge: Vector3, along: Vector3) -> void:
 		_expect(boss.danger > 0.0, "Wskazówka razem z sygnałem"))
 	var eye := Raker.START
 	_expect(not boss.shoot(eye, eye.direction_to(boss.aim)), "Nie trafiam przez zamknięty pysk")
-	var harm := _damage
-	for motion: Vector3 in [dodge, -dodge, along, Vector3.FORWARD, Vector3.ZERO]:
+	eye = Vector3(-32 if along == Vector3.RIGHT else 32, 19, 40)
+	var returning := false
+	for motion: Vector3 in [dodge, along, -dodge, dodge, along, -along, Vector3.FORWARD]:
 		var warnings := _warnings
 		var hits := _hits
+		var escape := along if returning else dodge
 		for tick in 330:
 			boss.advance(STEP, eye)
 			if boss.danger > 0:
 				break
+			if returning:
+				_expect(not boss.vulnerable, "Pysk nie otwiera się między cięciami")
 		_expect(_warnings == warnings + 1 and _hits == hits, "Jedno ostrzeżenie przed ciosem")
-		for tick in 120:
-			if tick >= 20 and tick < 68:
+		_expect(absf(escape[boss.axis]) == 1.0 and boss.locked_at == eye, "Drugie cięcie przecina pierwszy unik w nowym miejscu")
+		for tick in 90:
+			if tick >= 20 and tick < 61:
 				eye += motion * STEP * 9.0
 			boss.advance(STEP, eye)
-			if tick == 68:
+			if tick == 53:
 				_expect(boss.danger > 0 and _hits == hits, "Czas na odpłynięcie bez przyspieszenia")
 				_expect(not boss.shoot(eye, eye.direction_to(boss.aim)), "Pancerz chroni podczas cięcia")
 			if boss.danger == 0:
 				break
 		_expect(boss.danger == 0, "Cięcie ma koniec")
-		if motion.dot(dodge) != 0:
+		if motion.dot(escape) != 0:
 			_expect(_hits == hits, "Ucieczka prostopadle do cięcia")
 		else:
 			_expect(_hits == hits + 1, "Nie da się uciec wzdłuż ostrza ani w głąb wody")
-	_expect(_damage - harm >= 100, "Trzy cięcia pokonują gracza")
+		returning = not returning
+	var harm := _damage
+	for tick in 540:
+		boss.advance(STEP, eye)
+		if _damage - harm >= 100:
+			break
+	_expect(_damage - harm >= 100, "Trzy cięcia pokonują nieruchomego gracza")
 	var reload := 0
 	var count := 0
 	for tick in 2400:

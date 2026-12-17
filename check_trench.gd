@@ -15,9 +15,13 @@ func _run() -> void:
 	for x: int in [0, -32, 32]:
 		var eye := Vector3(x, 10, 24)
 		_suction(bell, eye, 0)
+		_suction(bell, eye, 0)
 		_suction(bell, eye, -1 if x >= 0 else 1)
+		_suction(bell, eye, -1)
 	_suction(bell, Beast.START, 1)
 	_suction(bell, MINIMUM, 1)
+	_suction(bell, MAXIMUM, -1)
+	_suction(bell, MAXIMUM, -1, true)
 	_attack(bell)
 	_expect(bell.pull == Vector3.ZERO, "Po pokonaniu Dzwonu wir nie ściąga gracza")
 	bell.free()
@@ -25,6 +29,7 @@ func _run() -> void:
 	_start(crown)
 	for eye: Vector3 in [Beast.START, MINIMUM, MAXIMUM]:
 		_slit(crown, eye)
+		_return_wave(crown, eye)
 	_attack(crown)
 	crown.free()
 	print("CHECK_TRENCH: failed=", failures)
@@ -47,21 +52,24 @@ func _warn(stage: Beast, eye: Vector3) -> void:
 	_expect(_warnings == warnings + 1 and _damage == damage, "Atak zapowiedziany bez obrażeń")
 	_expect(not stage.shoot(eye, eye.direction_to(stage.aim)), "Serce osłonięte podczas ataku")
 
-func _suction(bell: Bell, eye: Vector3, side: int) -> void:
+func _suction(bell: Bell, eye: Vector3, side: int, wrong_axis := false) -> void:
+	var returning := _warnings % 2 == 1
 	_warn(bell, eye)
+	_expect(bell.vertical == returning and bell.locked_at == eye, "Po wirze prąd zamyka drogę w bok w nowym miejscu")
 	var start := eye
 	var damage := _damage
+	var direction := Vector3.UP if returning and not wrong_axis else Vector3.RIGHT
 	for tick in 150:
-		var speed := Vector3.RIGHT * side * 9.0 if tick >= 30 else Vector3.ZERO
+		var speed := direction * side * 9.0 if tick >= 30 else Vector3.ZERO
 		eye = (eye + STEP * (bell.pull + speed)).clamp(MINIMUM, MAXIMUM)
 		bell.advance(STEP, eye)
 		if bell.danger == 0.0:
 			break
 		if tick == 60 and side:
-			_expect(bell.pull.x * side < 0, "Wir przeciwdziała ruchowi w bok")
+			_expect(bell.pull.dot(speed) < 0, "Wir przeciwdziała ruchowi pływaka")
 	_expect(eye.z < start.z or start.z == MINIMUM.z, "Wir przyciąga do paszczy")
 	_expect(bell.danger == 0.0 and bell.pull == Vector3.ZERO, "Koniec ssania po ciosie")
-	_expect((_damage > damage) == (side == 0), "Ucieczka z wiru: x=%s, kierunek=%s" % [start.x, side])
+	_expect((_damage > damage) == (side == 0 or wrong_axis), "Ucieczka z wiru: x=%s, kierunek=%s" % [start.x, side])
 
 func _slit(crown: Corona, eye: Vector3) -> void:
 	for offset: float in [0.0, 3.25, -3.25, 3.26, -3.26]:
@@ -72,7 +80,7 @@ func _slit(crown: Corona, eye: Vector3) -> void:
 		var target := gap + offset
 		_expect(absf(gap) + Corona.GAP_RADIUS <= 32.0 and absf(eye.x - gap) > Corona.GAP_RADIUS, "Szczelina w obrębie areny wymaga ruchu")
 		for tick in 150:
-			if tick >= 20:
+			if tick >= 5:
 				swimmer.x = move_toward(swimmer.x, target, 9.0 * STEP)
 			crown.advance(STEP, swimmer)
 			if crown.danger == 0.0:
@@ -84,6 +92,22 @@ func _slit(crown: Corona, eye: Vector3) -> void:
 	for tick in 130:
 		crown.advance(STEP, eye)
 	_expect(_damage > before, "Bez ruchu fala dosięga gracza nawet przy ścianie")
+
+func _return_wave(crown: Corona, eye: Vector3) -> void:
+	var damage := _damage
+	var gap := eye.x
+	for wave in 2:
+		_warn(crown, eye)
+		if wave == 1:
+			_expect(absf(gap - crown.gap_x) > 2.0 * Corona.GAP_RADIUS, "Druga fala zalewa poprzednią szczelinę")
+		gap = crown.gap_x
+		for tick in 120:
+			if tick >= 20:
+				eye.x = move_toward(eye.x, gap, 9.0 * STEP)
+			crown.advance(STEP, eye)
+			if crown.danger == 0:
+				break
+		_expect(is_equal_approx(eye.x, gap) and _damage == damage, "Obie luki są dostępne po odczytaniu sygnału")
 
 func _attack(stage: Beast) -> void:
 	var eye := Beast.START

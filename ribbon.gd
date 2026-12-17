@@ -10,9 +10,8 @@ var _crest := Node3D.new()
 
 func _grow() -> void:
 	_axis = Vector3.AXIS_X
-	_rest = 2.92
-	_windup = 1.53
-	_dodge = "Pionowe cięcie!"
+	_rest = 2.34
+	_windup = 1.15
 	_exposed = "Traf w złoty rdzeń między kłami"
 	_closed = "Poczekaj, aż rozsunie kły"
 	_heart.scale = Vector3(3.8, 8, 2.6)

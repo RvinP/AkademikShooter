@@ -15,11 +15,11 @@ var aim: Vector3
 var vulnerable := false
 var danger := 0.0
 var locked_at: Vector3
+var axis: int
 
 var _axis: int
 var _windup: float
 var _rest: float
-var _dodge: String
 var _exposed: String
 var _closed: String
 var _head := Node3D.new()
@@ -28,7 +28,7 @@ var _pulse := ShaderMaterial.new()
 var _fin := ShaderMaterial.new()
 var _blade := MeshInstance3D.new()
 var _age := 0.0
-var _cycle := -1.25
+var _volley := preload("res://trench_beast.gd").Volley.new()
 var _recoil := 0.0
 var _fall := 0.0
 var _death_pose: Transform3D
@@ -41,6 +41,8 @@ func _ready() -> void:
 	_fin.shader = preload("res://raker_fin.gdshader")
 	_fin.set_shader_parameter("patina", preload("res://siege_patina.png"))
 	_grow()
+	axis = _axis
+	_volley.elapsed = -1.25
 	_fin.set_shader_parameter("wing", _axis == Vector3.AXIS_Y)
 	_pulse.shader = preload("res://raker_heart.gdshader")
 	_pulse.set_shader_parameter("patina", preload("res://siege_patina.png"))
@@ -64,25 +66,27 @@ func advance(delta: float, eye: Vector3) -> void:
 		_head.transform = _death_pose.rotated_local(Vector3.BACK, sink * (1.45 if _axis == Vector3.AXIS_X else -0.62))
 		_head.position += Vector3(0, -117, -36) * sink
 		return
-	_cycle += delta
-	var first := false
-	if _cycle >= _rest + _windup:
-		_cycle -= _rest + _windup
-		danger = 0.0
-		if absf(eye[_axis] - locked_at[_axis]) <= REACH:
-			struck.emit(34)
-	elif _cycle >= _rest:
-		first = danger == 0.0
-		danger = maxf(0.001, (_cycle - _rest) / _windup)
-		if first:
-			locked_at = eye
+	if _volley.returning:
+		danger = _volley.advance(delta, 0.42, 1.05)
+	else:
+		danger = _volley.advance(delta, _rest, _windup)
+	if _volley.starting:
+		axis = _axis
+		if _volley.returning:
+			axis = Vector3.AXIS_Y if _axis == Vector3.AXIS_X else Vector3.AXIS_X
+		locked_at = eye
+		_blade.rotation.z = PI * 0.5 if axis == Vector3.AXIS_X else 0.0
+	if _volley.impact and absf(eye[axis] - locked_at[axis]) <= REACH:
+		struck.emit(34)
 	var charge := smoothstep(0.0, 0.46, danger)
-	if _age > _rest and _cycle < 0.65:
-		charge = 1.0 - smoothstep(0.0, 0.65, _cycle)
-	var gape := smoothstep(0.26, 0.68, _cycle) * (1.0 - smoothstep(0.0, 0.22, danger))
-	gape *= 1.0 - smoothstep(0.0, 0.48, _recoil)
+	if _age > _rest and _volley.elapsed < 0.42:
+		charge = 1.0 - smoothstep(0.0, 0.42, _volley.elapsed)
+	var gape := 0.0
+	if not _volley.returning:
+		gape = smoothstep(0.26, 0.68, _volley.elapsed) * (1.0 - smoothstep(0.0, 0.22, danger))
+		gape *= 1.0 - smoothstep(0.0, 0.48, _recoil)
 	var center := _swim(charge, gape)
-	center[_axis] = lerpf(center[_axis], locked_at[_axis], charge)
+	center[axis] = lerpf(center[axis], locked_at[axis], charge)
 	_head.look_at_from_position(center, eye, Vector3.UP, true)
 	aim = _heart.global_position
 	vulnerable = gape > 0.85 and danger == 0.0
@@ -92,9 +96,11 @@ func advance(delta: float, eye: Vector3) -> void:
 	_fin.set_shader_parameter("strain", maxf(_recoil, charge))
 	hint = _exposed if vulnerable else _closed
 	if danger > 0.0:
-		hint = _dodge
+		hint = "Pionowe cięcie!" if axis == Vector3.AXIS_X else "Poziome cięcie!   Spacja w górę lub Ctrl w dół"
+	elif _volley.returning:
+		hint = "Uwaga, tnie na krzyż!"
 	_cut(eye.z)
-	if first:
+	if _volley.starting:
 		warning.emit()
 
 func shoot(origin: Vector3, direction: Vector3, lethal := false) -> bool:
@@ -117,16 +123,16 @@ func shoot(origin: Vector3, direction: Vector3, lethal := false) -> bool:
 	return true
 
 func _cut(depth: float) -> void:
-	_blade.visible = danger > 0.0 or (_age > _rest and _cycle < 0.27)
+	_blade.visible = danger > 0.0 or (_age > _rest and _volley.elapsed < 0.27)
 	if not _blade.visible:
 		return
 	var stretch := smoothstep(0.0, 0.52, danger)
 	var z := lerpf(aim.z + 7, depth - 4.0, 0.2 * stretch + 0.8 * smoothstep(0.66, 1.0, danger))
 	if danger == 0.0:
 		stretch = 1.0
-		z = depth - 4.0 + _cycle * 117.0
+		z = depth - 4.0 + _volley.elapsed * 117.0
 	var center := aim
-	center[_axis] = locked_at[_axis]
+	center[axis] = locked_at[axis]
 	center.z = z
 	_blade.position = center
 	_blade.scale = Vector3(0.16 + 0.84 * stretch, 0.1 + 0.9 * stretch, 1.0)
@@ -149,6 +155,4 @@ func _edge() -> void:
 				Vector4(x + (1.0 if vertical else 3.5), y * 3.7, 4 + ridge * 3, 0.02)], blood, bone, 0.7, 8, 0.95)
 	tissue.grow(spine, blood, blood, 0.63, 24, 0.52, turn)
 	_blade.mesh = tissue.finish()
-	if vertical:
-		_blade.rotation.z = PI * 0.5
 	add_child(_blade)

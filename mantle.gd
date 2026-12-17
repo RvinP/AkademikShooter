@@ -10,9 +10,8 @@ var _barbels := Node3D.new()
 
 func _grow() -> void:
 	_axis = Vector3.AXIS_Y
-	_rest = 3.15
-	_windup = 1.65
-	_dodge = "Poziome cięcie!   Spacja w górę lub Ctrl w dół"
+	_rest = 2.54
+	_windup = 1.22
 	_exposed = "Traf w żar pod podniebieniem"
 	_closed = "Poczekaj, aż rozchyli szczęki"
 	_heart.scale = Vector3(8, 3.7, 2.8)

@@ -4,10 +4,24 @@ extends Node3D
 signal struck(amount: int)
 signal warning
 
-const PERIOD := 5.2
-const WINDUP := 2.0
 const START := Vector3(0, 10, 24)
 const Body = preload("res://trench_body.gd")
+
+class Volley:
+	var elapsed := 0.0
+	var returning := false
+	var starting := false
+	var impact := false
+
+	func advance(delta: float, rest: float, windup: float) -> float:
+		starting = elapsed < rest and elapsed + delta >= rest
+		elapsed += delta
+		impact = elapsed >= rest + windup
+		if impact:
+			elapsed -= rest + windup
+			returning = not returning
+			return 0.0
+		return maxf(0.001, (elapsed - rest) / windup) if elapsed >= rest else 0.0
 
 var maximum: int
 var health: int
@@ -22,7 +36,8 @@ var _pulse := ShaderMaterial.new()
 var _wave := MeshInstance3D.new()
 var _current := ShaderMaterial.new()
 var _age := 0.0
-var _cycle := 0.4
+var _volley := Volley.new()
+var _windup: float
 var _flinch := 0.0
 var _fall := 0.0
 
@@ -30,7 +45,8 @@ var _fall := 0.0
 @abstract func _surge(eye: Vector3) -> void
 @abstract func _caught(eye: Vector3) -> bool
 
-func _init(hp: int, radii: Vector3, body: Body, wave: Mesh, shader: Shader) -> void:
+func _init(hp: int, radii: Vector3, body: Body, wave: Mesh, shader: Shader, windup: float) -> void:
+	_windup = windup
 	maximum = hp
 	health = maximum
 	_body = body
@@ -50,6 +66,7 @@ func _ready() -> void:
 	add_child(_body)
 	_body.add_child(_heart)
 	add_child(_wave)
+	_volley.elapsed = -0.32
 	advance(0.0, START)
 
 func advance(delta: float, eye: Vector3) -> void:
@@ -64,22 +81,21 @@ func advance(delta: float, eye: Vector3) -> void:
 		return
 	_age += delta
 	_flinch = maxf(0.0, _flinch - delta)
-	_cycle += delta
-	var starting := danger == 0.0 and _cycle >= PERIOD - WINDUP
-	if starting:
+	if _volley.returning:
+		danger = _volley.advance(delta, 0.4, _windup - 0.2)
+	else:
+		danger = _volley.advance(delta, 2.45, _windup)
+	if _volley.starting:
 		_target(eye)
-	if _cycle >= PERIOD:
-		_cycle -= PERIOD
-		if _caught(eye):
-			struck.emit(35)
-	danger = maxf(0.001, 1.0 - (PERIOD - _cycle) / WINDUP) if _cycle >= PERIOD - WINDUP else 0.0
-	vulnerable = danger == 0.0 and _cycle >= 0.35 and _flinch == 0.0
+	if _volley.impact and _caught(eye):
+		struck.emit(35)
+	vulnerable = danger == 0.0 and not _volley.returning and _volley.elapsed >= 0.35 and _flinch == 0.0
 	_heart.visible = vulnerable
 	if vulnerable:
 		_pulse.set_shader_parameter("age", _age)
 		hint = "Strzelaj w złote serce"
 	elif danger == 0.0:
-		hint = "Poczekaj, aż odsłoni serce"
+		hint = "Uwaga, wraca!" if _volley.returning else "Poczekaj, aż odsłoni serce"
 	_body.pose(_age, danger, _flinch / 0.36)
 	_body.skin.set_shader_parameter("age", _age)
 	_body.skin.set_shader_parameter("charge", danger)
@@ -88,7 +104,7 @@ func advance(delta: float, eye: Vector3) -> void:
 	if _wave.visible:
 		_current.set_shader_parameter("charge", danger)
 		_surge(eye)
-	if starting:
+	if _volley.starting:
 		warning.emit()
 
 func shoot(origin: Vector3, direction: Vector3, lethal := false) -> bool:
