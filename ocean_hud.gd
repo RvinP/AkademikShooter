@@ -135,7 +135,10 @@ func _hint() -> String:
 		return boss.hint + ("   Płyń: "+keys if keys else "   Utrzymaj dystans!")
 	if game.encounter == game.ABYSS and boss.dodge != Vector3.ZERO:
 		var eye: Vector3 = game.camera.global_position
-		if absf((eye-boss.locked_at).dot(boss.dodge)) > boss.REACH:
+		var distance: float = (eye-boss.locked_at).dot(boss.dodge)
+		if boss.phase == 1:
+			distance = absf(distance)
+		if distance > boss.REACH:
 			return "Poza zasięgiem. Utrzymaj dystans!"
 		return "Unik!   Płyń: "+_course(eye+boss.dodge*boss.REACH)
 	return boss.hint

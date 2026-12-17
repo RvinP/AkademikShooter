@@ -21,8 +21,34 @@ func _run() -> void:
 	_start()
 	_attack()
 	_stage.free()
+	_abyss_dodge(false)
+	_abyss_dodge(true)
 	print("CHECK_HADAL: failed=", failures)
 	quit(int(failures != 0))
+
+func _abyss_dodge(smite: bool) -> void:
+	var ocean := preload("res://ocean.gd").new()
+	ocean.encounter = ocean.ABYSS
+	root.add_child(ocean)
+	var eye := ocean.camera.global_position
+	var boss = ocean.stage
+	_expect(boss.shoot(eye,eye.direction_to(boss.aim),smite), "Trafienie w oko rozpoczyna walkę na dnie")
+	for direction in [-1,1]:
+		for tick in 200:
+			ocean._physics_process(STEP)
+			if boss.danger > 0:
+				break
+		_expect(boss.danger > 0 and boss.phase == (3 if smite else 1), "Ostrzeżenie przed ciosem na dnie")
+		ocean.player.position += boss.dodge * direction * ocean.DODGE
+		var safe: bool = ocean.hud._hint().begins_with("Poza zasięgiem")
+		var before := ocean.life
+		for tick in 40:
+			ocean._physics_process(STEP)
+			if boss.danger == 0:
+				break
+		_expect(boss.danger == 0 and (ocean.life == before) == (not smite or direction == 1), "Tylko TO trafia po uniku w przeciwną stronę")
+		_expect(safe == (ocean.life == before), "Wskazówka o bezpieczeństwie musi odpowiadać wynikowi ciosu: faza %d, kierunek %d" % [boss.phase,direction])
+	ocean.free()
 
 func _defense() -> void:
 	var eye := Vector3(32, 19, 40)
