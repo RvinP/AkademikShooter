@@ -1,6 +1,8 @@
 shader_type spatial;
 
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+uniform vec3 bark = vec3(1.0);
+uniform vec4 light_color = vec4(0.0);
 varying vec3 local;
 
 void vertex() {
@@ -9,6 +11,7 @@ void vertex() {
 
 void fragment() {
 	vec3 tint = OUTPUT_IS_SRGB ? sqrt(COLOR.rgb) : COLOR.rgb;
+	tint = mix(tint * bark, light_color.rgb, light_color.a * COLOR.a);
 	vec2 uv = vec2(local.x + 0.53 * local.z, local.y - 0.39 * local.z);
 	vec3 rot = texture(grain, uv * 0.19).rgb;
 	float fiber = texture(grain, uv.yx * vec2(0.083, 0.42) + rot.r * 0.041).r;
