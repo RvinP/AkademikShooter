@@ -1,13 +1,20 @@
 extends "res://night_hud.gd"
 
+var _rite := preload("res://blood_rite.gd").new()
+
 func _draw() -> void:
 	super()
 	if game and game.cut > 0 and game.state == "play":
 		_panel(Rect2(0,0,1280,720),Color(0.085,0.008,0.005,smoothstep(0.0,0.92,game.cut)))
 
 func _play() -> void:
+	var remaining: float = game.blood_ready - game.elapsed
+	var age: float = game.BLOOD_COOLDOWN - remaining
+	if age < _rite.DURATION and not game.blood_sources.is_empty():
+		_rite.draw(self,game.camera,game.blood_sources,age)
 	super()
 	_mission()
+	_blood_meter(remaining)
 	if game.slot not in game.ammo:
 		return
 	var stock: Dictionary = game.ammo[game.slot]
@@ -21,6 +28,17 @@ func _play() -> void:
 	_text("%02d / %03d" % [stock.magazine,stock.reserve],1162,682,16,tint,true)
 	if loading:
 		_panel(Rect2(1040,691,214*(1.0-game.reload_left/game.GUNS[game.slot].reload_time),3),GOLD)
+
+func _blood_meter(remaining: float) -> void:
+	var ready := remaining <= 0
+	var tint := RED if ready else DIM
+	var center := Vector2(245,662)
+	_panel(Rect2(212,630,213,64))
+	draw_arc(center,20,0,TAU,40,Color("465256"),3,true)
+	draw_arc(center,20,-PI/2,-PI/2+TAU*(1.0-maxf(remaining,0)/game.BLOOD_COOLDOWN),40,RED,3,true)
+	_rite.drop(self,center,8,tint)
+	_text("%s   KRWAWY ŻER" % Keys.label(KEY_G),278,656,15,tint,true)
+	_text("Gotowy   /   %d m" % game.BLOOD_REACH if ready else "Za %d s" % ceili(remaining),278,680,16,TEXT)
 
 func _mission() -> void:
 	_panel(Rect2(26,24,414,72))
@@ -74,10 +92,11 @@ func _result() -> void:
 				items.append("%d   %s" % [i+1,game.gear.names[game.hotbar[i]]])
 			_center("        ".join(items),378+36*row,18)
 		_center("LPM   atak (przytrzymaj dla serii)       %s   przeładuj       PPM   Supernowa" % Keys.label(KEY_R), 450, 19, MINT)
+		_center("%s   Krwawy żer działa bez broni. Wysysa życie z maks. %d widocznych wrogów do %d m. +%d za cel co %d s." % [Keys.label(KEY_G),game.BLOOD_LIMIT,game.BLOOD_REACH,game.BLOOD_HEAL,game.BLOOD_COOLDOWN],486,18,RED)
 		var tip := "We wsi szukaj broni po obu stronach drogi. Zielone skrzynki zawierają amunicję." if game.checkpoint else "Szpony leczą przy trafieniu. Każdy kolejny miecz wydłuża ostrze o 60 cm, aż do +7."
-		_center(tip, 496, 18, DIM)
+		_center(tip,522,18,DIM)
 		if not game.checkpoint:
-			_center("Podnieś runę przy wyjściu. Podejdź do popękanej ściany, wyceluj i naciśnij %s." % Keys.label(KEY_E), 528, 18, MINT)
+			_center("Podnieś runę przy wyjściu. Podejdź do popękanej ściany, wyceluj i naciśnij %s." % Keys.label(KEY_E),554,18,MINT)
 		return
 	var place := "Dark Village" if game.checkpoint else "Akademik"
 	_center("Dopadli cię",263,57,RED)

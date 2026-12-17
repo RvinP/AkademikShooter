@@ -33,6 +33,34 @@ func use(tool: int, origin: Vector3, direction: Vector3, sword_level: int, limit
 			return part
 	return ""
 
+func reap(eye: Vector3, reach: float, limit: int, exposed: Callable) -> PackedVector3Array:
+	var victims: Array[Hit] = []
+	for i in deployed:
+		var zombie := zombies[i]
+		if zombie.dead or zombie.arrival:
+			continue
+		var point := zombie.position + Vector3.UP * 1.2
+		var distance := eye.distance_squared_to(point)
+		if distance > reach * reach:
+			continue
+		var rank := victims.size()
+		while rank > 0 and distance < eye.distance_squared_to(victims[rank-1].point):
+			rank -= 1
+		if rank >= limit or not exposed.call(point):
+			continue
+		var hit := victims.pop_back() as Hit if victims.size() == limit else Hit.new()
+		hit.index = i
+		hit.point = point
+		victims.insert(rank, hit)
+	var sources := PackedVector3Array()
+	for hit in victims:
+		hit.ray = hit.point.direction_to(eye)
+		hit.part = "torso"
+		hit.fatal = true
+		_impact(hit)
+		sources.append(hit.point)
+	return sources
+
 func _cut(origin: Vector3, ray: Vector3, reach: float, sword: bool) -> String:
 	var flat := Vector3(ray.x, 0, ray.z)
 	var front := flat.normalized()
