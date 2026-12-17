@@ -2,8 +2,8 @@ extends "res://night_hud.gd"
 
 const CENTER := Vector2(640,360)
 const SWIM := "Spacja   w górę      Ctrl   w dół"
-const NAMES := ["Lewiatan","Oko otchłani","Płaszcz","Wstęga","Dzwon","Korona"]
-const TRAITS := ["Pojedynczy grot","Wachlarz grotów","Szybka seria","Trafienie uszczelnia skafander"]
+const NAMES := ["Lewiatan","Oko otchłani","Płaszcz","Wstęga","Dzwon","Korona","Dno"]
+const TRAITS := ["Trafienie: +15% powietrza","Wachlarz grotów i silny odrzut","Trafienie spowalnia bestię","Trafienie: naprawa i osłona"]
 
 func _ready() -> void:
 	super()
@@ -20,12 +20,24 @@ func _play() -> void:
 		dive = 1.0-smoothstep(0,0.42,age)
 	if game.transition > 0:
 		dive = smoothstep(1.37,2.14,game.COLLAPSE-game.transition)
+	var dread := 0.0
+	if not game.crossing:
+		var distance: float = game.camera.global_position.distance_to(game.stage.aim)
+		if game.abyss_phase != 2:
+			dread = maxf(game.stage.danger,1.0-smoothstep(12,65,distance))
+		if game.abyss_phase > 0:
+			dread = maxf(dread,1.0-smoothstep(0,0.65,game.elapsed-game.phase_start))
+	tape.set_shader_parameter("dread",dread)
 	tape.set_shader_parameter("t",game.elapsed)
 	tape.set_shader_parameter("dive",dive)
 	tape.set_shader_parameter("shock",game.hurt/0.65)
 	if game.transition > 0:
 		if game.hit_time > 0:
-			_sight(0.0)
+			_sight(0.0,103)
+		return
+	if game.abyss_phase == 2:
+		if game.leaking:
+			_suit()
 		return
 	if game.crossing:
 		if game.route.revealing:
@@ -34,7 +46,7 @@ func _play() -> void:
 	else:
 		_encounter()
 		_bearing(game.stage.aim)
-	_sight(smoothstep(game.reload_span-0.23,game.reload_span,game.reload_left) if game.reload_left > 0 else 0.0)
+	_sight(smoothstep(game.reload_span-0.23,game.reload_span,game.reload_left) if game.reload_left > 0 else 0.0,103)
 	_evade()
 	_condition()
 	_text(str(game.life),151,656,14,MINT if game.life > 40 else RED,true)
@@ -77,6 +89,12 @@ func _course(point: Vector3) -> String:
 func _suit() -> void:
 	_panel(Rect2(1088,24,166,38))
 	_text("Głębia   %d m" % roundi(game.depth()),1105,49,17,MINT,true)
+	if game.shielded:
+		_panel(Rect2(1088,66,166,32))
+		_text("Osłona: 1 cios",1105,88,16,GOLD,true)
+	if game.slowed > 0:
+		_panel(Rect2(1088,102,166,32))
+		_text("Spowolnienie  %.1f s" % game.slowed,1097,124,14,MINT,true)
 	_panel(Rect2(208,630,174,64))
 	_text("POWIETRZE",225,656,13,DIM,true)
 	var color := RED if game.leaking else MINT
@@ -110,16 +128,28 @@ func escape_course() -> String:
 
 func _hint() -> String:
 	var boss = game.stage
-	if boss.danger > 0 and (game.encounter == 3 or game.encounter == 4):
+	if boss.danger <= 0:
+		return boss.hint
+	if (game.encounter in [2,3] and boss.axis == Vector3.AXIS_X) or (game.encounter == 4 and not boss.vertical):
 		var keys := escape_course()
 		return boss.hint + ("   Płyń: "+keys if keys else "   Utrzymaj dystans!")
+	if game.encounter == game.ABYSS and boss.dodge != Vector3.ZERO:
+		var eye: Vector3 = game.camera.global_position
+		if absf((eye-boss.locked_at).dot(boss.dodge)) > boss.REACH:
+			return "Poza zasięgiem. Utrzymaj dystans!"
+		return "Unik!   Płyń: "+_course(eye+boss.dodge*boss.REACH)
 	return boss.hint
+
+func _enemy() -> String:
+	if game.encounter != game.ABYSS:
+		return "%d z 6    /    %s" % [game.encounter+1,NAMES[game.encounter]]
+	return "TO" if game.abyss_phase == 3 else "Kolos"
 
 func _encounter() -> void:
 	var boss = game.stage
 	var danger: float = boss.danger
 	var tint := GOLD if boss.vulnerable else DIM
-	_center("%d z 6    /    %s" % [game.encounter+1,NAMES[game.encounter]],43,20,tint)
+	_center(_enemy(),43,20,tint)
 	var maximum: int = boss.maximum
 	var step := 368.0 / maximum
 	for i in maximum:
@@ -172,7 +202,10 @@ func _loadout() -> void:
 	_panel(Rect2(898,630,356,64))
 	var prefix := "" if game.crossing else "LPM   "
 	_text(prefix+game.gear.kind_name(kind),915,656,17,TEXT,true)
-	_text(TRAITS[kind],915,681,15,DIM)
+	var trait: String = TRAITS[kind]
+	if kind == 3 and not game.crossing and game.reload_left == 0:
+		trait = "Puść LPM, by strzelić" if game.gear.charge == 1 else "Trzymaj LPM, by naładować"
+	_text(trait,915,681,15,MINT if game.gear.charge == 1 else DIM)
 	for i in game.inventory.size():
 		var selected: bool = game.inventory[i] == kind
 		var x: int = 1226 - 20*(game.inventory.size()-1-i)
@@ -183,7 +216,14 @@ func _loadout() -> void:
 		_text("%.1f s" % game.reload_left,1194,682,15,GOLD)
 		_panel(Rect2(898,690,356*(1.0-game.reload_left/game.reload_span),4),GOLD)
 	elif not game.crossing and game.patch == 0:
-		_text("Gotów",1186,682,15,MINT)
+		if kind == 3:
+			var charge: float = game.gear.charge
+			var color := MINT if charge == 1 else GOLD
+			_text("%d%%" % floori(100*charge),1186,682,15,color)
+			_panel(Rect2(898,690,356*charge,4),color)
+			draw_arc(CENTER,27,-2*PI/3,(-2+charge)*PI/3,16,color,3,true)
+		else:
+			_text("Gotów",1186,682,15,MINT)
 
 func _result() -> void:
 	_panel(Rect2(0,0,1280,720),Color(0.01,0.03,0.04,0.74))
@@ -192,20 +232,23 @@ func _result() -> void:
 		if game.testing:
 			_center("TEST    /    B   Superstrzał: jedno trafienie w słaby punkt zabija bestię.",65,18,GOLD)
 		if game.crossing:
-			_center("Płyń do błękitnego światła. Przy złotych lampach znajdziesz zapasy.",209,21,MINT)
+			if game.route.revealing:
+				_center("Dno",209,21,MINT)
+			else:
+				_center("Płyń do błękitnego światła. Przy złotych lampach znajdziesz zapasy.",209,21,MINT)
 		else:
-			_center("%s    /    %s" % [NAMES[game.encounter],_hint()],209,21,MINT)
+			_center("%s    /    %s" % [_enemy(),_hint()],209,21,MINT)
 		_center("%s   ruch       Shift   przyspieszenie       Mysz   celowanie" % Keys.movement(),269,19)
 		_center("%s   unik w kierunku ruchu lub w bok. Pełny łuk oznacza gotowość." % Keys.label(KEY_Q),307,19)
-		_center("Przytrzymaj LPM, by strzelać. Amunicja się nie kończy.",345,19)
-		_center("1–4   broń w kolejności zebrania. Poza oceanem ten sprzęt nie działa.",383,19)
+		_center("1–4   broń z wraków w kolejności zebrania. Trzymaj LPM, by strzelać.",345,19)
+		_center("Sąd Ostateczny: trzymaj LPM do 100% i puść. Trafienie naprawia skafander i daje osłonę.",383,19)
 		if game.deep:
 			_center(SWIM,437,19,MINT)
 			_center("Wyciek? Przytrzymaj %s przez 2 s zamiast strzelać albo dopłyń do zbiornika." % Keys.label(KEY_R),475,19)
 			_center("Po porażce wrócisz do początku starcia z zapamiętanym sprzętem.",513,18,DIM)
 	elif game.state == "won":
 		_center("Ocean ucichł",289,62,MINT)
-		_center("Sześć bestii pokonanych. Dno na głębokości %d m." % roundi(game.depth()),358,22)
+		_center("Kolos i TO pokonani. Dno na głębokości %d m." % roundi(game.checkpoint_depth),358,22)
 		_center("Czas: %.1f s" % game.elapsed,404,20,DIM)
 	else:
 		var title := "Głębia cię pochłonęła" if game.deep else "Fale cię pochłonęły"
