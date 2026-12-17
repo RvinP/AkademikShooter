@@ -10,11 +10,11 @@ var elders := Elders.new()
 var choir := preload("res://choir.gd").new(Vector3(-24,3.7,-1416))
 var forest := Forest.new()
 const Watcher = preload("res://watcher.gd")
+const Run = preload("res://watcher_run.gd")
 var pod := preload("res://chronopod.gd").new()
 var outside := -1.0
 var watchers: Array[Watcher] = []
-var _cover := PackedVector3Array()
-var _steps := PackedVector3Array()
+var _runs: Dictionary[Watcher,Run] = {}
 var _call := 0.0
 var _step := 0
 
@@ -122,10 +122,7 @@ func _physics_process(delta: float) -> void:
 		if outside >= SILENCE:
 			sound.trail(delta,player.position)
 			choir.pose(outside,camera.global_position)
-			if watchers.is_empty():
-				_arrive()
-			if not watchers.is_empty() and player.position.distance_squared_to(_cover[0]) < 6400:
-				_reveal()
+			_run_watchers(delta)
 	hud.queue_redraw()
 
 func _wake(last: float) -> void:
@@ -141,61 +138,42 @@ func _wake(last: float) -> void:
 	if last < 4.4 and elapsed >= 4.4:
 		sound.play("door")
 
-func _arrive() -> void:
-	var center := player.position * Vector3(1,0,1)
-	var forward := -player.global_basis.z
+func _run_watchers(delta: float) -> void:
+	var center := Vector3(player.position.x,0,player.position.z)
+	var velocity := Vector3(player.velocity.x,0,player.velocity.z)
 	var space := get_world_3d().direct_space_state
-	var sight := PhysicsRayQueryParameters3D.create(camera.global_position,center,1)
-	var sites: Array[Vector4] = []
-	for tree in forest.trunks_near(center):
-		var ray := Vector3(tree.x,0,tree.z) - center
-		var distance := ray.length()
-		if distance < 3.2 or distance > 47 or absf(tree.x) > Trail.BORDER-2 or tree.z > Trail.SOUTH-2 or tree.z < Trail.NORTH+2:
-			continue
-		var rank := absf(distance-6.0) - 5.0*forward.dot(ray)/distance + 12.0*maxf(0,0.52-tree.w)
-		tree.y = rank
-		sites.append(tree)
-	sites.sort_custom(func(a: Vector4,b: Vector4): return a.y < b.y)
-	for tree in sites:
-		var trunk := Vector3(tree.x,0,tree.z)
-		var ray := center.direction_to(trunk)
-		var depth := 1.21*tree.w + 0.48
-		var hidden := trunk + ray*depth
-		var slide := ray.cross(Vector3.UP) * (tree.w * (1.0 + depth/center.distance_to(trunk)) + 0.32)
-		if slide.dot(forward) < 0:
-			slide = -slide
-		sight.to = hidden + slide + Vector3.UP*1.6
-		if not space.intersect_ray(sight).is_empty():
-			slide = -slide
-			sight.to = hidden + slide + Vector3.UP*1.6
-			if not space.intersect_ray(sight).is_empty():
-				continue
-		var watcher := Watcher.new(watchers.size())
-		watcher.position = hidden
-		watcher.hide()
-		add_child(watcher)
-		watchers.append(watcher)
-		_cover.append(hidden)
-		_steps.append(slide)
-		if watchers.size() == WATCHERS:
-			break
-
-func _reveal() -> void:
+	var trees: PackedVector4Array
+	if watchers.size() < WATCHERS:
+		trees = forest.trunks_near(center)
+		for index in range(watchers.size(),WATCHERS):
+			var runner := Run.new(index)
+			var body := Watcher.new(index)
+			if not runner.conceal(body,trees,center,-player.basis.z,watchers,space):
+				body.free()
+				break
+			body.hide()
+			add_child(body)
+			watchers.append(body)
+			_runs[body] = runner
+		return
 	var time := outside - SILENCE
-	for i in watchers.size():
-		var delay := time - 0.42*i
-		if delay < 0:
+	for i in WATCHERS:
+		if time < 0.42*i:
 			break
 		var body := watchers[i]
+		var runner := _runs[body]
+		var distant := body.position.distance_squared_to(center) > 10000 and not camera.is_position_in_frustum(body.position + Vector3.UP)
+		if distant:
+			body.hide()
 		if not body.visible:
-			body.show()
+			if distant or runner.hidden_from.distance_squared_to(center) > 0.25:
+				if trees.is_empty():
+					trees = forest.trunks_near(center)
+				if not runner.conceal(body,trees,center,-player.basis.z,watchers,space):
+					continue
 			sound.watcher(body.position,false)
-		var amount := smoothstep(0.0,1.95,delay)
-		body.position = _cover[i] + _steps[i]*amount
-		var toward := camera.global_position - body.position
-		body.rotation.y = atan2(toward.x,toward.z)
-		body.pose(time,0.86*sin(amount*PI),camera.global_position)
-	if time >= _call and not watchers.is_empty():
-		sound.watcher(watchers[_step % watchers.size()].position + Vector3.UP*1.6,true)
+		runner.advance(body,delta,time,center,velocity,camera.global_position,watchers,space)
+	if time >= _call:
+		sound.watcher(watchers[_step % WATCHERS].position + Vector3.UP*1.6,true)
 		_step += 2
 		_call += 4.7
