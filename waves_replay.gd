@@ -1,4 +1,4 @@
-extends "res://horde_replay.gd"
+extends "res://plaza_route.gd"
 
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
@@ -37,9 +37,11 @@ func _run() -> void:
 	var time: float = game.fight_time + game.elapsed
 	var total: int = game.score
 	_expect(result == "won", "Lądowanie pod zamkiem: %s" % game.player.position)
-	if not OS.get_cmdline_user_args().has("--film") and result == "won":
-		if await _enter(KEY_ENTER):
-			_expect(game.scene_file_path == "res://ocean.tscn" and game.state == "play" and game.testing and not game.immortal, "Po lądowaniu Enter prowadzi na ocean bez ochrony")
+	if result == "won":
+		if not await _enter(KEY_ENTER) or not await _survive_plaza():
+			quit(1)
+			return
+		if not OS.get_cmdline_user_args().has("--film"):
 			_press(KEY_ESCAPE)
 			if await _enter(KEY_M) and await _siege():
 				_expect(not game.testing and not game.checkpoint and game.swarm.living == 60 and not game.unlocked.has(true), "Po pominięciu obu tras zaczynamy bez sprzętu")
