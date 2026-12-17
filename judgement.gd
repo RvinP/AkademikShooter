@@ -18,7 +18,7 @@ var attack_in := 2.6
 var impact_in := -1.0
 var origin := Vector3.ZERO
 var target := Vector3.ZERO
-var mark := MeshInstance3D.new()
+var mark: MeshInstance3D
 var rush: float:
 	get:
 		return 1.0-impact_in/1.1 if swarm and impact_in > 0 else -1.0
@@ -32,6 +32,7 @@ func awaken(game) -> void:
 	venom.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	venom.albedo_color = Color(1,0.19,0.025)
 	ring.material = venom
+	mark = MeshInstance3D.new()
 	mark.mesh = ring
 	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mark.hide()
