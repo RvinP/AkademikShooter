@@ -1,4 +1,4 @@
-extends "res://dorm.gd"
+extends "res://room_fittings.gd"
 
 const AMBER := 0xffb556
 const ICE := 0x7bcfee
@@ -13,6 +13,7 @@ const STOREY := 3.4
 class Shard extends Node3D:
 	var velocity: Vector3
 
+var layout_seed: int = randi()
 var panels: Array[StaticBody3D] = []
 var windows: Array[Vector3] = []
 var rune: Node3D
@@ -50,10 +51,10 @@ func _finish_meshes() -> void:
 	_shapes.clear()
 	for original in _copies:
 		var sites := _copies[original]
-		original.position = sites.pop_back()
-		for position_3d in sites:
+		original.transform = sites.pop_back()
+		for placement in sites:
 			var copy := original.duplicate() as Node3D
-			copy.position = position_3d
+			copy.transform = placement
 			add_child(copy)
 	_copies.clear()
 	for light: OmniLight3D in find_children("*", "OmniLight3D", true, false):
@@ -65,6 +66,8 @@ func _finish_meshes() -> void:
 		label.visibility_range_end_margin = 3
 
 func _layout() -> void:
+	_layout_rng.seed = layout_seed
+	var bedrooms := [_study, _infirmary, _quarters, _baggage]
 	_solid(Vector3(0, -0.1, 13.5), Vector3(110, 0.2, 120))
 	_slab(0, -22, 36, 73.5, HEIGHT)
 	_partition(0, 73.62, 110, 0.24)
@@ -73,7 +76,7 @@ func _layout() -> void:
 		_slab(side * 36.5, -22, 37, 73.5, HEIGHT)
 		_partition(side * 36.5, -46.62, 37, 0.24)
 		_partition(side * 55.12, 13.5, 0.24, 120)
-		_wing(side, AMBER if side < 0 else ICE)
+		_wing(side, AMBER if side < 0 else ICE, bedrooms)
 		_rod(self, Vector3(side * 2.8, 4.36, -22), Vector3(side * 2.8, 4.36, 73.5), 0.09, BRASS)
 		for z in range(-20, 74, 4):
 			_piece(self, Vector3(side * 2.8, 4.57, z), Vector3(0.06, 0.46, 0.06), INK, STEEL)
@@ -107,21 +110,22 @@ func _slab(x: float, start: float, width: float, end: float, height: float) -> v
 			_piece(bay, Vector3.DOWN * 0.1, size, 0x8a9081, TILE)
 			_piece(bay, Vector3.UP * (height + 0.1), size, 0x889390, PLASTER)
 
-func _partition(x: float, z: float, width: float, depth: float, doorway := false) -> void:
-	var h := HEIGHT - 3 if doorway else HEIGHT
+func _partition(x: float, z: float, width: float, depth: float, doorway := false, height := HEIGHT) -> void:
+	var h := height - 3 if doorway else height
 	var size := Vector3(width, h, depth)
-	var wall := _solid(Vector3(x, HEIGHT - h / 2, z), size)
+	var wall := _solid(Vector3(x, height - h / 2, z), size)
 	_piece(wall, Vector3.ZERO, size, 0x647677 if doorway else 0xb0b3a5, PLASTER)
 	if doorway:
 		return
 	var normal := Vector3.RIGHT if width < depth else Vector3.BACK
 	var span := Vector3(width, 0, depth)
-	_piece(wall, Vector3(0, -1.72, 0), span + normal * 0.012 + Vector3.UP * 1.36, 0x3e706c, PLASTER)
-	_piece(wall, Vector3(0, -1.04, 0), span + normal * 0.02 + Vector3.UP * 0.052, TRIM, STEEL)
-	_piece(wall, Vector3(0, -2.31, 0), span + normal * 0.045 + Vector3.UP * 0.18, INK, PAINT)
-	_piece(wall, Vector3(0, -1.54, 0), span + normal * 0.07 + Vector3.UP * 0.123, 0x614d39, WOOD)
+	var foot := Vector3.DOWN * h * 0.5
+	_piece(wall, foot + Vector3.UP * 0.68, span + normal * 0.012 + Vector3.UP * 1.36, 0x3e706c, PLASTER)
+	_piece(wall, foot + Vector3.UP * 1.36, span + normal * 0.02 + Vector3.UP * 0.052, TRIM, STEEL)
+	_piece(wall, foot + Vector3.UP * 0.09, span + normal * 0.045 + Vector3.UP * 0.18, INK, PAINT)
+	_piece(wall, foot + Vector3.UP * 0.86, span + normal * 0.07 + Vector3.UP * 0.123, 0x614d39, WOOD)
 
-func _wing(side: int, tint: int) -> void:
+func _wing(side: int, tint: int, bedrooms: Array) -> void:
 	var x := side * 6.0
 	var hall := "ŚWIETLICA" if side < 0 else "PRALNIA"
 	_sign(Vector3(x, 2.17, 1.88), "POKOJE  217 – 220", tint, PI)
@@ -132,38 +136,80 @@ func _wing(side: int, tint: int) -> void:
 		_fluorescent(side * 11, z, tint)
 	for z in [-14, -2, 2]:
 		_partition(x, z, 5.64, 0.24)
-	for z in [-8, 8]:
+	for z: int in [-8, 8]:
 		_partition(side * 18.12, z, 0.24, 12.24)
 		for end in [-1, 1]:
 			_partition(side * 15.75, z + end * 6, 4.5, 0.24)
 			_poster(Vector3(side * 15.75, 1.78, z + end * 6.12), 0.0 if end > 0 else PI, z > 0)
-		_desk(side * 15.75, z - 5.44)
-		_chair(side * 15.75, z - 4.68)
-		_shelf(Vector3(side * 15.75, 1.58, z - 5.88), 0)
-		_sofa(side * 15.75, z + 5.33, -1)
+		if side > 0 and z < 0:
+			_desk(15.75, -13.44)
+			_chair(15.75, -12.68)
+			_shelf(Vector3(15.75, 1.58, -13.88), 0)
+			_lockers(17.67, -6.5, 6, -PI / 2)
+		elif side > 0:
+			_sofa(15.75, 13.33, -1)
+			_dispatch(15.8, _layout_rng.randf_range(5.2, 8))
+		elif z < 0:
+			_rack(-15.8, -13.53)
+			_screen(-15.4, -7, 3.7, PI / 2)
+			_gurney(-16.5, -4.4)
+		else:
+			_lockers(-17.68, 6, 9, PI / 2)
+			_rack(-15.6, 11.6, PI)
+			_trail(-15, 8, 0.21)
 		_light(Vector3(side * 15.75, 3.25, z), "bcd7ff", 3.5, 7.0)
 		if z > 0 or side < 0:
 			_piece(self, Vector3(x, 0.003, z), Vector3(5.4, 0.006, 12), 0x946043, PARQUET)
 		for edge in [3.3, 8.7]:
 			var wall_x: float = side * edge
-			_partition(wall_x, z, 0.24, 3.2)
+			var shift := 0.0 if z < 0 else 0.72 * _layout_rng.randi_range(-1, 1)
+			var opening := 2.8 if z < 0 else 2.08
+			_partition(wall_x, z + shift, 0.24, 6 - opening)
 			for end: int in [-1, 1]:
-				_partition(wall_x, z + end * 5.14, 0.24, 1.48)
-				_partition(wall_x, z + end * 3, 0.24, 2.8, true)
+				var door := z + end * 3 + shift
+				var length := 2.88 - opening / 2 - shift * end
+				_partition(wall_x, z + end * (5.88 - length / 2), 0.24, length)
+				_partition(wall_x, door, 0.24, opening, true)
+				_jambs(wall_x, door, opening, PI / 2)
 				var number := (217 if end > 0 else 219) + int(side > 0)
 				var face := -side if edge == 3.3 else side
-				_sign(Vector3(wall_x + face * 0.12, 3.38, z + end * 3), str(number) if z > 0 else hall, tint, face * PI / 2, 2.64)
+				_sign(Vector3(wall_x + face * 0.12, 3.38, door), str(number) if z > 0 else hall, tint, face * PI / 2, opening)
 	_partition(x, 8, 5.16, 0.24)
 	for z in [5, 11]:
-		_desk(x, z - 2.45)
-		_chair(x, z - 1.69)
-		_bed(side, z + 2.24)
-		_shelf(Vector3(x, 1.6, z - 2.88), 0)
-		if z == 5:
-			_poster(Vector3(x, 1.68, z + 2.88), PI, true)
-		_piece(self, Vector3(x, 0.014, z), Vector3(3.12, 0.012, 1.8), 0x713439 if side < 0 else 0x264763, FABRIC)
+		var furnish: Callable = bedrooms.pop_at(_layout_rng.randi_range(0, bedrooms.size() - 1))
+		_fit(furnish.bind(side, z), [Transform3D.IDENTITY])
 		_rod(self, Vector3(x, HEIGHT, z), Vector3(x, 3, z), 0.016, INK)
 		_pendant(x, z)
+
+func _study(side: int, z: float) -> void:
+	var x := side * 6.0
+	_desk(x, z - 2.45)
+	_chair(x - 0.33, z - 1.52)
+	_shelf(Vector3(x, 1.6, z - 2.88), 0)
+	_bed(side, z + 2.24)
+	_piece(self, Vector3(x, 0.014, z), Vector3(3.12, 0.012, 1.8), 0x5c4235, FABRIC)
+
+func _infirmary(side: int, z: float) -> void:
+	var x := side * 6.0
+	_dispatch(x + 0.9, z - 2.34)
+	_gurney(x - 0.76, z + 1.95)
+	_screen(x + 0.59, z + 1.3, 2.68, PI / 2)
+	_trail(x - 0.48, z, 0.23)
+
+func _quarters(side: int, z: float) -> void:
+	var x := side * 6.0
+	_bed(side, z - 2.21)
+	_lockers(x + side * 1.44, z - 2.49, 3)
+	_sofa(x + 0.44, z + 2.3, -1)
+	_poster(Vector3(x - 0.78, 1.68, z + 2.88), PI, true)
+	_chair(x - 1.41, z + 1.47)
+
+func _baggage(side: int, z: float) -> void:
+	var x := side * 6.0
+	_rack(x + 0.82, z - 2.52)
+	_lockers(x - 0.43, z + 2.55, 7, PI)
+	_rack(x - 0.59, z - 0.05, PI / 2)
+	_trail(x + 0.84, z, 0.44)
 
 func _sign(pos: Vector3, text: String, tint: int, yaw := 0.0, width := 3.72) -> void:
 	var signboard := _group(self, pos, yaw)
@@ -220,16 +266,17 @@ func _reception() -> void:
 		for line in 6:
 			_piece(self, paper + turn * Vector3(-0.02, 0.001, -0.104 + line * 0.023), Vector3(0.123, 0.0006, 0.008), 0x524e42, PAINT, turn)
 
-func _glazing(x: float, z: float, width: float, barred: bool) -> void:
-	var frame := _solid(Vector3(x, HEIGHT / 2, z), Vector3(width, HEIGHT, 0.24))
-	_piece(frame, Vector3(0, -1.9, 0), Vector3(width, 1, 0.24), GREEN, PLASTER)
-	_piece(frame, Vector3(0, 1.2, 0), Vector3(width, 2.4, 0.24), 0xadb3a6, PLASTER)
-	_piece(frame, Vector3(0, -0.7, 0), Vector3(width, 1.4, 0.06), 0x476879 if barred else 0xc79055, GLASS)
-	for y in [-1.4, -0.31, 0]:
-		_piece(frame, Vector3(0, y, 0), Vector3(width, 0.075, 0.31), 0x37423c, STEEL)
+func _glazing(x: float, z: float, width: float, barred: bool, height := HEIGHT) -> void:
+	var frame := _solid(Vector3(x, height / 2, z), Vector3(width, height, 0.24))
+	var foot := Vector3.DOWN * height * 0.5
+	_piece(frame, foot + Vector3.UP * 0.5, Vector3(width, 1, 0.24), GREEN, PLASTER)
+	_piece(frame, Vector3.UP * 1.2, Vector3(width, height - 2.4, 0.24), 0xadb3a6, PLASTER)
+	_piece(frame, foot + Vector3.UP * 1.7, Vector3(width, 1.4, 0.06), 0x476879 if barred else 0xc79055, GLASS)
+	for y in [1, 2.09, 2.4]:
+		_piece(frame, foot + Vector3.UP * y, Vector3(width, 0.075, 0.31), 0x37423c, STEEL)
 	var count := ceili(width / (0.25 if barred else 1.25))
 	for i in count + 1:
-		_piece(frame, Vector3((i / float(count) - 0.5) * (width - 0.06), -0.7, 0), Vector3(0.052, 1.4, 0.24), INK, STEEL)
+		_piece(frame, foot + Vector3((i / float(count) - 0.5) * (width - 0.06), 1.7, 0), Vector3(0.052, 1.4, 0.24), INK, STEEL)
 
 func _gurney(x: float, z: float) -> void:
 	var bed := _solid(Vector3(x, 0.49, z), Vector3(2.16, 0.98, 0.88))
@@ -274,13 +321,7 @@ func _annex(side: int) -> void:
 			_glazing(side * offset, edge * 2.9, 1.56, true)
 		_partition(side * 36, edge * 2.9, 2.88, 0.24, true)
 		_sign(Vector3(side * 36, 3.39, edge * 2.78), "MAGAZYN   /   A" if side < 0 else "MAGAZYN   /   B", tint, PI if edge > 0 else 0, 3.45)
-		var locker := _solid(Vector3(side * (36 + 2.21 * edge), 1.04, edge * 2.47), Vector3(1.46, 2.08, 0.58))
-		_piece(locker, Vector3.ZERO, Vector3(1.46, 2.08, 0.58), 0x384437, STEEL)
-		for door in [-0.36, 0.36]:
-			_piece(locker, Vector3(door, 0, -edge * 0.3), Vector3(0.69, 1.96, 0.04), 0x66725e, STEEL)
-			_piece(locker, Vector3(door + 0.23, -0.02, -edge * 0.345), Vector3(0.042, 0.21, 0.056), INK, STEEL)
-			for slit in 5:
-				_piece(locker, Vector3(door, 0.59 + slit * 0.049, -edge * 0.324), Vector3(0.39, 0.021, 0.012), INK)
+		_lockers(side * (36 + 2.21 * edge), edge * 2.47, 3, PI if edge > 0 else 0.0)
 	for x in [18, 26, 36, 45, 52]:
 		_fluorescent(side * x, 0, tint)
 	for z in [-17, -8, 9, 17, 26, 37, 46, 55, 66]:
@@ -300,74 +341,176 @@ func _annex(side: int) -> void:
 	_board(Vector3(side * 3, 1.75, 73.5), PI)
 
 func _wards() -> void:
-	var beds := []
-	var cells := []
-	var study := []
-	var recovery := []
+	var main: Array[Vector3] = []
+	var annex: Array[Vector3] = []
 	for side: int in [-1, 1]:
 		for x in [27, 45]:
 			for z in [-40.5, -28.3]:
-				recovery.append(Vector3(side * x, 0, z))
+				annex.append(Vector3(side * x, 0, z))
 			for z in [-9, 9, 27, 45, 63]:
-				var pos := Vector3(side * x, 0, z)
-				if z >= 27 and x == 45:
-					study.append(pos)
-				elif (side < 0) == (x == 27):
-					beds.append(pos)
-				else:
-					cells.append(pos)
+				main.append(Vector3(side * x, 0, z))
 		for z in [31, 47, 63]:
-			study.append(Vector3(side * 9, 0, z))
-	_kit(beds, "OBSERWACJA", 6.1)
-	_kit(cells, "IZOLATKA", 6.1)
-	_kit(study, "CZYTELNIA", 6.1)
-	_kit(recovery, "REHABILITACJA", 4)
+			main.append(Vector3(side * 9, 0, z))
+	_distribute(main, 5.8, {
+		"OBSERWACJA": _observation, "ARCHIWUM": _archive, "APTEKA": _pharmacy,
+		"POCZEKALNIA": _waiting, "SZATNIA": _changing, "IZOLATKA": _isolation,
+		"CZYTELNIA": _reading
+	})
+	_distribute(annex, 3.82, {
+		"REJESTRACJA": _intake, "DEPOZYT": _deposit,
+		"REHABILITACJA": _recovery, "OPATRUNKI": _dressings
+	})
 
-func _kit(sites: Array, title: String, depth: float) -> void:
+func _distribute(sites: Array[Vector3], depth: float, layouts: Dictionary) -> void:
+	var shells := [Vector4(0, 0, INF, 0), Vector4(-2.25, 1.5, 2.25, INF),
+			Vector4(-1.5, INF, INF, -1.5), Vector4(0, -1.5, -2.25, 1.5)]
+	var placements: Array[Array] = []
+	var titles := layouts.keys()
+	var rooms := {}
+	var available := {}
+	for shell in shells:
+		placements.append([])
+	for i in titles.size():
+		var title: String = titles.pop_at(_layout_rng.randi_range(0, titles.size() - i - 1))
+		titles.append(title)
+		rooms[title] = []
+		available[title] = range(shells.size())
+	for i in sites.size():
+		var title: String = titles[i % titles.size()]
+		var options: Array = available[title]
+		var plan: int = options.pop_at(_layout_rng.randi_range(0, options.size() - 1))
+		var turn := Basis(Vector3.UP, PI) if _layout_rng.randi() % 2 else Basis.IDENTITY
+		var placement := Transform3D(turn, sites[i])
+		placements[plan].append(placement)
+		rooms[title].append(placement)
+	for plan in shells.size():
+		if not placements[plan].is_empty():
+			_fit(_enclosure.bind(depth, shells[plan]), placements[plan])
+	for title in rooms:
+		_fit(layouts[title], rooms[title], title, depth)
+
+func _fit(build: Callable, sites: Array, title := "", depth := 0.0) -> void:
 	_batch = _group(self, Vector3.ZERO)
 	_copies[_batch] = sites
 	var first := get_child_count()
-	var isolation := title == "IZOLATKA"
-	var reading := title == "CZYTELNIA"
-	var low := depth == 4
-	for side: int in [-1, 1]:
-		_glazing(side * 3.63, -depth, 4.74, isolation)
-		_partition(side * 3.63, depth, 4.74, 0.24)
-		for edge in [-1, 1]:
-			_partition(side * 5.88, edge * (depth + 1.13) / 2, 0.24, depth - 1.37)
-		_partition(side * 5.88, 0, 0.24, 2.5, true)
-		if reading:
-			_desk(side * 3.53, -depth + 0.64, true)
-			_sofa(side * 3.53, depth - 0.83, -1)
-			_poster(Vector3(side * 3.53, 1.78, depth - 0.12), PI, side < 0)
-			_desk(side * 3.53, -1.73, true)
+	build.call()
+	if not title.is_empty():
+		_sign(Vector3(3.64, 2.76, -depth - 0.12), title, ICE, PI, 3.48)
+	while get_child_count() > first:
+		get_child(first).reparent(_batch, false)
+	_batch = null
+
+func _enclosure(depth: float, doors: Vector4) -> void:
+	var low := depth < 4
+	var height := 3.32 if low else HEIGHT
+	var gap := 2.12 if doors.z == INF else 2.68
+	for side in [-1, 1]:
+		var entry := doors.x if side < 0 else doors.z
+		if entry == INF:
+			_partition(0, depth, 11.92, 0.24, false, height)
 		else:
-			_gurney(side * 3.63, depth - 1.2)
-			if not low:
-				_gurney(side * 3.63, -depth + 1.42)
-			_piece(self, Vector3(side * 3.63, 1.54, depth - 0.131), Vector3(1.27, 0.27, 0.055), TRIM, STEEL)
-			for outlet in [-0.42, 0, 0.42]:
-				var socket := Vector3(side * 3.63 + outlet, 1.54, depth - 0.16)
-				_rod(self, socket, socket + Vector3.FORWARD * 0.052, 0.071, IVORY)
+			_partition(entry, side * depth, gap, 0.24, true, height)
+			_jambs(entry, side * depth, gap)
+			for end in [-1, 1]:
+				var width: float = 5.96 - gap / 2 - entry * end
+				var x: float = end * (5.96 - width / 2)
+				if side < 0 and end > 0:
+					_glazing(x, -depth, width, doors.w == INF, height)
+				else:
+					_partition(x, side * depth, width, 0.24, false, height)
+		var flank := doors.w if side < 0 else doors.y
+		var limit := depth - 0.12
+		if flank == INF:
+			_partition(side * 5.84, 0, 0.24, limit * 2, false, height)
+		else:
+			_partition(side * 5.84, flank, 0.24, gap, true, height)
+			_jambs(side * 5.84, flank, gap, PI / 2)
+			for end in [-1, 1]:
+				var length: float = limit - gap / 2 - flank * end
+				_partition(side * 5.84, end * (limit - length / 2), 0.24, length, false, height)
 		if low:
 			_piece(self, Vector3(side * 3, 3.2, 0), Vector3(1.9, 0.24, 0.21), 0xc3e6ee, GLOW)
 			_light(Vector3(side * 3, 2.89, 0), "c3e6ee", 3.1, 5.5)
 		else:
-			_fluorescent(side * 3, 0, 0xffd69a if reading else 0xb2deef)
-	if isolation:
-		_partition(0, 0, 0.24, depth * 2 - 3.2)
-		_glazing(0, -depth, 2.52, true)
-		_partition(0, depth, 2.52, 0.24)
-	else:
-		for end in [-depth, depth]:
-			_partition(0, end, 2.52, 0.24, true)
-	if low:
-		_sign(Vector3(3.63, 2.78, -depth - 0.12), title, ICE, PI, 3.46)
-	else:
-		_sign(Vector3(0, 3.38, -depth - 0.12), title, AMBER if reading else ICE, PI, 3.46)
-	while get_child_count() > first:
-		get_child(first).reparent(_batch, false)
-	_batch = null
+			_fluorescent(side * 3, side * 1.5, 0xffd69a if doors.y == INF else 0xb2deef)
+
+func _observation() -> void:
+	_screen(0.65, -1.08, 5.6, PI / 2)
+	_gurney(-2.66, -3.4)
+	_gurney(-2.66, -1.35)
+	_gurney(2.85, 2.72)
+	_dispatch(-1.7, 3.25)
+	_trail(-2.51, 1.18, 0.16)
+
+func _archive() -> void:
+	for offset in [-1.22, 1.22]:
+		_rack(-1.22, offset - 1.36, PI / 2)
+		_rack(1.22, offset + 1.36, -PI / 2)
+	_desk(-2.85, 2.87)
+	_chair(-2.3, 3.68)
+	_trail(0, 0, 0.07)
+
+func _pharmacy() -> void:
+	_dispatch(-1.4, -1.47)
+	_dispatch(1.2, -1.47)
+	_dispatch(2.02, 0.34, PI / 2)
+	_rack(-2.86, 3.47, PI)
+	_rack(-0.4, 3.47, PI)
+	_lockers(-3.9, -2.47, 5, PI / 2)
+
+func _waiting() -> void:
+	_sofa(-2.55, -2.89, 1)
+	_sofa(-2.55, 1.73, 1)
+	_sofa(2.5, -1.68, -1)
+	_screen(0.12, -0.29, 4.13, PI / 2)
+	_desk(2.82, 2.66)
+	_chair(3.1, 3.43)
+	_trail(2.67, 0.66, -0.41)
+
+func _changing() -> void:
+	_lockers(-2, -1.48, 9)
+	_lockers(2, 1.48, 9, PI)
+	_lockers(2.86, -2.88, 5)
+	_sofa(-2.43, 3.48, -1)
+
+func _isolation() -> void:
+	_screen(-0.61, 0, 7.68, PI / 2)
+	_screen(1.4, -1.98, 3.94)
+	_gurney(-2.98, 2.41)
+	_gurney(2.69, -3.32)
+	_dispatch(1.74, 3.26, PI)
+	_trail(0.78, 0.6, 0.12)
+
+func _reading() -> void:
+	_desk(-2.73, -3.55, true)
+	_desk(0.47, -3.55, true)
+	_desk(2.74, 1.79, true)
+	_desk(-0.09, 1.79, true)
+	_rack(-3.8, 2.04, PI / 2)
+	_piece(self, Vector3(0, 0.003, 0), Vector3(11.42, 0.006, 11.34), 0x896348, PARQUET)
+
+func _intake() -> void:
+	_dispatch(0.52, -0.68)
+	_desk(-2.45, -1.69)
+	_chair(-2.45, -0.91)
+	_sofa(2.04, 1.92, -1)
+
+func _deposit() -> void:
+	_lockers(-1.32, 0.22, 6, PI / 2)
+	_rack(1.72, -1.8)
+	_rack(2.88, 1.73, PI)
+
+func _recovery() -> void:
+	_gurney(2.95, -1.68)
+	_gurney(-2.84, 1.81)
+	_screen(0, -0.5, 3.21, PI / 2)
+	_trail(1.69, 0.74, -0.44)
+
+func _dressings() -> void:
+	_dispatch(-2.85, -1.85)
+	_dispatch(-0.99, -0.97, PI / 2)
+	_gurney(2.49, 1.7)
+	_lockers(1.6, -1.86, 7)
 
 func _ruins() -> void:
 	for i in range(-5, 6):
@@ -402,12 +545,15 @@ func _sofa(x: float, z: float, face: int) -> void:
 		_piece(base, Vector3(seat * 0.98, 0.21, 0.14 * face), Vector3(0.95, 0.1, 0.76), 0xa15142, FABRIC)
 
 func _common_room() -> void:
-	_sofa(-6, -13.33, 1)
+	_desk(-6.43, -13.33, true)
+	_chair(-4.65, -12.41)
 	_sofa(-6, -2.67, -1)
 	_poster(Vector3(-6, 1.79, -13.88), 0, false)
 	_board(Vector3(-6, 1.79, -2.12), PI)
 	_fluorescent(-6, -8, 0xffce88)
-	var table := _solid(Vector3(-6, 0.38, -8), Vector3(1.54, 0.76, 2.74))
+	var shift := -1.32 if _layout_rng.randi() % 2 else 1.32
+	_trail(-5.22, -8 - shift * 1.78, -0.66)
+	var table := _solid(Vector3(-6, 0.38, -8 + shift), Vector3(1.54, 0.76, 2.74))
 	_piece(table, Vector3(0, 0.33, 0), Vector3(1.54, 0.1, 2.74), 0x246177)
 	for side in [-1, 1]:
 		_piece(table, Vector3(0.74 * side, 0.382, 0), Vector3(0.025, 0.004, 2.7), IVORY)
@@ -421,6 +567,8 @@ func _common_room() -> void:
 
 func _laundry() -> void:
 	_fluorescent(6, -8, 0x91e2fc)
+	_linen_cart(-8 + _layout_rng.randf_range(-2.87, 2.87))
+	_trail(7.46, -8.73, 0.41)
 	for side in [-1, 1]:
 		var bank := _solid(Vector3(6, 0.61, -8 + side * 5.35), Vector3(4.48, 1.22, 1))
 		var front := _group(bank, Vector3.ZERO, PI if side > 0 else 0.0)
