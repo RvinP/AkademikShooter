@@ -39,12 +39,10 @@ func _run() -> void:
 	_expect(result == "won", "Lądowanie pod zamkiem: %s" % game.player.position)
 	if not OS.get_cmdline_user_args().has("--film") and result == "won":
 		if await _enter(KEY_ENTER):
-			_expect(game.scene_file_path == "res://prologue.tscn", "Po wygranej Enter rozpoczyna prolog")
+			_expect(game.scene_file_path == "res://ocean.tscn" and game.state == "play" and game.testing and not game.immortal, "Po lądowaniu Enter prowadzi na ocean bez ochrony")
 			_press(KEY_ESCAPE)
-			if await _enter(KEY_ENTER):
-				_press(KEY_ESCAPE)
-				if await _enter(KEY_ENTER):
-					_expect(not game.checkpoint and game.swarm.living == 60 and not game.unlocked.has(true), "Po pominięciu obu tras zaczynamy bez sprzętu")
+			if await _enter(KEY_M) and await _siege():
+				_expect(not game.testing and not game.checkpoint and game.swarm.living == 60 and not game.unlocked.has(true), "Po pominięciu obu tras zaczynamy bez sprzętu")
 	print("WAVES: %s | seconds=%.2f | defeated=%d | failed=%d" % [result,time,total,failures])
 	quit(int(failures != 0))
 

@@ -69,12 +69,13 @@ func setup_menu() -> void:
 	_option(menu,"Wyjdź",KEY_ESCAPE)
 	levels = VBoxContainer.new()
 	levels.position = Vector2(80,167)
-	levels.add_theme_constant_override("separation",10)
+	levels.add_theme_constant_override("separation",6)
 	add_child(levels)
 	_option(levels,"Las i obozy",KEY_1)
 	_option(levels,"Jaskinia i podziemny las",KEY_2)
 	_option(levels,"Kraina nad chmurami",KEY_3)
 	_option(levels,"Próba sześciu fal",KEY_4)
+	_option(levels,"Wielki Potop",KEY_5)
 	immunity = _option(levels,"",KEY_I)
 	sync_immunity()
 	back = _option(self,"Wróć do menu",KEY_ESCAPE)
@@ -128,13 +129,16 @@ func sync_actions() -> void:
 	if game.state == "pause":
 		primary = _pause_actions()
 	else:
-		primary = _option(actions,"Powtórz poziom" if game.state == "lost" else "Nowa gra",KEY_ENTER)
+		primary = _option(actions,_primary_label(),KEY_ENTER)
 	_option(actions,"Wróć do menu",KEY_M)
 	_option(actions,"Wyjdź z gry",KEY_X)
 	for button: Button in actions.get_children():
 		button.custom_minimum_size.x = 280
 	actions.position = Vector2((1280-actions.get_combined_minimum_size().x)/2,585 if game.state == "pause" else 462)
 	primary.grab_focus()
+
+func _primary_label() -> String:
+	return "Powtórz poziom" if game.state == "lost" else "Nowa gra"
 
 func _pause_actions() -> Button:
 	return _option(actions,"Wznów",KEY_ESCAPE)
@@ -148,7 +152,7 @@ func sync_menu(previous: String = "") -> void:
 		return
 	var lab: bool = game.state == "lab"
 	back.text = "Wróć" if lab else "Wróć do menu"
-	back.position = Vector2(26,555) if lab else Vector2(80,604)
+	back.position = Vector2(26,555) if lab else Vector2(80,638 if levels.visible else 604)
 	back.custom_minimum_size.x = 220 if lab else 422
 	back.reset_size()
 	if levels.visible:
@@ -163,9 +167,9 @@ func _levels() -> void:
 	_panel(Rect2(0,0,600,720),Color(0.018,0.029,0.035,0.90))
 	_text("TRYB TESTOWY",82,71,16,GOLD,true)
 	draw_string(title_font,Vector2(78,143),"Wybór poziomu",HORIZONTAL_ALIGNMENT_LEFT,-1,50,TEXT)
-	_text("Podczas próby sześciu fal",80,526,19,GOLD,true)
-	_text("B   Wystrzel czarną dziurę w stronę celownika.",80,555,17)
-	_text("U   Ulepsz trzymaną broń bez odłamka.",80,581,17)
+	_text("Podczas próby sześciu fal",80,565,19,GOLD,true)
+	_text("B   Wystrzel czarną dziurę w stronę celownika.",80,592,17)
+	_text("U   Ulepsz trzymaną broń bez odłamka.",80,617,17)
 
 func _cover() -> void:
 	if game.state == "help":
@@ -196,10 +200,13 @@ func _help() -> void:
 	_text("Idź za ogniem przez podziemny las. Zbieraj",80,299,19)
 	_text("broń po drodze. Za ostatnim obozem czeka",80,327,19)
 	_text("sześć fal. Po walce rusz do złotej bramy.",80,355,19)
-	_text("Podniebne wyspy",80,417,25,MINT,true)
-	_text("Przy wyjściu z jaskini zyskasz dar lotu.",80,455,19)
-	_text("Wznieś się nad wyspy i doleć do zamku.",80,483,19)
-	_text("Puść Spację i Ctrl, żeby zawisnąć w powietrzu.",80,511,19)
+	_text("Podniebne wyspy",80,389,25,MINT,true)
+	_text("Wzleć nad wyspy. Puść Spację i Ctrl, by zawisnąć.",80,427,19)
+	_text("Wyląduj przed zamkiem i naciśnij Enter.",80,455,19)
+	_text("Wielki Potop",80,489,25,MINT,true)
+	_text("Strzelaj harpunem w świecące oczy bestii.",80,527,19)
+	_text("W głębi celuj w otwartą źrenicę.",80,555,19)
+	_text("Po porażce Enter powtarza bieżące starcie.",80,583,19)
 	_text("Sterowanie",653,161,25,MINT,true)
 	var controls := [
 		[Controls.movement() + " / mysz","Ruch i celowanie"],
@@ -210,7 +217,7 @@ func _help() -> void:
 		["PPM","Supernowa"],
 		[Controls.label(KEY_R),"Przeładuj pistolety lub gwoździarkę"],
 		[Controls.label(KEY_G),"Krwawy żer: wyssij życie z wrogów"],
-		["Spacja / Ctrl","Lot w górę i w dół"],
+		["Spacja / Ctrl","W górę i w dół w locie i w głębi"],
 		["Shift w locie","Przyspiesz"],
 		["Esc / M","Pauza, potem powrót do menu"]
 	]

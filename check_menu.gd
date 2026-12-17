@@ -119,5 +119,13 @@ func _run() -> void:
 				await _hold(0.15)
 				await _select(game.hud.actions.get_child(1).get_global_rect().get_center())
 				_expect(current_scene.state == "title","Wyjście z jaskini przyciskiem menu")
+				_press(KEY_T)
+				await _hold(0.1)
+				hud = current_scene.hud
+				_expect(hud.levels.get_child_count() == 6 and hud.immunity.is_visible_in_tree(),"Pięć poziomów i przełącznik ochrony")
+				_expect(hud.immunity.get_global_rect().end.y < hud.back.position.y and hud.back.get_global_rect().end.y <= hud.size.y,"Widoczny powrót pod listą poziomów")
+				await _select(hud.immunity.get_global_rect().get_center())
+				await _select(hud.levels.get_child(4).get_global_rect().get_center())
+				_expect(current_scene.scene_file_path == "res://ocean.tscn" and current_scene.testing and current_scene.immortal,"Kliknięcie Wielkiego Potopu z ochroną")
 	print("CHECK_MENU: failed=",failures)
 	quit(int(failures != 0))

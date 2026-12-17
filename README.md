@@ -1,6 +1,6 @@
 # Ponad koronami
 
-Z kapsuły w ciemnym lesie biegniesz do jaskini. Pokonaj sześć fal, przejdź przez rozświetloną bramę i wzleć wzdłuż olbrzymiej łodygi do zamku nad chmurami. Gra zawiera intensywne błyski światła i sceny przemocy.
+Z kapsuły w ciemnym lesie biegniesz do jaskini. Pokonaj sześć fal, przejdź przez rozświetloną bramę i wzleć wzdłuż olbrzymiej łodygi do zamku nad chmurami. Za zamkiem czekają dwie walki na oceanie. Gra zawiera intensywne błyski światła i sceny przemocy.
 
 ## Uruchomienie
 
@@ -19,9 +19,9 @@ Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/M
 
 ## Wybór poziomu i testy
 
-W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę albo naciśnij **1** (las), **2** (podziemny las), **3** (kraina nad chmurami) lub **4** (próba sześciu fal). **I** przełącza nieśmiertelność w tym menu, na szlaku i w próbie. W testowej próbie **U** ulepsza broń za darmo, a **B** wystrzeliwuje czarną dziurę. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
+W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę albo naciśnij **1** (las), **2** (podziemny las), **3** (kraina nad chmurami), **4** (próba sześciu fal) lub **5** (Wielki Potop). **I** przełącza nieśmiertelność w tym menu, na szlaku, w próbie i na oceanie. W testowej próbie **U** ulepsza broń za darmo, a **B** wystrzeliwuje czarną dziurę. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
 
-Ustawienia testu przechodzą z lasu do jaskini i działają po powtórzeniu walki. **Nowa gra** zawsze rozpoczyna zwykłą kampanię.
+Ustawienia testu przechodzą na kolejne poziomy i działają po powtórzeniu walki. **Nowa gra** zawsze rozpoczyna zwykłą kampanię.
 
 ## Jak grać
 
@@ -31,6 +31,8 @@ Ustawienia testu przechodzą z lasu do jaskini i działają po powtórzeniu walk
 2. **Podziemny las.** Za skalnym łukiem czeka następne 2,4 km do przejścia. Zebrana broń zostaje z tobą. Kieruj się strzałką i szukaj ognia. Po porażce **Enter** wznawia grę od punktu kontrolnego. W pauzie **Enter** pomija bieżący szlak.
 3. **Próba sześciu fal.** Tutaj odkładasz nóż. Zebrane bronie zajmują kolejno miejsca **1–8**. **LPM** atakuje, **R** przeładowuje, **PPM** odpala zebraną Supernowę. Walcz z łowcami i ich bestiami. Zbieraj odłamki, również po drugiej i czwartej walce z bossem. **U** wydaje jeden na trzymaną broń. Do +7 zmieniają się jej wygląd i atak: szpony leczą mocniej, miecz rośnie o 60 cm, kotwa łapie drugiego wroga, pistolety rykoszetują, kauter razi szerzej, łańcuch się wydłuża, prąd przeskakuje na więcej celów, a gwoździe lecą coraz szerszym wachlarzem. **G** odbiera życie widocznym wrogom, nawet bez broni. Po osiągnięciu celu fali pokonaj jej bossa. Po trzecim zapamiętujemy twój ekwipunek i wynik do powtórki od czwartej fali. Wyjście do menu kasuje punkt kontrolny.
 4. **Wyspy.** Po szóstej walce biegnij do światła. Po wyjściu z tunelu możesz latać. Wypatruj dwóch olbrzymów po bokach zamku i skrzydeł nad wyspami. Przytrzymaj **Spację**, wzleć powyżej 52 m i leć w stronę złotego znacznika. Puść klawisze, aby zawisnąć. **Shift** przyspiesza, **Ctrl** obniża lot. Wyląduj przed bramą zamku.
+5. **Wielki Potop.** Na ekranie wyniku pod zamkiem naciśnij **Enter** albo kliknij **Na ocean**. Celuj myszą w świecące oczy bestii i strzelaj harpunem (**LPM**). Amunicja się nie kończy, ale po strzale poczekaj na przeładowanie. Pancerz zatrzymuje harpun. Gdy usłyszysz ostrzeżenie, zejdź z drogi mackom (**WASD** i **Q**).
+6. **Głębia.** Po zgaszeniu ostatniego oka zanurzysz się automatycznie. Płyń w górę **Spacją** lub w dół **Ctrl**, by uniknąć uderzenia. Tylko trafienie w otwartą źrenicę rani drugiego przeciwnika. Po porażce **Enter** powtarza bieżące starcie z pełnym zdrowiem. Po zwycięstwie **Enter** rozpoczyna obie walki od powierzchni, a **M** wraca do menu.
 
 ### Jak porównać dwie wersje postaci
 
@@ -83,10 +85,11 @@ godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_trials.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_gravity.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_waves.gd -- --shots
+godot --headless --path . --fixed-fps 30 --script res://check_ocean.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 24000 --script res://waves_replay.gd -- --shots
 ```
 
-Szukaj `failed=0` oraz `WAVES: won`. Ostatni skrypt przechodzi oba szlaki z włączoną nieśmiertelnością, wyłącza ją przed pierwszą falą i leci do zamku. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
+Szukaj `failed=0` oraz `WAVES: won`. `check_ocean.gd` sprawdza obie walki na oceanie. Ostatni skrypt przechodzi oba szlaki z włączoną nieśmiertelnością, wyłącza ją przed pierwszą falą, leci do zamku i przechodzi na ocean. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
 
 Na maszynie z grafiką możesz z tej samej trasy nagrać film. Zostaw miejsce na duży plik AVI. FFmpeg jest potrzebny tylko do konwersji.
 

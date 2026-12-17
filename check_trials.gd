@@ -76,6 +76,7 @@ func _run() -> void:
 			_press(KEY_ESCAPE)
 	if await _enter(KEY_M):
 		_press(KEY_T)
+		_press(KEY_I)
 		if await _enter(KEY_3):
 			_event(KEY_W,true)
 			await _hold(2.15)
@@ -89,6 +90,12 @@ func _run() -> void:
 			_expect(game.cradle._skull.rotation != face and game.sky.visible,"W locie porusza się strażnik, widać nalot")
 			await _hold(9.4)
 			_expect(not game.sky.visible and game.state == "play","Po nalocie lot trwa")
+			game.player.position = game.Garden.LANDING
+			await _hold(0.15)
+			_expect(game.state == "won","Lądowanie wyświetla wynik")
+			await _select(game.hud.actions.get_child(0).get_global_rect().get_center())
+			game = current_scene
+			_expect(game.scene_file_path == "res://ocean.tscn" and game.testing and game.immortal,"Przycisk pod wynikiem prowadzi na ocean z ochroną")
 			_press(KEY_ESCAPE)
 	if await _enter(KEY_M):
 		_press(KEY_T)

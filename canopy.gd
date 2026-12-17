@@ -80,4 +80,4 @@ func _fly(delta: float) -> void:
 		sound.play("win")
 
 func _restart() -> void:
-	get_tree().change_scene_to_file("res://prologue.tscn")
+	_continue_to(load("res://ocean.tscn").instantiate())

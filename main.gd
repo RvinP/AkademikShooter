@@ -71,7 +71,13 @@ func _set_state(next: String) -> void:
 	hud.sync_menu(previous)
 	hud.queue_redraw()
 
-const LEVELS := {KEY_1: "res://prologue.tscn", KEY_2: "res://descent.tscn", KEY_3: "res://canopy.tscn", KEY_4: "res://waves.tscn"}
+const LEVELS := {
+	KEY_1: "res://prologue.tscn",
+	KEY_2: "res://descent.tscn",
+	KEY_3: "res://canopy.tscn",
+	KEY_4: "res://waves.tscn",
+	KEY_5: "res://ocean.tscn"
+}
 var immortal := false
 
 func menu_action(key: Key) -> void:
