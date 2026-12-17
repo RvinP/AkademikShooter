@@ -3,6 +3,7 @@ render_mode unshaded, fog_disabled;
 
 uniform sampler2D clouds : repeat_enable, filter_linear_mipmap;
 uniform float age;
+uniform float city_scale;
 varying vec2 panes;
 varying float seed;
 varying float depth;
@@ -10,10 +11,10 @@ varying float side;
 
 void vertex() {
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	vec3 p = (VERTEX + 0.5) * size;
+	vec3 p = (VERTEX + 0.5) * size / city_scale;
 	panes = vec2(abs(NORMAL.x) > 0.5 ? p.z : p.x, p.y) / vec2(1.62, 2.6);
 	seed = fract(float(INSTANCE_ID) * 0.61803 + 0.34);
-	depth = smoothstep(42.0, 81.0, length(MODEL_MATRIX[3].xz));
+	depth = smoothstep(42.0, 81.0, length(MODEL_MATRIX[3].xz) / city_scale);
 	side = NORMAL.z;
 }
 

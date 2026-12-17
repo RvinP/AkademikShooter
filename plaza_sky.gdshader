@@ -18,7 +18,7 @@ void sky() {
 		vec3 storm = mix(vec3(0.042, 0.04, 0.05), vec3(0.29, 0.279, 0.28), smoothstep(0.24, 0.76, bank));
 		storm += vec3(0.57, 0.19, 0.06) * ember * (0.35 + billow);
 		vec3 c = mix(horizon, storm, smoothstep(0.27, 0.57, bank));
-		vec3 light = normalize(vec3(3.0, 16.8, -26.0) - POSITION);
+		vec3 light = normalize(vec3(11.5, 81.315, -128.0) - POSITION);
 		float d = distance(light, eye);
 		float rift = d + (bank - 0.5) * 0.48;
 		float rim = exp(-abs(rift - 0.18) * 14.0);

@@ -11,9 +11,9 @@ void vertex() {
 	float level = 0.5 - VERTEX.z;
 	float swell = textureLod(clouds, vec2(x * 0.019, age * 0.18), 0.0).r;
 	float wake = textureLod(clouds, vec2(x * 0.048, level * 1.94 + age * 0.19), 0.0).r;
-	float lift = smoothstep(0.0, 0.18, flood);
-	float height = 37.0 + swell * 15.0 + wake * 6.0 + sin(x * 0.34 + 3.2 * age) * 2.4;
-	VERTEX.y = -1.0 + height * level * lift;
+	float lift = smoothstep(0.0, 0.13, flood);
+	float height = 74.0 + swell * 30.0 + wake * 12.0 + sin(x * 0.34 + 3.2 * age) * 4.8;
+	VERTEX.y = -4.0 + height * level * lift;
 	VERTEX.z = 8.3 * smoothstep(0.59, 0.97, level) - sin(level * PI) * 4.7;
 	VERTEX.z += (wake - 0.5) * 4.8 + (swell - 0.5) * 5.2 * level;
 	wall = vec3(x, VERTEX.y, level);

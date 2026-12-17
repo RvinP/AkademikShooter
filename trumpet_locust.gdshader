@@ -42,6 +42,7 @@ void vertex() {
 		center.y += lift + bank + 0.57 * sin(phase * 0.48);
 		float clearing = 1.0 - smoothstep(2.1, 8.2, abs(center.x - 3.2));
 		center.y += clearing * (close ? 0.0 : 7.4) * smoothstep(10.0, 17.0, -center.z);
+		center.xz += CAMERA_POSITION_WORLD.xz - vec2(1.0, -2.0);
 		size = close ? 0.58 + 0.47 * seed.z : 0.14 + 0.36 * seed.z;
 		v.xy = mat2(vec2(cos(bank), sin(bank)), vec2(-sin(bank), cos(bank))) * v.xy;
 		v.xz = radial * v.x + vec2(-radial.y, radial.x) * v.z;

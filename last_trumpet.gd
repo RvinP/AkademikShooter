@@ -1,6 +1,9 @@
 extends Node3D
 
 const Herald = preload("res://trumpet_herald.gd")
+const DISTANCE := 5.25
+const EYE := Vector3(1, 1.62, -2)
+const THRONE := EYE + (Vector3(3.35, 14.45, -23.7) - EYE) * DISTANCE
 
 var _angel := Node3D.new()
 var _horn: MeshInstance3D
@@ -11,7 +14,8 @@ var _strike: MultiMeshInstance3D
 
 func _ready() -> void:
 	add_child(_angel)
-	_angel.position = Vector3(3.35, 14.45, -23.7)
+	_angel.position = THRONE
+	_angel.scale = Vector3.ONE * DISTANCE
 	_angel.rotation = Vector3(0.27, -0.07, 0)
 	_vestment.shader = preload("res://trumpet_herald.gdshader")
 	var sculpture := Herald.new()
@@ -44,7 +48,7 @@ func _flock(mesh: Mesh, count: int, kind: float) -> MultiMeshInstance3D:
 	group.use_custom_data = true
 	group.mesh = mesh
 	group.instance_count = count
-	group.custom_aabb = AABB(Vector3(-32, 0, -32), Vector3(64, 42, 64)) if kind < 1.0 else AABB(Vector3(-3, -3, -16), Vector3(6, 6, 19))
+	group.custom_aabb = AABB(Vector3(-134, 0, -134), Vector3(268, 44, 268)) if kind < 1.0 else AABB(Vector3(-3, -3, -50), Vector3(6, 6, 53))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 733 + count
 	for i in count:
@@ -104,7 +108,7 @@ func _locust(detailed: bool) -> ArrayMesh:
 func advance(age: float, peal: int, warning: float, surge: float, flood: float, attack: float, origin: Vector3, target: Vector3) -> void:
 	var breath := smoothstep(0.0, 0.035, warning) * (1.0 - smoothstep(0.04, 0.38, warning))
 	var power := 0.75 * breath + 0.47 * warning + surge
-	_angel.position.y = 14.45 + 0.37 * sin(age * 1.93 - 1.2) + 0.36 * power + 9.0 * flood
+	_angel.position.y = THRONE.y + DISTANCE * (0.37 * sin(age * 1.93 - 1.2) + 0.36 * power + 9.0 * flood)
 	_angel.rotation.z = 0.036 * sin(age * 0.82)
 	_horn.rotation.z = 0.084 + 0.05 * sin(age * 1.67) - 0.22 * power
 	_vestment.set_shader_parameter("age", age)

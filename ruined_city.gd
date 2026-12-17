@@ -27,6 +27,7 @@ func build(host: Node3D, windows: ShaderMaterial, blaze: ShaderMaterial) -> void
 			if j % 3 == 0:
 				beam(p, p + Vector3(_rng.randf_range(-1, 1), _rng.randf_range(1, 3), 0.5), 0.07, SOOT)
 	_colonnade(host)
+	_parapet(host)
 	finish()
 	_scatter(host, BoxMesh.new(), windows, _blocks)
 	_scatter(host, QuadMesh.new(), blaze, _fires)
@@ -76,6 +77,19 @@ func _tower(host: Node3D, yaw: float, distance: float, floors: int) -> void:
 		put(Vector3(0, j * 2.6, 0), Vector3(width + 0.2, 0.21, depth + 0.47), SOOT)
 	_burn(roof + Vector3(-side * width * 0.25, -0.48, 0), width * 1.4, _rng.randf_range(25, 45))
 	_burn(Vector3(side * width * 0.23, h * 0.33, depth * 0.5 + 0.38), width * 0.87, h)
+
+func _parapet(host: Node3D) -> void:
+	var count := BAYS * 4
+	for i in count:
+		var yaw := i * TAU / count
+		at(host, Vector3.FORWARD.rotated(Vector3.UP, yaw) * 23.3, yaw)
+		put(Vector3(0, -0.46, 0), Vector3(2.1, 1.1, 0.52), SOOT)
+		put(Vector3(0, 0.09, 0), Vector3(2.04, 0.045, 0.54), BRONZE, COPPER)
+		for j in 3:
+			var stone := Vector3(j * 0.69 - 0.69, 0.12, -0.04)
+			put(stone, Vector3(0.66, _rng.randf_range(0.08, 0.26), 0.42), CONCRETE, STONE, BOX, Basis(Vector3.BACK, _rng.randf_range(-0.15, 0.15)))
+		if i % 2 == 1:
+			_burn(Vector3(0, -0.08, -1.6), _rng.randf_range(1.8, 3.6), _rng.randf_range(3.2, 6.4))
 
 func _colonnade(host: Node3D) -> void:
 	var step := TAU / BAYS
