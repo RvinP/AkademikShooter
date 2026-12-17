@@ -67,8 +67,12 @@ func _enter(code: int) -> bool:
 func _siege() -> bool:
 	if not await _enter(KEY_F):
 		return false
-	_press(KEY_ESCAPE)
-	return await _enter(KEY_ENTER)
+	for route in ["prologue", "descent"]:
+		_expect(game.scene_file_path == "res://%s.tscn" % route, "Wejście na szlak: " + route)
+		_press(KEY_ESCAPE)
+		if not await _enter(KEY_ENTER):
+			return false
+	return game.scene_file_path == "res://waves.tscn"
 
 func _pulse() -> void:
 	var before: int = game.charges

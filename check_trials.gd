@@ -57,14 +57,22 @@ func _run() -> void:
 		_expect(game.scene_file_path == "res://prologue.tscn" and game.immortal,"Start w lesie z wybraną opcją")
 		_press(KEY_ESCAPE)
 		if await _enter(KEY_ENTER):
-			await _test_fight()
+			_expect(game.scene_file_path == "res://descent.tscn" and game.immortal,"Ochrona przechodzi do podziemnego lasu")
+			_press(KEY_ESCAPE)
+			if await _enter(KEY_ENTER):
+				await _test_fight()
 	_press(KEY_ESCAPE)
 	if await _enter(KEY_M):
 		_press(KEY_T)
 		if await _enter(KEY_2):
-			_expect(game.scene_file_path == "res://waves.tscn" and game.testing and not game.immortal,"Bezpośredni start w jaskini")
+			_expect(game.scene_file_path == "res://descent.tscn" and game.testing and not game.immortal,"Bezpośredni start w jaskini")
 			_press(KEY_I)
 			_expect(game.immortal,"Przełączenie ochrony w grze")
+			_press(KEY_ESCAPE)
+	if await _enter(KEY_M):
+		_press(KEY_T)
+		if await _enter(KEY_4):
+			_expect(game.scene_file_path == "res://waves.tscn" and game.hole != null,"Test sześciu fal z czarną dziurą bez marszu")
 			_press(KEY_ESCAPE)
 	if await _enter(KEY_M):
 		_press(KEY_T)

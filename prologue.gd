@@ -1,6 +1,8 @@
 extends "res://runner.gd"
 
-const OPEN := 5.0
+const Contact = preload("res://first_contact.gd")
+const OPEN := Contact.END
+var contact: Contact
 const SILENCE := 20.0
 const WATCHERS := 7
 const CHECKPOINTS := [250,455,735,1000,1270,1550,1810,2060,2280]
@@ -29,7 +31,7 @@ var _next_z := INF
 var _call := 0.0
 
 func _ready() -> void:
-	forest = load("res://underforest.gd").new() if underground else Forest.new()
+	forest = preload("res://underforest.gd").new() if underground else Forest.new()
 	add_child(forest)
 	var bounds := StaticBody3D.new()
 	forest.add_child(bounds)
@@ -54,8 +56,8 @@ func _ready() -> void:
 		forest.add_child(pod)
 	add_child(sound)
 	sound.forest()
-	kit = load("res://trail_kit.gd").new()
-	threats = load("res://trail_threats.gd").new()
+	kit = preload("res://trail_kit.gd").new()
+	threats = preload("res://trail_threats.gd").new()
 	threats.slain = saved.get("slain",0)
 	add_child(threats)
 	add_child(kit)
@@ -70,6 +72,9 @@ func _ready() -> void:
 		forest.follow(player.position)
 	else:
 		_spawn(pod.position)
+		contact = Contact.new()
+		add_child(contact)
+		contact.hide()
 	if not saved.is_empty():
 		kit.restore(self,saved)
 	camera.far = 860
@@ -133,56 +138,77 @@ func menu_action(key: Key) -> void:
 	else:
 		super(key)
 
+func _set_state(next: String) -> void:
+	super(next)
+	if contact:
+		contact.pause(next == "pause")
+
 func _unhandled_input(event: InputEvent) -> void:
 	if state != "play":
 		super(event)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if contact and event.keycode == KEY_SPACE:
+			_leave_pod()
+			return
 		if testing and event.keycode == KEY_I:
 			immortal = not immortal
 			_notice("Nieśmiertelność: " + ("wł." if immortal else "wył."))
 		elif outside >= 0 and event.keycode == KEY_E:
 			echoes.respond(self)
-	if elapsed >= OPEN:
+	if not contact:
 		super(event)
-		if outside >= 0:
-			kit.handle_input(event,self)
+		kit.handle_input(event,self)
 
 func _physics_process(delta: float) -> void:
 	if state != "play":
 		return
 	var last := elapsed
 	elapsed += delta
-	if last < OPEN:
-		_wake(last)
+	if contact:
+		if elapsed >= OPEN:
+			_leave_pod()
+		elif elapsed < Contact.STEP:
+			_wake(last)
+		else:
+			contact.show()
+			contact.advance(last,self)
 		forest.follow(player.position)
-	else:
-		_move(delta)
-		forest.follow(player.position)
-		if Forest.Mouth.THRESHOLD.has_point(player.position):
-			_enter_cave()
-			return
-		if outside >= 0:
-			outside += delta
-		elif player.position.z < pod.position.z - 1.4:
-			outside = 0
+		hud.queue_redraw()
+		return
+	_move(delta)
+	forest.follow(player.position)
+	if Forest.Mouth.THRESHOLD.has_point(player.position):
+		_enter_cave()
+		return
+	outside += delta
 	echoes.advance(delta,self)
-	if outside >= 0:
-		hurt = maxf(0,hurt-delta)
-		for mark: int in CHECKPOINTS:
-			if -player.position.z < mark:
-				break
-			if checkpoint < mark:
-				checkpoint = mark
-				_notice("Punkt kontrolny   /   %d m" % mark)
-		kit.advance(delta,self)
-		threats.advance(delta,self)
-		if state == "play":
-			echoes.camps.combat(delta,self)
-		if state == "play" and outside >= SILENCE:
-			sound.trail(delta,player.position,-1 if underground else threats.slain)
-			_run_watchers(delta)
+	hurt = maxf(0,hurt-delta)
+	for mark: int in CHECKPOINTS:
+		if -player.position.z < mark:
+			break
+		if checkpoint < mark:
+			checkpoint = mark
+			_notice("Punkt kontrolny   /   %d m" % mark)
+	kit.advance(delta,self)
+	threats.advance(delta,self)
+	if state == "play":
+		echoes.camps.combat(delta,self)
+	if state == "play" and outside >= SILENCE:
+		sound.trail(delta,player.position,-1 if underground else threats.slain)
+		_run_watchers(delta)
 	hud.queue_redraw()
+
+func _leave_pod() -> void:
+	contact.queue_free()
+	contact = null
+	elapsed = OPEN
+	outside = 0
+	pod.advance(OPEN)
+	player.position = Contact.EXIT
+	camera.position = Vector3.UP*1.62
+	camera.rotation = Vector3.ZERO
+	camera.fov = 77
 
 func _wake(last: float) -> void:
 	pod.advance(minf(elapsed,OPEN))

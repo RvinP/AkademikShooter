@@ -99,7 +99,7 @@ func _run() -> void:
 	await _hold(0.1)
 	await _select(game.hud.actions.get_child(1).get_global_rect().get_center())
 	game = current_scene
-	_expect(game.scene_file_path == "res://waves.tscn", "Pominięcie prologu myszą")
+	_expect(game.scene_file_path == "res://descent.tscn", "Pominięcie prologu myszą prowadzi do podziemnego lasu")
 	_press(KEY_ESCAPE)
 	await _hold(0.1)
 	await _select(Vector2(100,50))
@@ -114,7 +114,7 @@ func _run() -> void:
 		if await _enter(KEY_M):
 			_expect(game.state == "title","M z pauzy wraca do menu")
 			if await _siege():
-				_expect(game.scene_file_path == "res://waves.tscn" and game.state == "play","F, Esc i Enter prowadzą do walki w jaskini")
+				_expect(game.scene_file_path == "res://waves.tscn" and game.state == "play","Pominięcie obu tras prowadzi do próby fal")
 				_press(KEY_ESCAPE)
 				await _hold(0.15)
 				await _select(game.hud.actions.get_child(1).get_global_rect().get_center())

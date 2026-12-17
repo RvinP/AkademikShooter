@@ -158,11 +158,9 @@ func _dawn() -> void:
 	sun.basis = Basis.looking_at(-SUN)
 	sun.light_color = Color("ffe5c2")
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_split_1 = 0.28
-	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 46
-	sun.directional_shadow_fade_start = 0.62
+	sun.directional_shadow_fade_start = 0.48
 	sun.shadow_normal_bias = 0.55
 	add_child(sun)
 

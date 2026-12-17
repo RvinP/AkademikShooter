@@ -7,12 +7,10 @@ var _needle := PackedVector2Array([Vector2(0,-12), Vector2(9,9), Vector2(0,5), V
 
 func _play() -> void:
 	var time: float = game.elapsed
-	if time < game.OPEN:
+	if game.contact:
 		var blink := 1.0 - smoothstep(0.27,1.68,time) + 0.64*exp(-absf(time-1.94)*11.0)
 		_panel(Rect2(0,0,1280,720),Color(0.0,0.008,0.012,blink))
-	elif game.outside < 0:
-		_center("AKT 0     /     PRZED ŚWITEM",592,16,MINT)
-		_center("W    Wyjdź z kapsuły",632,23)
+		game.contact.draw(self,time)
 	else:
 		game.kit.draw(self,game)
 		_compass()

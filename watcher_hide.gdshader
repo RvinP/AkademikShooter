@@ -20,7 +20,7 @@ void fragment() {
 	} else if (UV.x > 7.0) {
 		vec3 glint;
 		ALBEDO = eye(UV, seed, glint);
-		EMISSION = ALBEDO * 0.24 + glint;
+		EMISSION = ALBEDO * 0.35 + glint;
 		ROUGHNESS = 0.13;
 		SPECULAR = 0.61;
 	} else if (UV.x > 3.0) {

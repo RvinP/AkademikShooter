@@ -4,10 +4,13 @@ func _run() -> void:
 	change_scene_to_file("res://main.tscn")
 	await scene_changed
 	await _hold(1.0)
-	if not await _enter(KEY_F) or not await _prologue():
+	_press(KEY_T)
+	_press(KEY_I)
+	if not await _enter(KEY_1) or not await _prologue() or not await _descent():
 		quit(1)
 		return
-	_expect(game.state == "play" and game.swarm.living == 60 and not game.unlocked.has(true), "Pierwsza fala w jaskini bez ekwipunku")
+	_press(KEY_I)
+	_expect(game.state == "play" and game.swarm.living == 60 and not game.immortal and game.unlocked.has(true), "Pierwsza fala z bronią ze szlaku, bez ochrony")
 	_press(KEY_Q)
 	await _hold(0.2)
 	_event(KEY_SHIFT,true)
@@ -39,7 +42,9 @@ func _run() -> void:
 			_expect(game.scene_file_path == "res://prologue.tscn", "Po wygranej Enter rozpoczyna prolog")
 			_press(KEY_ESCAPE)
 			if await _enter(KEY_ENTER):
-				_expect(not game.checkpoint and game.swarm.living == 60 and not game.unlocked.has(true), "Po pominięciu prologu zaczynamy bez sprzętu")
+				_press(KEY_ESCAPE)
+				if await _enter(KEY_ENTER):
+					_expect(not game.checkpoint and game.swarm.living == 60 and not game.unlocked.has(true), "Po pominięciu obu tras zaczynamy bez sprzętu")
 	print("WAVES: %s | seconds=%.2f | defeated=%d | failed=%d" % [result,time,total,failures])
 	quit(int(failures != 0))
 
@@ -105,7 +110,7 @@ func _prologue() -> bool:
 	await _hold(5.8)
 	_expect(game.outside < 0 and game.watchers.is_empty(),"W kapsule czas do spotkania nie upływa")
 	_event(KEY_W,true)
-	await _hold(1.3)
+	await _hold(game.OPEN-5.8+1.05)
 	_event(KEY_W,false)
 	await _look(game.Elders.POSITIONS[0]+Vector3.UP*30,2.5)
 	await _look(game.Elders.POSITIONS[0]+Vector3.UP*16,2.9)
@@ -115,7 +120,7 @@ func _prologue() -> bool:
 	await _look(game.Elders.POSITIONS[1]+Vector3.UP*30,2.7)
 	await _look(Vector3(0,1.4,-12),2.9)
 	await _hold(2.0)
-	_expect(game.elders.is_visible_in_tree() and game.life == 100 and game.outside > 19 and game.outside < 20 and game.watchers.is_empty(),"Olbrzymy obserwują, ale do 20 sekund od wyjścia nikt nie podbiega")
+	_expect(game.elders.is_visible_in_tree() and game.outside > 19 and game.outside < 20 and game.watchers.is_empty(),"Olbrzymy są na miejscu przed wyjściem łowców")
 	if not OS.get_cmdline_user_args().has("--film"):
 		_press(KEY_ESCAPE)
 		var clock: float = game.outside
@@ -131,13 +136,20 @@ func _prologue() -> bool:
 	await _hold(0.75)
 	await _look(game.watchers[0].position+Vector3.UP*1.63,1.4)
 	await _hold(1.5)
-	_expect(game.life == 100 and game.hurt == 0,"Obserwatorzy nie atakują")
+	_expect(game.life == 100 and game.hurt == 0,"Nieśmiertelność chroni przed atakami w lesie")
 	await _look(game.player.position+Vector3(0,16,-59),1.0)
 	await _hold(15.1)
+	return await _route(false)
+
+func _descent() -> bool:
+	_expect(game.scene_file_path == "res://descent.tscn" and game.immortal and not game.kit.hotbar.is_empty(),"Z lasu do podziemi z wyposażeniem")
+	return await _route(true)
+
+func _route(underground: bool) -> bool:
 	_event(KEY_SHIFT,true)
 	for i in game.Trail.BENDS.size():
 		var point: Vector2 = game.Trail.BENDS[i]
-		if i in [0,3,17]:
+		if not underground and i in [0,3,17]:
 			var god: Vector3 = game.echoes.Gods.POSITIONS[[0,3,17].find(i)]
 			var z := god.z+42
 			if not await _stride(Vector3(game.Trail.road(z),0,z)):
@@ -155,9 +167,9 @@ func _prologue() -> bool:
 				return false
 			await _view(lake + Vector3.UP*2,"Jezioro")
 			if i == 10:
-				_expect(game.choir.visible and game.life == 100,"Chór wynurza się przy drugim jeziorze bez ataku")
+				_expect(game.choir.visible and game.life == 100,"Chór wynurza się przy drugim jeziorze")
 				await _view(game.choir.position,"Chór")
-		if i in [5,11,15]:
+		if not underground and i in [5,11,15]:
 			var elder: Vector3 = game.Elders.POSITIONS[3+[5,11,15].find(i)]
 			var near_z := elder.z + 53
 			if not await _stride(Vector3(game.Trail.road(near_z),0,near_z)):
@@ -166,7 +178,7 @@ func _prologue() -> bool:
 		if not await _stride(Vector3(point.x,0,point.y)):
 			return false
 	_event(KEY_SHIFT,false)
-	_expect(game.elapsed > 230 and game.life == 100,"Długi szlak bez ataków w prologu")
+	_expect(game.elapsed > 230 and game.life == 100 and not game.kit.hotbar.is_empty(),"Cały szlak z ochroną i zebraną bronią")
 	print("TRAIL: wejście | t=%.1f | pozycja=%s" % [game.elapsed,game.player.position])
 	return await _cross(game.forest.Mouth.EXIT)
 

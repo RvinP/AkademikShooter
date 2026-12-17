@@ -9,7 +9,9 @@ func _run() -> void:
 		change_scene_to_file("res://prologue.tscn")
 		await scene_changed
 		game = current_scene
-		await _hold(5.2)
+		game.immortal = true
+		_press(KEY_SPACE)
+		await _hold(0.2)
 		_event(KEY_W,true)
 		await _hold(0.65)
 		_event(KEY_W,false)
@@ -36,7 +38,7 @@ func _run() -> void:
 		_expect(seen > 0 and running >= 28,"Widać łowców w ciągłym biegu między drzewami: %d / %d" % [seen,running])
 		var stone = game.echoes.stone
 		_expect(stone.landed == 1 and (stone.target-site).dot(-game.player.basis.z) > 4,"Ostrzeżenie ląduje przed graczem")
-		_expect(game.life == 100,"Nikt nie atakuje")
+		_expect(game.life == 100,"Ochrona działa od wyjścia z kapsuły")
 	await _encounters()
 	_press(KEY_E)
 	await physics_frame
@@ -56,9 +58,9 @@ func _encounters() -> void:
 	_expect(echo.sky.position.y == height,"Pauza zatrzymuje nalot")
 	_press(KEY_ESCAPE)
 	await _hold(6.6)
-	_expect(echo.sky.position.y < height-50 and game.life == 100,"Pozorowany atak z nieba")
+	_expect(echo.sky.position.y < height-50 and game.life == 100,"Nieśmiertelność chroni przy nurkowaniu")
 	await _hold(4.0)
-	_expect(not echo.sky.visible and game.life == 100,"Istota znika bez obrażeń")
+	_expect(not echo.sky.visible and game.life == 100,"Istota odlatuje po nalocie")
 	for site in game.Trail.TOWNS.size():
 		game.player.position = game.Trail.TOWNS[site]+Vector3.BACK*16
 		await _hold(1.2)
@@ -100,7 +102,8 @@ func _approach() -> void:
 	change_scene_to_file("res://prologue.tscn")
 	await scene_changed
 	game = current_scene
-	await _hold(5.2)
+	game.immortal = true
+	await _hold(game.OPEN+0.2)
 	var start: Vector3 = game.player.position
 	var mouth: Vector3 = game.forest.Mouth.EXIT
 	var gate: AABB = game.forest.Mouth.THRESHOLD

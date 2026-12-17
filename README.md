@@ -19,7 +19,7 @@ Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/M
 
 ## Wybór poziomu i testy
 
-W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę albo naciśnij **1** (las), **2** (jaskinia) lub **3** (kraina nad chmurami). **I** zmienia tryb nieśmiertelności w tym menu oraz podczas walki. W tym trybie **U** ulepsza trzymaną broń za darmo. W jaskini wystrzel **B** czarną dziurę w stronę celownika. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
+W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę albo naciśnij **1** (las), **2** (podziemny las), **3** (kraina nad chmurami) lub **4** (próba sześciu fal). **I** przełącza nieśmiertelność w tym menu, na szlaku i w próbie. W testowej próbie **U** ulepsza broń za darmo, a **B** wystrzeliwuje czarną dziurę. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
 
 Ustawienia testu przechodzą z lasu do jaskini i działają po powtórzeniu walki. **Nowa gra** zawsze rozpoczyna zwykłą kampanię.
 
@@ -27,9 +27,10 @@ Ustawienia testu przechodzą z lasu do jaskini i działają po powtórzeniu walk
 
 **F** rozpoczyna grę, **F1** otwiera pomoc, **Tab** galerię. **Esc** wstrzymuje rozgrywkę. W pauzie możesz wrócić do menu (**M**) albo zamknąć grę (**X**). Poruszaj się **WASD**, rozglądaj myszą, biegnij z **Shift**, skacz **Spacją**. **Q** to unik w kierunku ruchu.
 
-1. **Las.** Po otwarciu kapsuły podążaj za pochodniami i strzałką. W trzech obozach zobaczysz polowanie na mamuta, walkę o ogień i obronę rannego. **E** pozwala interweniować, spłoszyć stado nad jeziorem, odpowiedzieć chórowi, obudzić olbrzymów i zagwizdać u wejścia do jaskini. Kamienie lecą przed ciebie. Gdy niebo zasłoni skrzydlata paszcza, spójrz w górę. W lesie nic cię nie zrani. Dalej las gęstnieje, a światło gaśnie. Jaskinia jest dopiero na końcu drogi, ponad 2,4 km od kapsuły. Pod skalnym łukiem wbiegnij w głąb tunelu. Jeśli zostaniesz wśród drzew przez 20 sekund, zobaczysz, kto cię obserwuje. W pauzie możesz pominąć prolog przez **Enter**.
-2. **Jaskinia.** Zbieraj broń w biegu. Pierwsza trafia pod **1**, następna pod **2** i tak do **8**. **LPM** atakuje, **R** przeładowuje, **PPM** odpala zebraną Supernowę. Walcz z łowcami i ich bestiami. Zbieraj odłamki, również po drugiej i czwartej walce z bossem. **U** wydaje jeden na trzymaną broń. Do +7 zmieniają się jej wygląd i atak: szpony leczą mocniej, miecz rośnie o 60 cm, kotwa łapie drugiego wroga, pistolety rykoszetują, kauter razi szerzej, łańcuch się wydłuża, prąd przeskakuje na więcej celów, a gwoździe lecą coraz szerszym wachlarzem. **G** odbiera życie widocznym wrogom, nawet bez broni. Po osiągnięciu celu fali pokonaj jej bossa. Po trzecim zapamiętujemy twój ekwipunek i wynik do powtórki od czwartej fali. Wyjście do menu kasuje punkt kontrolny.
-3. **Wyspy.** Po szóstej walce biegnij do światła. Po wyjściu z tunelu możesz latać. Wypatruj dwóch olbrzymów po bokach zamku i skrzydeł nad wyspami. Przytrzymaj **Spację**, wzleć powyżej 52 m i leć w stronę złotego znacznika. Puść klawisze, aby zawisnąć. **Shift** przyspiesza, **Ctrl** obniża lot. Wyląduj przed bramą zamku.
+1. **Las.** Wyjście z kapsuły możesz pominąć **Spacją**. Do wypowiedzenia kwestii bohatera gra używa polskiego głosu systemowego. Napis działa także bez niego. Masz nóż pod **1**, atakujesz **LPM**. Gdy usłyszysz ryk, uciekaj z oznaczonego miejsca. Nóż nie przebije skóry olbrzyma. Szukaj gwoździarki na szlaku. Po 20 sekundach zza drzew wyjdą łowcy. Trafienie od razu sprowokuje grupę. Jeśli poczekasz, sami ruszą w pościg. **E** pozwala wpłynąć na polowanie na mamuta, walkę o ogień i obronę rannego. Nie musisz zabijać olbrzymów, by dostać się do jaskini ponad 2,4 km od kapsuły.
+2. **Podziemny las.** Za skalnym łukiem czeka następne 2,4 km do przejścia. Zebrana broń zostaje z tobą. Kieruj się strzałką i szukaj ognia. Po porażce **Enter** wznawia grę od punktu kontrolnego. W pauzie **Enter** pomija bieżący szlak.
+3. **Próba sześciu fal.** Tutaj odkładasz nóż. Zebrane bronie zajmują kolejno miejsca **1–8**. **LPM** atakuje, **R** przeładowuje, **PPM** odpala zebraną Supernowę. Walcz z łowcami i ich bestiami. Zbieraj odłamki, również po drugiej i czwartej walce z bossem. **U** wydaje jeden na trzymaną broń. Do +7 zmieniają się jej wygląd i atak: szpony leczą mocniej, miecz rośnie o 60 cm, kotwa łapie drugiego wroga, pistolety rykoszetują, kauter razi szerzej, łańcuch się wydłuża, prąd przeskakuje na więcej celów, a gwoździe lecą coraz szerszym wachlarzem. **G** odbiera życie widocznym wrogom, nawet bez broni. Po osiągnięciu celu fali pokonaj jej bossa. Po trzecim zapamiętujemy twój ekwipunek i wynik do powtórki od czwartej fali. Wyjście do menu kasuje punkt kontrolny.
+4. **Wyspy.** Po szóstej walce biegnij do światła. Po wyjściu z tunelu możesz latać. Wypatruj dwóch olbrzymów po bokach zamku i skrzydeł nad wyspami. Przytrzymaj **Spację**, wzleć powyżej 52 m i leć w stronę złotego znacznika. Puść klawisze, aby zawisnąć. **Shift** przyspiesza, **Ctrl** obniża lot. Wyląduj przed bramą zamku.
 
 ### Jak porównać dwie wersje postaci
 
@@ -76,19 +77,21 @@ W [runner.gd](runner.gd) jest wspólny ruch pieszo, a w [canopy.gd](canopy.gd) l
 Po imporcie zasobów uruchom scenariusze z katalogu projektu:
 
 ```sh
+godot --headless --path . --fixed-fps 30 --quit-after 8500 --script res://check_forest.gd -- --shots
+godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_hunt.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_menu.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_trials.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_gravity.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_waves.gd -- --shots
-godot --headless --path . --fixed-fps 30 --quit-after 13500 --script res://waves_replay.gd -- --shots
+godot --headless --path . --fixed-fps 30 --quit-after 24000 --script res://waves_replay.gd -- --shots
 ```
 
-Pierwszy skrypt sprawdza mysz i klawiaturę, drugi blokadę wyjścia, pauzę i porażki. Trzeci symuluje klawisze i ruchy myszą od kapsuły do lądowania przy zamku. Szukaj `failed=0` oraz `WAVES: won`. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
+Szukaj `failed=0` oraz `WAVES: won`. Ostatni skrypt przechodzi oba szlaki z włączoną nieśmiertelnością, wyłącza ją przed pierwszą falą i leci do zamku. Samo zamknięcie procesu nie wystarcza. Test bez okna nie sprawdzi wyglądu skóry i cieni.
 
 Na maszynie z grafiką możesz z tej samej trasy nagrać film. Zostaw miejsce na duży plik AVI. FFmpeg jest potrzebny tylko do konwersji.
 
 ```sh
-godot --path . --fixed-fps 30 --write-movie ../runda.avi --quit-after 13500 --script res://waves_replay.gd -- --shots --film
+godot --path . --fixed-fps 30 --write-movie ../runda.avi --quit-after 24000 --script res://waves_replay.gd -- --shots --film
 ffmpeg -i ../runda.avi -c:v libx264 -pix_fmt yuv420p -crf 21 -c:a aac -movflags +faststart ../runda.mp4
 ```
 
