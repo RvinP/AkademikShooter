@@ -13,7 +13,8 @@ var title_font: SystemFont
 var menu: VBoxContainer
 var back: Button
 var actions: HBoxContainer
-var use_tape := true
+var levels: VBoxContainer
+var immunity: Button
 var tape := ShaderMaterial.new()
 
 func _ready() -> void:
@@ -21,9 +22,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	heavy.base_font = font
 	heavy.variation_embolden = 1.15
-	if use_tape:
-		tape.shader = preload("res://vhs.gdshader")
-		overlay(tape)
+	tape.shader = preload("res://vhs.gdshader")
+	overlay(tape)
 
 func overlay(effect: ShaderMaterial) -> void:
 	var frame := ColorRect.new()
@@ -51,6 +51,7 @@ func _draw() -> void:
 	match game.state:
 		"play": _play()
 		"lab": _lab()
+		"levels": _levels()
 		"title", "help": _cover()
 		_: _result()
 
@@ -58,13 +59,23 @@ func setup_menu() -> void:
 	title_font = SystemFont.new()
 	title_font.font_names = PackedStringArray(["Baskerville","Palatino Linotype","Liberation Serif","DejaVu Serif"])
 	menu = VBoxContainer.new()
-	menu.position = Vector2(80,316)
+	menu.position = Vector2(80,306)
 	menu.add_theme_constant_override("separation",6)
 	add_child(menu)
 	_option(menu,"Nowa gra",KEY_F)
+	_option(menu,"Wybór poziomu",KEY_T)
 	_option(menu,"Pomoc",KEY_F1)
 	_option(menu,"Galeria postaci",KEY_TAB)
 	_option(menu,"Wyjdź",KEY_ESCAPE)
+	levels = VBoxContainer.new()
+	levels.position = Vector2(80,194)
+	levels.add_theme_constant_override("separation",10)
+	add_child(levels)
+	_option(levels,"Las i wioski",KEY_1)
+	_option(levels,"Jaskinia",KEY_2)
+	_option(levels,"Kraina nad chmurami",KEY_3)
+	immunity = _option(levels,"",KEY_I)
+	sync_immunity()
 	back = _option(self,"Wróć do menu",KEY_ESCAPE)
 	back.hide()
 
@@ -129,16 +140,31 @@ func _pause_actions() -> Button:
 
 func sync_menu(previous: String = "") -> void:
 	menu.visible = game.state == "title"
+	levels.visible = game.state == "levels"
 	back.visible = not menu.visible
 	if menu.visible:
-		menu.get_child(2 if previous == "lab" else (1 if previous == "help" else 0)).grab_focus()
+		menu.get_child({"levels":1,"help":2,"lab":3}.get(previous,0)).grab_focus()
+		return
+	var lab: bool = game.state == "lab"
+	back.text = "Wróć" if lab else "Wróć do menu"
+	back.position = Vector2(26,555) if lab else Vector2(80,604)
+	back.custom_minimum_size.x = 220 if lab else 422
+	back.reset_size()
+	if levels.visible:
+		levels.get_child(0).grab_focus()
 	else:
-		var lab: bool = game.state == "lab"
-		back.text = "Wróć" if lab else "Wróć do menu"
-		back.position = Vector2(26,555) if lab else Vector2(80,604)
-		back.custom_minimum_size.x = 220 if lab else 422
-		back.reset_size()
 		back.grab_focus()
+
+func sync_immunity() -> void:
+	immunity.text = "Nieśmiertelność: " + ("wł." if game.immortal else "wył.")
+
+func _levels() -> void:
+	_panel(Rect2(0,0,600,720),Color(0.018,0.029,0.035,0.90))
+	_text("TRYB TESTOWY",82,71,16,GOLD,true)
+	draw_string(title_font,Vector2(78,143),"Wybór poziomu",HORIZONTAL_ALIGNMENT_LEFT,-1,50,TEXT)
+	_text("W jaskini",80,501,19,GOLD,true)
+	_text("B   Wystrzel czarną dziurę w stronę celownika.",80,538,17)
+	_text("I    Włącz lub wyłącz nieśmiertelność.",80,567,17)
 
 func _cover() -> void:
 	if game.state == "help":
@@ -190,8 +216,8 @@ func _help() -> void:
 	for i in controls.size():
 		_text(controls[i][0],653,199+i*37,18,GOLD,true)
 		_text(controls[i][1],820,199+i*37,18)
-	_text("Szpony chirurga, miecz ubojowy, kotwa rzeźnika, pistolety ubojowe,",653,607,16,DIM)
-	_text("kauter, młot łańcuchowy, defibrylator i gwoździarka.",653,634,16,DIM)
+	_text("T    Wybór poziomu w menu głównym",653,607,16,GOLD,true)
+	_text("Tylko w testach: I   nieśmiertelność     B   czarna dziura w jaskini",653,634,16,DIM)
 
 func _lab() -> void:
 	_panel(Rect2(26,26,310,142))

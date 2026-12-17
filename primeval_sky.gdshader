@@ -20,5 +20,5 @@ void sky() {
 	vec3 bank = mix(air, steel, cloud * smoothstep(0.01, 0.36, EYEDIR.y));
 	vec3 halo = vec3(1.0, 0.82, 0.67) * (0.135 * glow + 0.084 * exp(-radius * 16.0));
 	float disc = 1.0 - smoothstep(0.016, 0.021, radius);
-	COLOR = (bank + halo * (1.0 - 0.66 * cloud) + vec3(0.72, 0.62, 0.51) * disc) * mix(vec3(1.0), vec3(0.14, 0.22, 0.33),night);
+	COLOR = (bank + halo * (1.0 - 0.66 * cloud) + vec3(0.72, 0.62, 0.51) * disc) * mix(vec3(1.0), vec3(0.09, 0.13, 0.41),night);
 }

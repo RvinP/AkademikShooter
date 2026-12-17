@@ -11,6 +11,8 @@ var gear
 var sound := Sound.new()
 var hud
 var state := "play"
+var testing := false
+var immortal := false
 var life := 100
 var elapsed := 0.0
 var slot := 0
@@ -111,6 +113,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _restart() -> void:
 	get_tree().reload_current_scene()
 
+func _continue_to(level: Node) -> void:
+	level.testing = testing
+	level.immortal = immortal
+	get_tree().change_scene_to_node(level)
+
 func _menu() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 
@@ -161,7 +168,7 @@ func _move(delta: float) -> void:
 	camera.position.y = 1.62 + sin(2*step_phase)*0.012
 
 func _hurt(amount: int) -> void:
-	if state != "play" or hurt > 0:
+	if immortal or state != "play" or hurt > 0:
 		return
 	hurt = 0.65
 	life = maxi(0,life-amount)

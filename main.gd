@@ -71,13 +71,29 @@ func _set_state(next: String) -> void:
 	hud.sync_menu(previous)
 	hud.queue_redraw()
 
+const LEVELS := {KEY_1: "res://prologue.tscn", KEY_2: "res://waves.tscn", KEY_3: "res://canopy.tscn"}
+var immortal := false
+
 func menu_action(key: Key) -> void:
+	if state == "levels":
+		if key in LEVELS:
+			var level = load(LEVELS[key]).instantiate()
+			level.testing = true
+			level.immortal = immortal
+			get_tree().change_scene_to_node(level)
+		elif key == KEY_I:
+			immortal = not immortal
+			hud.sync_immunity()
+		elif key == KEY_ESCAPE:
+			_set_state("title")
+		return
 	if state != "title":
 		if key == KEY_ESCAPE or (key == KEY_TAB and state == "lab"):
 			_set_state("title")
 		return
 	match key:
 		KEY_F: get_tree().change_scene_to_file("res://prologue.tscn")
+		KEY_T: _set_state("levels")
 		KEY_F1: _set_state("help")
 		KEY_TAB: _set_state("lab")
 		KEY_ESCAPE: get_tree().quit()
@@ -86,7 +102,7 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	var key: Key = event.keycode
-	if key == KEY_ESCAPE or (key == KEY_TAB and state != "help"):
+	if key == KEY_ESCAPE or (key == KEY_TAB and state in ["title","lab"]):
 		get_viewport().set_input_as_handled()
 		menu_action(key)
 	elif state == "lab":
@@ -103,7 +119,7 @@ func _input(event: InputEvent) -> void:
 			_: return
 		get_viewport().set_input_as_handled()
 		_frame_model()
-	elif state == "title" and key in [KEY_F, KEY_F1]:
+	elif (state == "title" and key in [KEY_F,KEY_F1,KEY_T]) or (state == "levels" and (key in LEVELS or key == KEY_I)):
 		get_viewport().set_input_as_handled()
 		menu_action(key)
 

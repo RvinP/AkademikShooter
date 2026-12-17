@@ -45,7 +45,7 @@ func _storm() -> void:
 	canvas.size = Vector2(800, 520)
 	canvas.material = _material(preload("res://spire_eye.gdshader"))
 	eye.mesh = canvas
-	eye.rotation.x = deg_to_rad(56.0)
+	eye.rotation_degrees = Vector3(54,16,0)
 	eye.position = Vector3(0, 0, 11) - eye.basis.z * 570.0
 	eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(eye)

@@ -5,7 +5,7 @@ const FLIGHT := "Spacja   wzlot         Ctrl   opadanie         Shift   przyspie
 
 func _play() -> void:
 	if not game.wings:
-		_center("Wyjdź na światło",638,24,GOLD)
+		_center("Wyjdź z tunelu",638,24,GOLD)
 		return
 	var goal: Vector3 = game.Garden.LANDING
 	var local: Vector3 = game.player.to_local(goal)
@@ -38,6 +38,9 @@ func _result() -> void:
 		_center("%s   kierunek       Mysz   widok       Puść klawisze, aby zawisnąć" % Keys.movement(),348,19,MINT)
 		_center(FLIGHT,392,19)
 	else:
-		_center("U WRÓT NIEBA",226,18,GOLD)
+		_center("U WRÓT ZAĆMIENIA",226,18,GOLD)
 		_center("Ponad koronami",309,62)
-		_center("Pokonani   %d          Czas od wejścia do jaskini   %.1f s" % [game.score,game.fight_time+game.elapsed],380,21,MINT)
+		if game.fight_time > 0:
+			_center("Pokonani   %d          Czas od wejścia do jaskini   %.1f s" % [game.score,game.fight_time+game.elapsed],380,21,MINT)
+		else:
+			_center("Czas na wyspach   %.1f s" % game.elapsed,380,21,MINT)

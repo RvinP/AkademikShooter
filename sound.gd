@@ -149,6 +149,9 @@ func highland() -> void:
 	_players.wind.play()
 	_distant = _players.belfry
 	_distant.volume_db = -18
+	score(0.0,preload("res://vigil.ogg"),-8.0)
+	_music.pitch_scale = 0.69
+	_players.win.pitch_scale = 0.6
 	set_process(true)
 
 func start_siege() -> void:

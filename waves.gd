@@ -69,11 +69,17 @@ var blood_sources := PackedVector3Array()
 var wave := 0
 var previous := 0
 var hunt := Hunt.new()
+const Hole = preload("res://black_hole.gd")
+var hole: Hole
 
 func _setup_level() -> void:
 	gear = preload("res://siege_gear.gd").new()
 	hud = preload("res://waves_hud.gd").new()
 	add_child(cave)
+	if testing:
+		hole = Hole.new()
+		add_child(hole)
+		hole.hide()
 	_spawn(Grotto.START)
 	unlocked.resize(gear.names.size())
 	for gun in GUNS:
@@ -139,6 +145,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_reload()
 		elif event.physical_keycode == KEY_G:
 			_use_blood = true
+		elif testing and event.keycode == KEY_B:
+			hole.queued = true
+		elif testing and event.keycode == KEY_I:
+			immortal = not immortal
 
 func _reload() -> void:
 	if slot not in GUNS or not unlocked[slot] or reload_left > 0:
@@ -171,12 +181,16 @@ func _cycle(delta: float) -> void:
 func _set_state(next: String) -> void:
 
 	_use_blood = false
+	if hole:
+		hole.queued = false
 	super(next)
 
 func _physics_process(delta: float) -> void:
 	if state != "play":
 		return
 	_cycle(delta)
+	if hole:
+		hole.advance(self,delta)
 	if _use_blood:
 		_use_blood = false
 		_cast_blood()
@@ -307,9 +321,9 @@ func _check_exit(foot: Vector3) -> void:
 	var garden = load("res://canopy.tscn").instantiate()
 	garden.score = defeated()
 	garden.fight_time = elapsed
-	get_tree().change_scene_to_node(garden)
+	_continue_to(garden)
 
 func _restart() -> void:
 	var next = load(scene_file_path).instantiate()
 	next.checkpoint = checkpoint
-	get_tree().change_scene_to_node(next)
+	_continue_to(next)

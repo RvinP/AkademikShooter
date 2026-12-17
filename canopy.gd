@@ -8,10 +8,13 @@ const MAXIMUM := Vector3(82,120,42)
 var score := 0
 var fight_time := 0.0
 var wings := false
+var manual_view := false
+var choir := preload("res://choir.gd").new(Vector3(-3.3,3.8,2.4))
 
 func _ready() -> void:
 	add_child(preload("res://cloud_sea.gd").new())
 	add_child(Garden.new())
+	add_child(choir)
 	add_child(sound)
 	sound.highland()
 	gear = Node3D.new()
@@ -20,10 +23,14 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = preload("res://canopy_hud.gd").new()
-	hud.use_tape = false
 	hud.game = self
 	layer.add_child(hud)
 	_set_state("play")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not wings and state == "play" and event is InputEventMouseMotion and absf(event.relative.y) > 0.1:
+		manual_view = true
+	super(event)
 
 func _physics_process(delta: float) -> void:
 	if state != "play":
@@ -33,11 +40,15 @@ func _physics_process(delta: float) -> void:
 		_fly(delta)
 	else:
 		_move(delta)
+		if not manual_view:
+			pitch = deg_to_rad(32)*(1.0-smoothstep(LIFT,LIFT+6,player.position.z))
+			camera.rotation.x = pitch
 		if player.position.z <= LIFT:
 			wings = true
 			player.velocity.y = 0
 			player.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 			sound.play("key")
+	choir.pose(elapsed,camera.global_position)
 	hud.queue_redraw()
 
 func _fly(delta: float) -> void:

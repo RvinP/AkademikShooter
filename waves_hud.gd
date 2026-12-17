@@ -12,6 +12,8 @@ func _play() -> void:
 	super()
 	_mission()
 	_blood_meter(remaining)
+	if game.testing:
+		_test_weapon()
 	if game.slot not in game.ammo:
 		return
 	var stock: Dictionary = game.ammo[game.slot]
@@ -25,6 +27,15 @@ func _play() -> void:
 	_text("%02d / %03d" % [stock.magazine,stock.reserve],1162,682,16,tint,true)
 	if loading:
 		_panel(Rect2(1040,691,214*(1.0-game.reload_left/game.GUNS[game.slot].reload_time),3),GOLD)
+
+func _test_weapon() -> void:
+	var left: float = game.hole.ready_at - game.elapsed
+	_panel(Rect2(438,630,278,64))
+	_text("I    Nieśmiertelność: " + ("wł." if game.immortal else "wył."),454,655,16,MINT if game.immortal else DIM,true)
+	var status := "   %.1f s" % left if left > 0 else ""
+	_text("B   Czarna dziura"+status,454,681,16,DIM if left > 0 else GOLD,true)
+	if left > 0:
+		_panel(Rect2(438,691,278*(1.0-left/game.hole.COOLDOWN),3),GOLD)
 
 func _blood_meter(remaining: float) -> void:
 	var ready := remaining <= 0
@@ -76,6 +87,8 @@ func _result() -> void:
 	_panel(Rect2(0,0,1280,720), Color(0.01,0.03,0.04,0.82))
 	if game.state == "pause":
 		_center("Jaskinia", 151, 59)
+		if game.testing:
+			_center("TEST    /    B   Czarna dziura     I   Nieśmiertelność: " + ("wł." if game.immortal else "wył."),73,18,GOLD)
 		_center("Odeprzyj hordę i pokonaj bossa. Po szóstej fali wybiegnij na światło.",211,21,MINT)
 		_center("%s   ruch       Shift   sprint       Spacja   skok       Mysz   widok" % Keys.movement(), 262, 19)
 		_center(EVADE_TIP % Keys.label(KEY_Q), 302, 19, MINT)

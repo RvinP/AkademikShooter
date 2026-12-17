@@ -7,6 +7,7 @@ const Trail = preload("res://pilgrimage.gd")
 const Forest = preload("res://primeval.gd")
 const Elders = preload("res://forest_elders.gd")
 var elders := Elders.new()
+var choir := preload("res://choir.gd").new(Vector3(-24,3.7,-1416))
 var forest := Forest.new()
 const Watcher = preload("res://watcher.gd")
 var pod := preload("res://chronopod.gd").new()
@@ -36,6 +37,7 @@ func _ready() -> void:
 			footprint = Vector3(12,6,19) if foot.x < 0 else Vector3(22,6,29)
 		_box(bounds,foot + Vector3.UP*3,footprint)
 	add_child(elders)
+	add_child(choir)
 	pod.position.z = 5
 	forest.add_child(pod)
 
@@ -51,6 +53,31 @@ func _ready() -> void:
 	layer.add_child(hud)
 	_set_state("play")
 	_wake(0)
+	_warm_trail()
+
+func _warm_trail() -> void:
+	if DisplayServer.get_name() == "headless" or RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		return
+	var lake := Trail.LAKES[0]
+	var shore := Vector3(Trail.road(lake.z),1.62,lake.z+40)
+	var village := Trail.TOWNS[0]+Vector3(0,1.62,43)
+	var gate := Trail.Mouth.EXIT+Vector3(0,1.62,65)
+	for place: Vector3 in [shore,village,gate]:
+		var view := SubViewport.new()
+		view.size = Vector2i(64,64)
+		view.msaa_3d = get_viewport().msaa_3d
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		add_child(view)
+		var lens := Camera3D.new()
+		view.add_child(lens)
+		lens.position = place
+		lens.fov = 90
+		lens.far = camera.far
+		if place == shore:
+			var lurker := Watcher.new(0)
+			view.add_child(lurker)
+			lurker.position = shore + Vector3(-2,-1.62,-6)
+		RenderingServer.frame_post_draw.connect(view.queue_free,CONNECT_ONE_SHOT)
 
 func _box(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	var shape := BoxShape3D.new()
@@ -61,7 +88,7 @@ func _box(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	body.add_child(collider)
 
 func _enter_cave() -> void:
-	get_tree().change_scene_to_file("res://waves.tscn")
+	_continue_to(load("res://waves.tscn").instantiate())
 
 func menu_action(key: Key) -> void:
 	if state == "pause" and key == KEY_ENTER:
@@ -94,6 +121,7 @@ func _physics_process(delta: float) -> void:
 			outside = 0
 		if outside >= SILENCE:
 			sound.trail(delta,player.position)
+			choir.pose(outside,camera.global_position)
 			if watchers.is_empty():
 				_arrive()
 			if not watchers.is_empty() and player.position.distance_squared_to(_cover[0]) < 6400:

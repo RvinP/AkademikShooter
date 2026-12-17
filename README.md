@@ -17,6 +17,12 @@ godot --path .
 
 Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/MacOS/Godot`. `godot --path . -- --local` włącza prostsze modele w galerii zamiast domyślnych Hero.
 
+## Wybór poziomu i testy
+
+W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę albo naciśnij **1** (las), **2** (jaskinia) lub **3** (kraina nad chmurami). **I** zmienia tryb nieśmiertelności w tym menu oraz podczas walki. W jaskini wystrzel **B** czarną dziurę w stronę celownika. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
+
+Ustawienia testu przechodzą z lasu do jaskini i działają po powtórzeniu walki. **Nowa gra** zawsze rozpoczyna zwykłą kampanię.
+
 ## Jak grać
 
 **F** rozpoczyna grę, **F1** otwiera pomoc, **Tab** galerię. **Esc** wstrzymuje rozgrywkę. W pauzie możesz wrócić do menu (**M**) albo zamknąć grę (**X**). Poruszaj się **WASD**, rozglądaj myszą, biegnij z **Shift**, skacz **Spacją**. **Q** to unik w kierunku ruchu.
@@ -71,6 +77,8 @@ Po imporcie zasobów uruchom scenariusze z katalogu projektu:
 
 ```sh
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_menu.gd -- --shots
+godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_trials.gd -- --shots
+godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_gravity.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 3900 --script res://check_waves.gd -- --shots
 godot --headless --path . --fixed-fps 30 --quit-after 13500 --script res://waves_replay.gd -- --shots
 ```

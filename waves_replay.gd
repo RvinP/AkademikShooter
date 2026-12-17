@@ -63,6 +63,8 @@ func _ascent() -> void:
 	await _hold(2.15)
 	_event(KEY_W,false)
 	_expect(game.wings,"Lot dostępny przy wyjściu")
+	await _hold(0.65)
+	await _view(game.choir.position,"Na wyspie")
 	await _look(gate+Vector3.UP*8,1.3)
 	await _hold(1.2)
 	print("WAVES: ascent | t=",game.elapsed)
@@ -141,6 +143,9 @@ func _prologue() -> bool:
 			if not await _stride(Vector3(point.x,0,lake.z+10)):
 				return false
 			await _view(lake + Vector3.UP*2,"Jezioro")
+			if i == 10:
+				_expect(game.choir.visible and game.life == 100,"Chór wynurza się przy drugim jeziorze bez ataku")
+				await _view(game.choir.position,"Chór")
 		if i in [5,11,15]:
 			var elder: Vector3 = game.Elders.POSITIONS[3+[5,11,15].find(i)]
 			var near_z := elder.z + 53
