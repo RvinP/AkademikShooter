@@ -4,7 +4,7 @@ const AMBER := 0xffb556
 const ICE := 0x7bcfee
 const EXIT := 0x66f6be
 const HEIGHT := 4.8
-const BOUNDS := Rect2(-18.75, -47.5, 37.5, 70.5)
+const BOUNDS := Rect2(-55.5, -47.25, 111, 121.5)
 const GATE := Vector3(0, 0, -43)
 const RUNE := Vector3(0, 0, -17)
 const EMBER := 0xff7532
@@ -19,60 +19,121 @@ var rune: Node3D
 var _glyph: Node3D
 var _phase := 0.0
 var _shards: Array[Shard] = []
+var _batch: Node3D
+var _copies: Dictionary[Node3D, Array] = {}
+var _torch: SpotLight3D
+static var _surface: ShaderMaterial
+
+func _piece(host: Node3D, pos: Vector3, size: Vector3, tint: int, finish: int = PAINT, turn: Basis = Basis.IDENTITY, profile: int = BLOCK) -> void:
+	if _batch:
+		super(_batch, host.global_transform * pos, size, tint, finish, host.global_basis * turn, profile)
+	else:
+		super(host, pos, size, tint, finish, turn, profile)
+
+func _finish_meshes() -> void:
+	if not _surface:
+		var pixels := PackedByteArray()
+		pixels.resize(256 * 256)
+		for i in pixels.size():
+			pixels[i] = _rng.randi() & 255
+		var image := Image.create_from_data(256, 256, false, Image.FORMAT_L8, pixels)
+		image.generate_mipmaps()
+		_surface = ShaderMaterial.new()
+		_surface.shader = preload("res://ward.gdshader")
+		_surface.set_shader_parameter("grain", ImageTexture.create_from_image(image))
+	for host in _streams:
+		var visual := MeshInstance3D.new()
+		visual.mesh = _streams[host].commit()
+		visual.material_override = _surface
+		host.add_child(visual)
+	_streams.clear()
+	_shapes.clear()
+	for original in _copies:
+		var sites := _copies[original]
+		original.position = sites.pop_back()
+		for position_3d in sites:
+			var copy := original.duplicate() as Node3D
+			copy.position = position_3d
+			add_child(copy)
+	_copies.clear()
+	for light: OmniLight3D in find_children("*", "OmniLight3D", true, false):
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 20
+		light.distance_fade_length = 9
+	for label: Label3D in find_children("*", "Label3D", true, false):
+		label.visibility_range_end = 34
+		label.visibility_range_end_margin = 3
 
 func _layout() -> void:
-	var slab := Vector3(36, 0.2, 44)
-	_solid(Vector3(0, -0.1, 0), slab)
-	_solid(Vector3(0, HEIGHT + 0.1, 0), slab)
-	for z in [-17.6, -8.8, 0.0, 8.8, 17.6]:
-		for x in [-12, 0, 12]:
-			var bay := _group(self, Vector3(x, 0, z))
-			_piece(bay, Vector3(0, -0.1, 0), Vector3(12, 0.2, 8.8), 0x989588, TILE)
-			_piece(bay, Vector3(0, HEIGHT + 0.1, 0), Vector3(12, 0.2, 8.8), 0x909a98, PLASTER)
+	_solid(Vector3(0, -0.1, 13.5), Vector3(110, 0.2, 120))
+	_slab(0, -22, 36, 73.5, HEIGHT)
+	_partition(0, 73.62, 110, 0.24)
 	for side: int in [-1, 1]:
-		_partition(side * 18.12, 0, 0.24, 44)
+		_slab(side * 36.5, -46.5, 37, -22, 3.32)
+		_slab(side * 36.5, -22, 37, 73.5, HEIGHT)
+		_partition(side * 36.5, -46.62, 37, 0.24)
+		_partition(side * 55.12, 13.5, 0.24, 120)
 		_wing(side, AMBER if side < 0 else ICE)
-		_window(Vector3(side * 6, 1.77, 22), PI)
-		_rod(self, Vector3(side * 2.8, 4.36, -22), Vector3(side * 2.8, 4.36, 22), 0.09, BRASS)
-		for z in range(-16, 17, 4):
+		_rod(self, Vector3(side * 2.8, 4.36, -22), Vector3(side * 2.8, 4.36, 73.5), 0.09, BRASS)
+		for z in range(-20, 74, 4):
 			_piece(self, Vector3(side * 2.8, 4.57, z), Vector3(0.06, 0.46, 0.06), INK, STEEL)
-			_piece(self, Vector3(side * 0.34, 0.004, z), Vector3(0.84, 0.006, 0.083), 0x397d72, GLOW, Basis(Vector3.UP, -side * 0.6))
-		_rod(self, Vector3(side * 1.32, 3.4, 4), Vector3(side * 1.32, HEIGHT, 4), 0.02, INK)
-	_sign(Vector3(0, 3.26, 4), "↑   WYJŚCIE", EXIT)
-	_partition(0, 22.12, 36.48, 0.24)
-	_sign(Vector3(0, 2.35, 22), "DS  2   •   PARTER", AMBER, PI)
-	_board(Vector3(0, 1.41, 22), PI)
-	for z in [-15, -8, 0, 8, 17]:
-		_fluorescent(0, z, 0xc3ebff)
+			_rod(self, Vector3(side * 2.8, 4.36, z - 0.04), Vector3(side * 2.8, 4.36, z + 0.04), 0.107, TRIM)
+			if z < 17:
+				_piece(self, Vector3(side * 0.34, 0.004, z), Vector3(0.84, 0.006, 0.083), 0x397d72, PAINT, Basis(Vector3.UP, -side * 0.6))
+		_annex(side)
+	_reception()
+	_wards()
+	for z in [-15, -8, 0, 8, 16, 23, 35, 44, 58, 69]:
+		_fluorescent(0, z, 0xb5e7ff)
 	_common_room()
 	_laundry()
 	_entrance()
 	_courtyard()
+	_ruins()
 	preload("res://eclipse.gd").apply_to(self)
+	var world: WorldEnvironment = find_children("*", "WorldEnvironment", false, false)[0]
+	world.environment.ambient_light_energy = 0.17
+	world.environment.fog_light_color = Color("456477")
+	world.environment.fog_light_energy = 0.39
+
+func _slab(x: float, start: float, width: float, end: float, height: float) -> void:
+	_solid(Vector3(x, height + 0.1, (start + end) / 2), Vector3(width, 0.2, end - start))
+	var cols := ceili(width / 13)
+	var rows := ceili((end - start) / 10)
+	var size := Vector3(width / cols, 0.2, (end - start) / rows)
+	for row in rows:
+		for col in cols:
+			var bay := _group(self, Vector3(x + (col - (cols - 1) * 0.5) * size.x, 0, start + (row + 0.5) * size.z))
+			_piece(bay, Vector3.DOWN * 0.1, size, 0x8a9081, TILE)
+			_piece(bay, Vector3.UP * (height + 0.1), size, 0x889390, PLASTER)
 
 func _partition(x: float, z: float, width: float, depth: float, doorway := false) -> void:
-	if not doorway:
-		_wall(Vector3(x, 1.5, z), Vector3(width, 3, depth))
-	var size := Vector3(width, HEIGHT - 3, depth)
-	var top := _solid(Vector3(x, 3 + size.y * 0.5, z), size)
-	_piece(top, Vector3.ZERO, size, TRIM if doorway else 0xadb5ac, PLASTER)
+	var h := HEIGHT - 3 if doorway else HEIGHT
+	var size := Vector3(width, h, depth)
+	var wall := _solid(Vector3(x, HEIGHT - h / 2, z), size)
+	_piece(wall, Vector3.ZERO, size, 0x647677 if doorway else 0xb0b3a5, PLASTER)
+	if doorway:
+		return
+	var normal := Vector3.RIGHT if width < depth else Vector3.BACK
+	var span := Vector3(width, 0, depth)
+	_piece(wall, Vector3(0, -1.72, 0), span + normal * 0.012 + Vector3.UP * 1.36, 0x3e706c, PLASTER)
+	_piece(wall, Vector3(0, -1.04, 0), span + normal * 0.02 + Vector3.UP * 0.052, TRIM, STEEL)
+	_piece(wall, Vector3(0, -2.31, 0), span + normal * 0.045 + Vector3.UP * 0.18, INK, PAINT)
+	_piece(wall, Vector3(0, -1.54, 0), span + normal * 0.07 + Vector3.UP * 0.123, 0x614d39, WOOD)
 
 func _wing(side: int, tint: int) -> void:
 	var x := side * 6.0
-	var yaw := -side * PI / 2
 	var hall := "ŚWIETLICA" if side < 0 else "PRALNIA"
-	var wing := "SKRZYDŁO  A" if side < 0 else "SKRZYDŁO  B"
-	_sign(Vector3(x, 2.17, 14.12), wing, tint)
-	_sign(Vector3(x, 2.17, 1.88), wing, tint, PI)
-	_sign(Vector3(x, 2.17, -1.88), hall, tint)
+	_sign(Vector3(x, 2.17, 1.88), "POKOJE  217 – 220", tint, PI)
+	_sign(Vector3(x, 3.06, -1.88), hall, tint)
 	_sign(Vector3(x, 2.17, -14.12), hall, tint, PI)
 	_sign(Vector3(side * 11, 2.1, -22), "WYJŚCIE   →" if side < 0 else "←   WYJŚCIE", EXIT)
 	for z in [-16, -8, 0, 8, 16]:
-		_window(Vector3(side * 18, 1.77, z), yaw)
 		_fluorescent(side * 11, z, tint)
-	for z in [-14, -2, 2, 14]:
+	for z in [-14, -2, 2]:
 		_partition(x, z, 5.64, 0.24)
 	for z in [-8, 8]:
+		_partition(side * 18.12, z, 0.24, 12.24)
 		for end in [-1, 1]:
 			_partition(side * 15.75, z + end * 6, 4.5, 0.24)
 			_poster(Vector3(side * 15.75, 1.78, z + end * 6.12), 0.0 if end > 0 else PI, z > 0)
@@ -89,7 +150,7 @@ func _wing(side: int, tint: int) -> void:
 			for end: int in [-1, 1]:
 				_partition(wall_x, z + end * 5.14, 0.24, 1.48)
 				_partition(wall_x, z + end * 3, 0.24, 2.8, true)
-				var number := 218 + end + int(side > 0)
+				var number := (217 if end > 0 else 219) + int(side > 0)
 				var face := -side if edge == 3.3 else side
 				_sign(Vector3(wall_x + face * 0.12, 3.38, z + end * 3), str(number) if z > 0 else hall, tint, face * PI / 2, 2.64)
 	_partition(x, 8, 5.16, 0.24)
@@ -98,7 +159,8 @@ func _wing(side: int, tint: int) -> void:
 		_chair(x, z - 1.69)
 		_bed(side, z + 2.24)
 		_shelf(Vector3(x, 1.6, z - 2.88), 0)
-		_poster(Vector3(x, 1.68, z + 2.88), PI, z == 5)
+		if z == 5:
+			_poster(Vector3(x, 1.68, z + 2.88), PI, true)
 		_piece(self, Vector3(x, 0.014, z), Vector3(3.12, 0.012, 1.8), 0x713439 if side < 0 else 0x264763, FABRIC)
 		_rod(self, Vector3(x, HEIGHT, z), Vector3(x, 3, z), 0.016, INK)
 		_pendant(x, z)
@@ -115,7 +177,221 @@ func _fluorescent(x: float, z: float, tint: int) -> void:
 	for side in [-1, 1]:
 		_rod(lamp, Vector3(side * 0.86, 0, 0), Vector3(side * 0.86, 0.87, 0), 0.014, INK)
 		_rod(lamp, Vector3(-1.16, -0.08, side * 0.11), Vector3(1.16, -0.08, side * 0.11), 0.043, tint, GLOW)
-	_light(Vector3(x, 3.51, z), String.num_int64(tint, 16), 5.8, 8.4)
+	_light(Vector3(x, 3.51, z), String.num_int64(tint, 16), 5.2, 7.4, x == 0 and z == 16)
+
+func _reception() -> void:
+	_partition(0, 22.12, 14, 0.24)
+	_sign(Vector3(0, 2.43, 22), "DS  2   •   PARTER", AMBER, PI)
+	_board(Vector3(0, 1.41, 22), PI)
+	_sign(Vector3(0, 2.22, 22.24), "←   DYŻURKA   →", EXIT)
+	for side: int in [-1, 1]:
+		var x := side * 6.0
+		_glazing(x, 14, 5.64, side > 0)
+		_sign(Vector3(x - side * 0.74, 2.84, 14.12), "DYŻURKA" if side < 0 else "SALA CHORYCH", AMBER if side < 0 else 0xc98a60, 0, 3.14)
+		_piece(self, Vector3(side * 3.18, 1.58, 14.07), Vector3(0.28, 3.16, 0.42), TRIM, STEEL)
+		_piece(self, Vector3(side * 3.18, 0.71, 14.288), Vector3(0.22, 1.42, 0.024), INK, STEEL)
+		for i in 6:
+			_piece(self, Vector3(side * 3.18, 0.16 + 0.22 * i, 14.31), Vector3(0.23, 0.086, 0.012), BRASS, PAINT, Basis(Vector3.BACK, side * 0.45))
+		_piece(self, Vector3(side * 2.56, 2.52, 13.45), Vector3(1.26, 0.51, 0.14), INK, STEEL)
+		_piece(self, Vector3(side * 2.56, 2.52, 13.53), Vector3(1.04, 0.41, 0.028), AMBER if side < 0 else ICE, GLOW)
+		_label(self, Vector3(side * 2.56, 2.52, 13.56), "217" if side < 0 else "218", 0.375, INK)
+	_partition(0, 14, 6.36, 0.24, true)
+	_sign(Vector3(0, 3.4, 14.12), "↑   PODWÓRZE", EXIT, 0, 3.12)
+	_piece(self, Vector3(-5.65, 1.02, 14.31), Vector3(4.44, 0.085, 0.52), OAK, WOOD)
+	for size in [Vector3(0.55, 0.16, 0.05), Vector3(0.16, 0.55, 0.06)]:
+		_piece(self, Vector3(-7.3, 2.84, 14.16), size, 0xe85322, GLOW)
+	for i in 4:
+		var turn := Basis(Vector3.BACK, [-0.31, 0.11, 0.35, -0.065][i])
+		var plank := Vector3(5.27, 1.32 + i * 0.27, 14.17 + i * 0.06)
+		_piece(self, plank, Vector3(3.78, 0.205, 0.06), 0x865531 if i % 2 else 0x694939, WOOD, turn)
+		for end in [-1.72, 1.72]:
+			_piece(self, plank + turn * Vector3(end, 0.03, 0.035), Vector3.ONE * 0.036, INK, STEEL, turn)
+	for i in 5:
+		_piece(self, Vector3(-4.3, 1.072 + 0.018 * i, 14.35), Vector3(0.27, 0.018, 0.33), WALL if i % 2 else OAK, FABRIC, Basis(Vector3.UP, 0.28 * i))
+	_light(Vector3(-4.8, 2.35, 14.68), "ff9c4a", 3.6, 4.2)
+	_light(Vector3(4.1, 1.91, 14.68), "88bfe5", 2.8, 3.6)
+	_gurney(3.43, 15.18)
+	_board(Vector3(-3.165, 1.68, 7.94), PI / 2)
+	_poster(Vector3(3.165, 1.68, 7.94), -PI / 2, true)
+	for i in 15:
+		var paper := Vector3(_rng.randf_range(1.1, 3.2) * (-1 if i % 3 else 1), 0.002 + i * 0.0003, _rng.randf_range(14.7, 18.1))
+		var turn := Basis(Vector3.UP, _rng.randf_range(-1.5, 1.5))
+		_piece(self, paper, Vector3(0.21, 0.001, 0.296), 0xbeb9a3, PAINT, turn)
+		for line in 6:
+			_piece(self, paper + turn * Vector3(-0.02, 0.001, -0.104 + line * 0.023), Vector3(0.123, 0.0006, 0.008), 0x524e42, PAINT, turn)
+
+func _glazing(x: float, z: float, width: float, barred: bool) -> void:
+	var frame := _solid(Vector3(x, HEIGHT / 2, z), Vector3(width, HEIGHT, 0.24))
+	_piece(frame, Vector3(0, -1.9, 0), Vector3(width, 1, 0.24), GREEN, PLASTER)
+	_piece(frame, Vector3(0, 1.2, 0), Vector3(width, 2.4, 0.24), 0xadb3a6, PLASTER)
+	_piece(frame, Vector3(0, -0.7, 0), Vector3(width, 1.4, 0.06), 0x476879 if barred else 0xc79055, GLASS)
+	for y in [-1.4, -0.31, 0]:
+		_piece(frame, Vector3(0, y, 0), Vector3(width, 0.075, 0.31), 0x37423c, STEEL)
+	var count := ceili(width / (0.25 if barred else 1.25))
+	for i in count + 1:
+		_piece(frame, Vector3((i / float(count) - 0.5) * (width - 0.06), -0.7, 0), Vector3(0.052, 1.4, 0.24), INK, STEEL)
+
+func _gurney(x: float, z: float) -> void:
+	var bed := _solid(Vector3(x, 0.49, z), Vector3(2.16, 0.98, 0.88))
+	_piece(bed, Vector3(0, 0.121, 0), Vector3(2.14, 0.096, 0.86), 0x837e66, STEEL)
+	_piece(bed, Vector3(0, 0.235, 0), Vector3(2.04, 0.145, 0.835), 0xb9b59f, FABRIC)
+	_piece(bed, Vector3(0.71, 0.356, 0), Vector3(0.47, 0.177, 0.71), WALL, FABRIC, Basis(Vector3.UP, 0.14), SOFT)
+	_piece(bed, Vector3(-0.32, 0.33, 0), Vector3(1.29, 0.065, 0.895), 0x59726d, FABRIC)
+	_piece(bed, Vector3(-0.32, 0.179, 0.432), Vector3(1.29, 0.34, 0.04), 0x59726d, FABRIC)
+	for side in [-1, 1]:
+		var end: float = side * 1.045
+		_rod(bed, Vector3(end, 0.49, -0.395), Vector3(end, 0.49, 0.395), 0.033, WALL)
+		for edge in [-0.395, 0.395]:
+			_rod(bed, Vector3(end, 0.09, edge), Vector3(end, 0.49, edge), 0.03, WALL)
+			var wheel := Vector3(end * 0.82, -0.39, edge)
+			_rod(bed, wheel, wheel + Vector3.UP * 0.49, 0.035, TRIM)
+			_rod(bed, wheel - Vector3.BACK * 0.04, wheel + Vector3.BACK * 0.04, 0.098, INK)
+			_rod(bed, wheel - Vector3.BACK * 0.045, wheel + Vector3.BACK * 0.045, 0.045, WALL)
+		_rod(bed, Vector3(-0.85, -0.19, side * 0.395), Vector3(0.85, -0.19, side * 0.395), 0.029, IVORY)
+	_rod(bed, Vector3(0.87, 0.1, -0.4), Vector3(0.87, 1.61, -0.4), 0.017, IVORY)
+	_rod(bed, Vector3(0.64, 1.61, -0.4), Vector3(0.96, 1.61, -0.4), 0.017, IVORY)
+	_piece(bed, Vector3(0.7, 1.44, -0.4), Vector3(0.155, 0.334, 0.071), IVORY, PAINT)
+	_piece(bed, Vector3(0.7, 1.39, -0.4), Vector3(0.16, 0.169, 0.074), 0x6a2f21, PAINT)
+	_rod(bed, Vector3(0.7, 1.27, -0.4), Vector3(0.55, 0.14, -0.42), 0.007, IVORY, PAINT)
+
+func _annex(side: int) -> void:
+	var tint := AMBER if side < 0 else ICE
+	var title := "MIECZ CIĘŻKI" if side < 0 else "KARABIN PRECYZYJNY"
+	var direction := "←   " + title if side < 0 else title + "   →"
+	_sign(Vector3(side * 6, 2.18, -1.88), direction, tint, 0, 4.88)
+	_sign(Vector3(side * 1.48, 3.14, 5.9), "←   MIECZ" if side < 0 else "KARABIN   →", tint, 0, 2.92)
+	for x in [0.42, 2.5]:
+		_rod(self, Vector3(side * x, 3.45, 5.9), Vector3(side * x, HEIGHT, 5.9), 0.019, INK)
+	for x: int in [18, 32, 40]:
+		var gate := side * x
+		_partition(gate, 0, 0.32, 5.8, true)
+		for edge in [-1, 1]:
+			_partition(gate, edge * 2.44, 0.32, 1.08)
+		_sign(Vector3(gate - side * 0.16, 3.39, 0), title if x == 32 else ("A   /   OBSERWACJA" if side < 0 else "B   /   IZOLATKI"), tint, -side * PI / 2, 4.65)
+		_sign(Vector3(gate + side * 0.16, 3.39, 0), "↑   HOL GŁÓWNY", EXIT, side * PI / 2, 4.2)
+	for edge: int in [-1, 1]:
+		for offset: float in [33.78, 38.22]:
+			_glazing(side * offset, edge * 2.9, 1.56, true)
+		_partition(side * 36, edge * 2.9, 2.88, 0.24, true)
+		_sign(Vector3(side * 36, 3.39, edge * 2.78), "MAGAZYN   /   A" if side < 0 else "MAGAZYN   /   B", tint, PI if edge > 0 else 0, 3.45)
+		var locker := _solid(Vector3(side * (36 + 2.21 * edge), 1.04, edge * 2.47), Vector3(1.46, 2.08, 0.58))
+		_piece(locker, Vector3.ZERO, Vector3(1.46, 2.08, 0.58), 0x384437, STEEL)
+		for door in [-0.36, 0.36]:
+			_piece(locker, Vector3(door, 0, -edge * 0.3), Vector3(0.69, 1.96, 0.04), 0x66725e, STEEL)
+			_piece(locker, Vector3(door + 0.23, -0.02, -edge * 0.345), Vector3(0.042, 0.21, 0.056), INK, STEEL)
+			for slit in 5:
+				_piece(locker, Vector3(door, 0.59 + slit * 0.049, -edge * 0.324), Vector3(0.39, 0.021, 0.012), INK)
+	for x in [18, 26, 36, 45, 52]:
+		_fluorescent(side * x, 0, tint)
+	for z in [-17, -8, 9, 17, 26, 37, 46, 55, 66]:
+		_fluorescent(side * 36, z, 0xb2d9ed if z % 3 else 0xffc478)
+		_window(Vector3(side * 55, 1.77, z), -side * PI / 2)
+	for x in [23, 36, 48]:
+		var pos := Vector3(x * side, 3.25, -34.35)
+		_piece(self, pos, Vector3(2.44, 0.14, 0.42), TRIM, STEEL)
+		_piece(self, pos + Vector3.DOWN * 0.087, Vector3(2.26, 0.04, 0.31), 0xa2e9ff, GLOW)
+		_light(pos + Vector3.DOWN * 0.35, "a2e9ff", 5.1, 8.9)
+	_sign(Vector3(side * 18.55, 2.94, -34.35), "PODWÓRZE", EXIT, side * PI / 2, 3.34)
+	for z in [27, 45, 63]:
+		_partition(side * 17.5, z, 0.85, 0.85)
+		_fluorescent(side * 17.5, z - 7.9, tint)
+		_sign(Vector3(side * 17.5, 2.2, z + 0.43), "↑  HOL", EXIT, 0, 1.42)
+	_window(Vector3(side * 11, 1.77, 73.5), PI)
+	_board(Vector3(side * 3, 1.75, 73.5), PI)
+
+func _wards() -> void:
+	var beds := []
+	var cells := []
+	var study := []
+	var recovery := []
+	for side: int in [-1, 1]:
+		for x in [27, 45]:
+			for z in [-40.5, -28.3]:
+				recovery.append(Vector3(side * x, 0, z))
+			for z in [-9, 9, 27, 45, 63]:
+				var pos := Vector3(side * x, 0, z)
+				if z >= 27 and x == 45:
+					study.append(pos)
+				elif (side < 0) == (x == 27):
+					beds.append(pos)
+				else:
+					cells.append(pos)
+		for z in [31, 47, 63]:
+			study.append(Vector3(side * 9, 0, z))
+	_kit(beds, "OBSERWACJA", 6.1)
+	_kit(cells, "IZOLATKA", 6.1)
+	_kit(study, "CZYTELNIA", 6.1)
+	_kit(recovery, "REHABILITACJA", 4)
+
+func _kit(sites: Array, title: String, depth: float) -> void:
+	_batch = _group(self, Vector3.ZERO)
+	_copies[_batch] = sites
+	var first := get_child_count()
+	var isolation := title == "IZOLATKA"
+	var reading := title == "CZYTELNIA"
+	var low := depth == 4
+	for side: int in [-1, 1]:
+		_glazing(side * 3.63, -depth, 4.74, isolation)
+		_partition(side * 3.63, depth, 4.74, 0.24)
+		for edge in [-1, 1]:
+			_partition(side * 5.88, edge * (depth + 1.13) / 2, 0.24, depth - 1.37)
+		_partition(side * 5.88, 0, 0.24, 2.5, true)
+		if reading:
+			_desk(side * 3.53, -depth + 0.64, true)
+			_sofa(side * 3.53, depth - 0.83, -1)
+			_poster(Vector3(side * 3.53, 1.78, depth - 0.12), PI, side < 0)
+			_desk(side * 3.53, -1.73, true)
+		else:
+			_gurney(side * 3.63, depth - 1.2)
+			if not low:
+				_gurney(side * 3.63, -depth + 1.42)
+			_piece(self, Vector3(side * 3.63, 1.54, depth - 0.131), Vector3(1.27, 0.27, 0.055), TRIM, STEEL)
+			for outlet in [-0.42, 0, 0.42]:
+				var socket := Vector3(side * 3.63 + outlet, 1.54, depth - 0.16)
+				_rod(self, socket, socket + Vector3.FORWARD * 0.052, 0.071, IVORY)
+		if low:
+			_piece(self, Vector3(side * 3, 3.2, 0), Vector3(1.9, 0.24, 0.21), 0xc3e6ee, GLOW)
+			_light(Vector3(side * 3, 2.89, 0), "c3e6ee", 3.1, 5.5)
+		else:
+			_fluorescent(side * 3, 0, 0xffd69a if reading else 0xb2deef)
+	if isolation:
+		_partition(0, 0, 0.24, depth * 2 - 3.2)
+		_glazing(0, -depth, 2.52, true)
+		_partition(0, depth, 2.52, 0.24)
+	else:
+		for end in [-depth, depth]:
+			_partition(0, end, 2.52, 0.24, true)
+	if low:
+		_sign(Vector3(3.63, 2.78, -depth - 0.12), title, ICE, PI, 3.46)
+	else:
+		_sign(Vector3(0, 3.38, -depth - 0.12), title, AMBER if reading else ICE, PI, 3.46)
+	while get_child_count() > first:
+		get_child(first).reparent(_batch, false)
+	_batch = null
+
+func _ruins() -> void:
+	for i in range(-5, 6):
+		var tower := _group(self, Vector3(i * 11.5, 0, -63 - (i % 3) * 4.5), _rng.randf_range(-0.3, 0.3))
+		var floors := _rng.randi_range(3, 10)
+		var frame := 0x353c3e if i % 2 else 0x413b35
+		for row in floors:
+			var y := 3.36 * row
+			var bays := 4 if row < floors - 2 else floors - row + 1
+			var center := (bays - 4) * 1.28
+			_piece(tower, Vector3(center, y + 0.12, 0), Vector3(2.56 * bays + 0.4, 0.32, 8), frame, PLASTER)
+			for col in bays + 1:
+				var x := (col - 2) * 2.56
+				var broken := row == floors - 1 or (col == bays and bays < 4)
+				var h := _rng.randf_range(0.65, 2.91) if broken else 3.36
+				for z in [-3.6, 3.6]:
+					_piece(tower, Vector3(x, y + h / 2, z), Vector3(0.42, h, 0.5), frame, PLASTER)
+					if broken:
+						_piece(tower, Vector3(x, y + h + 0.36, z), Vector3(0.085, 0.92, 0.08), INK, STEEL, Basis(Vector3.BACK, _rng.randf_range(-0.32, 0.32)))
+				if col < bays and _rng.randf() < 0.74:
+					_piece(tower, Vector3(x + 1.28, y + 0.62, 3.6), Vector3(2.2, 0.92, 0.43), frame, PLASTER)
+					if row < floors - 2 and _rng.randf() < 0.24:
+						_piece(tower, Vector3(x + 1.28, y + 1.62, -3.4), Vector3(2.23, 2.86, 0.2), 0x963c1b, GLOW)
+		_piece(tower, Vector3(1.96, (floors - 1.56) * 3.36, 0), Vector3(5.74, 0.39, 7.7), frame, PLASTER, Basis(Vector3.BACK, -0.55))
 
 func _sofa(x: float, z: float, face: int) -> void:
 	var base := _solid(Vector3(x, 0.26, z), Vector3(3, 0.52, 1.04))
@@ -256,6 +532,20 @@ func break_panel(panel: StaticBody3D) -> void:
 	remove_child(panel)
 
 func advance(delta: float) -> void:
+	if not _torch:
+		var camera := get_viewport().get_camera_3d()
+		if camera:
+			_torch = SpotLight3D.new()
+			_torch.position = Vector3(0.16, -0.11, -0.29)
+			_torch.light_color = Color("fff3d4")
+			_torch.light_energy = 2.6
+			_torch.spot_angle = 24
+			_torch.spot_angle_attenuation = 1.7
+			_torch.spot_range = 23
+			_torch.spot_attenuation = 0.65
+			_torch.shadow_enabled = true
+			_torch.shadow_normal_bias = 0.025
+			camera.add_child(_torch)
 	if rune.visible:
 		_phase += delta
 		_glyph.position.y = 1.2 + sin(_phase * 3) * 0.09
@@ -277,7 +567,7 @@ func advance(delta: float) -> void:
 			stone.velocity.y *= -0.32
 
 func _courtyard() -> void:
-	var ground := _solid(Vector3(0, -0.1, -34.25), Vector3(36, 0.2, 24.5))
+	var ground := _group(self, Vector3(0, -0.1, -34.25))
 	_piece(ground, Vector3(0, -0.01, 0), Vector3(36, 0.2, 24.5), 0x292d32, PLASTER)
 	_piece(ground, Vector3.ZERO, Vector3(4, 0.2, 24.5), 0xa39c89, TILE)
 	for side: int in [-1, 1]:
@@ -288,7 +578,12 @@ func _courtyard() -> void:
 				_piece(ground, pos, Vector3(1.985, 0.2, 1.21), tone, PLASTER)
 		for z in range(-24, -42, -4):
 			_piece(ground, Vector3(side * 0.34, 0.105, z + 34.25), Vector3(0.84, 0.006, 0.083), 0x397d72, GLOW, Basis(Vector3.UP, -side * 0.6))
-		_solid(Vector3(side * 18.5, 9, -34.25), Vector3(1, 18, 24.5))
+		for span in [Vector2(-46.5, -35.65), Vector2(-33.05, -22)]:
+			var size := Vector3(0.55, 3.4, span.y - span.x)
+			var body := _solid(Vector3(side * 18.275, 1.7, (span.x + span.y) / 2), size)
+			_piece(body, Vector3(side * 0.235, 0, 0), Vector3(0.08, size.y, size.z), WALL, PLASTER)
+		_solid(Vector3(side * 18.275, 3.15, -34.35), Vector3(0.55, 0.5, 2.6))
+		_solid(Vector3(side * 18.275, 10.7, -34.25), Vector3(0.55, 14.6, 24.5))
 		_residence(side)
 		_planter(side * 10.5)
 	_residence(0)
@@ -303,10 +598,12 @@ func _residence(side: int) -> void:
 	var floors := 5 if side < 0 else 6 if side > 0 else 3
 	var accent := 0xb26041 if side < 0 else 0x437379 if side > 0 else 0xb68b53
 	var roof := floors * STOREY
-	_piece(block, Vector3(0, roof / 2, -5.46), Vector3(width, roof, 10), WALL, PLASTER)
+	var base := STOREY if side else 0.0
+	_piece(block, Vector3(0, (roof + base) / 2, -5.46), Vector3(width, roof - base, 10), WALL, PLASTER)
 	for level in floors:
 		var y := level * STOREY
-		_piece(block, Vector3(0, y + 0.08, -0.2), Vector3(width, 0.16, 0.63), TRIM, PLASTER)
+		if not side or level > 0:
+			_piece(block, Vector3(0, y + 0.08, -0.2), Vector3(width, 0.16, 0.63), TRIM, PLASTER)
 		for bay in bays:
 			var x := (bay - (bays - 1) * 0.5) * pitch
 			var door := side != 0 and bay == 2 and level == 0
@@ -315,15 +612,17 @@ func _residence(side: int) -> void:
 			var sill := 0.0 if door else 0.7
 			var foot := Vector3(x, y + sill, 0)
 			for edge in [-1, 1]:
-				_piece(block, Vector3(x + edge * (pitch + 2.6) / 4, y + 1.78, -0.23), Vector3((pitch - 2.6) / 2, 3.24, 0.46), color, PLASTER)
+				var bottom := 0.0 if side and level == 0 else 0.16
+				_piece(block, Vector3(x + edge * (pitch + 2.6) / 4, y + (STOREY + bottom) / 2, -0.23), Vector3((pitch - 2.6) / 2, STOREY - bottom, 0.46), color, PLASTER)
 			if not door:
-				_piece(block, Vector3(x, y + 0.43, -0.23), Vector3(2.6, 0.54, 0.46), color, PLASTER)
+				var bottom := 0.0 if side and level == 0 else 0.16
+				_piece(block, Vector3(x, y + (0.7 + bottom) / 2, -0.23), Vector3(2.6, 0.7 - bottom, 0.46), color, PLASTER)
 			_piece(block, Vector3(x, y + 3.15, -0.23), Vector3(2.6, 0.5, 0.46), color, PLASTER)
 			if breach:
 				windows.append(block.transform * (foot + Vector3.BACK * 0.5))
 				_open_window(block, foot)
-			else:
-				_flat(block, foot, door)
+			elif not door:
+				_flat(block, foot, false)
 			if door:
 				_sign(block.transform * Vector3(x, 3.14, 0), "DS  1   •   BRYZA" if side < 0 else "DS  3   •   FALA", AMBER if side < 0 else ICE, block.rotation.y)
 				_light(block.transform * Vector3(x, 2.7, 1.5), "ffce8f" if side < 0 else "92ceff", 5.1, 7.2)
