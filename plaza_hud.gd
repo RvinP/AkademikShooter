@@ -4,7 +4,11 @@ const THREATS := ["Pęka posadzka", "Fala uderzeniowa", "Ognisty deszcz"]
 const DIAL := Vector2(436,582)
 
 func _play() -> void:
-	tape.set_shader_parameter("shock",game.hurt/0.65)
+	var tracking_only := -0.42*smoothstep(0.82,1.0,game.surge)
+	var swell := smoothstep(0.15,1.0,maxf(game.warning,game.surge))
+	var silver: float = swell*(0.30+0.03*game.peal)
+	tape.set_shader_parameter("shock",game.hurt/0.65 if game.hurt > 0 else tracking_only)
+	tape.set_shader_parameter("trance",lerpf(silver,0.64,smoothstep(0,0.75,game.flood)))
 	if game.peal == 7 and game.until_impact <= 0:
 		return
 	_panel(Rect2(26,24,302,78))
