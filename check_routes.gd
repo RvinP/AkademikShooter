@@ -18,8 +18,31 @@ func _run() -> void:
 	_passage()
 	_furniture()
 	_visibility()
+	_ward_loops()
 	print("CHECK_ROUTES: failed=", failures)
 	quit(int(failures != 0))
+
+func _ward_loops() -> void:
+	var dorm := preload("res://night_dorm.gd").new()
+	root.add_child(dorm)
+	var routes := Routes.new(dorm, dorm.BOUNDS)
+	var start := Vector3(0, 0, 19)
+	routes.chase(start)
+	var cells := routes.distance.size() - routes.distance.count(-1)
+	_expect(cells * Routes.CELL * Routes.CELL > 8500, "Dostępna powierzchnia obu skrzydeł, bez ścian i wyposażenia")
+	for side: int in [-1, 1]:
+		var north := Vector3(side * 54, 0, -45)
+		var south := Vector3(side * 54, 0, 72)
+		routes.chase(north)
+		var steps := routes.distance[routes.cell(south)]
+		_expect(steps > 150 and routes.distance[routes.cell(start)] > 0, "Pełna trasa z krańca skrzydła %d" % side)
+		routes.chase(south)
+		_expect(routes.distance[routes.cell(north)] == steps, "Powrót z drugiego krańca %d" % side)
+		var yard := Vector3(side * 15, 1, -34.35)
+		var wing := Vector3(side * 37, 1, -34.35)
+		_expect(routes.clear(yard, wing), "Bezpośredni skrót między dziedzińcem i skrzydłem %d" % side)
+		print("CHECK_ROUTES: side=%d | span=%.2f m | area=%.2f m²" % [side, steps * Routes.CELL, cells * Routes.CELL * Routes.CELL])
+	dorm.free()
 
 func _box(yard: Node3D, center: Vector3, size: Vector3) -> AABB:
 	var collision := CollisionShape3D.new()
