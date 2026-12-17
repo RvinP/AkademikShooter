@@ -1,144 +1,184 @@
 extends Node
 
-const RATE = 22050
+const Samples = preload("res://sound_samples.gd")
+const RATE = Samples.RATE
+const COMMON := ["flash", "slide", "load", "step", "crack", "door", "key", "hurt", "win", "loss", "near"]
+const SIEGE_DB := {
+	"rifle": -4.0, "marksman": -2.0, "blade": -7.0, "heavy": -5.0, "impact": -9.0,
+	"reload": -8.0, "empty": -8.0, "tile": -12.0, "gravel": -12.0,
+	"roar": -4.0, "stomp": -3.0, "spit": -7.0, "toll": -6.0, "snare": -7.0,
+	"wind": -15.0, "vent": -15.0
+}
 static var _bank: Dictionary[String, AudioStreamWAV] = {}
 static var _pitch_state: int
 var _players: Dictionary[String, AudioStreamPlayer] = {}
-var _rng = RandomNumberGenerator.new()
+var _rng := RandomNumberGenerator.new()
+var _audible := DisplayServer.get_name() != "headless"
+var _bus := &""
+var _siege := false
+var _dorm: bool
+var _outside: bool
+var _wind: float
+var _voice: AudioStreamPlayer3D
+var _scuff: AudioStreamPlayer3D
+var _pipe: AudioStreamPlayer3D
+var _speaker
+var _strides := PackedInt32Array()
+var _scan_in := 0.0
+var _groan_in := 0.47
+var _scuff_in := 0.0
+var _pipe_in := 3.8
 
 func _ready() -> void:
 	_rng.seed = 1987
 	if _bank.is_empty():
-		for cue in ["flash", "slide", "load", "step", "crack", "door", "key", "hurt", "win", "loss", "near"]:
-			_bank[cue] = _synthesize(cue)
+		var samples := Samples.new(_rng)
+		for cue in COMMON:
+			_bank[cue] = samples.synthesize(cue)
 		_pitch_state = _rng.state
 	else:
 		_rng.state = _pitch_state
-	for cue in _bank:
-		var player = AudioStreamPlayer.new()
-		player.stream = _bank[cue]
-		player.max_polyphony = 4
-		add_child(player)
-		_players[cue] = player
+	for cue in COMMON:
+		_player(cue, 4)
+
+func _player(cue: String, voices: int) -> void:
+	var player := AudioStreamPlayer.new()
+	player.stream = _bank[cue]
+	player.max_polyphony = voices
+	add_child(player)
+	_players[cue] = player
+
+func _emitter(reach: float, level: float) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.bus = _bus
+	player.max_distance = reach
+	player.unit_size = 3.8
+	player.volume_db = level
+	player.max_db = level
+	player.attenuation_filter_cutoff_hz = 6800
+	add_child(player)
+	return player
+
+func start_siege(indoors: bool) -> void:
+	if not _audible:
+		return
+	_siege = true
+	_dorm = indoors
+	_outside = not indoors
+	_wind = float(_outside)
+	if not _bank.has("vent"):
+		var samples := Samples.new(_rng)
+		for cue in SIEGE_DB:
+			_bank[cue] = samples.synthesize(cue)
+		for cue in ["scuff", "pipe", "groan", "grunt"]:
+			_bank[cue] = samples.synthesize(cue)
+		_rng.state = _pitch_state
+	_bus = StringName("Siege %d" % get_instance_id())
+	var index := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(index, _bus)
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.5
+	AudioServer.add_bus_effect(index, limiter)
+	for cue in SIEGE_DB:
+		_player(cue, 4 if cue == "rifle" else 2)
+	for cue in _players:
+		_players[cue].bus = _bus
+		_players[cue].volume_db = SIEGE_DB.get(cue, -5.0)
+	_voice = _emitter(18, -6)
+	_scuff = _emitter(10, -13)
+	_pipe = _emitter(24, -10)
+	_mix_air()
+	_players.wind.play()
+	if _dorm:
+		_players.vent.play()
+
+func _exit_tree() -> void:
+	if not _bus.is_empty():
+		AudioServer.remove_bus(AudioServer.get_bus_index(_bus))
 
 func play(cue: String) -> void:
-	if DisplayServer.get_name() == "headless":
+	if not _audible:
 		return
-	var player = _players[cue]
-	if cue in ["step", "crack", "hurt", "near"]:
+	if _siege:
+		match cue:
+			"win", "loss":
+				_siege = false
+				for emitter in get_children():
+					emitter.stop()
+			"step":
+				cue = "gravel" if _outside else "tile"
+			"crack":
+				cue = "impact"
+	var player := _players[cue]
+	if cue in ["step", "crack", "hurt", "near", "tile", "gravel", "impact", "blade", "heavy", "stomp"]:
 		player.pitch_scale = _rng.randf_range(0.9, 1.1)
+	elif cue == "rifle" or cue == "marksman":
+		player.pitch_scale = _rng.randf_range(0.965, 1.035)
 	player.play()
 
-func _tone(samples: PackedFloat32Array, delay: float, length: float, gain: float, start_hz: float, end_hz: float, attack: float = 0.002) -> void:
-	var offset = roundi(delay * RATE)
-	var count = roundi(length * RATE)
-	var phase = 0.0
-	var rise = 1.0 / (attack * RATE)
-	for i in count:
-		var tail = 1.0 - float(i) / count
-		phase += TAU / RATE * lerpf(end_hz, start_hz, tail * tail)
-		samples[offset + i] += gain * sin(phase) * minf(i * rise, 1.0) * tail * tail
+func _mix_air() -> void:
+	_players.wind.volume_linear = db_to_linear(SIEGE_DB.wind) * (0.12 + 0.88 * _wind)
+	_players.vent.volume_linear = db_to_linear(SIEGE_DB.vent) * (1.0 - 0.99 * _wind)
 
-func _noise(samples: PackedFloat32Array, delay: float, length: float, gain: float, low_hz: float, high_hz: float, attack: float = 0.002, flutter: float = 0.0) -> void:
-	var offset = roundi(delay * RATE)
-	var count = roundi(length * RATE)
-	var low = 1.0 - exp(-TAU * low_hz / RATE)
-	var high = 1.0 - exp(-TAU * high_hz / RATE)
-	var slow = 0.0
-	var fast = 0.0
-	var rise = 1.0 / (attack * RATE)
-	for i in count:
-		var white = _rng.randf_range(-1.0, 1.0)
-		slow += low * (white - slow)
-		fast += high * (white - fast)
-		var tail = 1.0 - float(i) / count
-		var level = gain * minf(i * rise, 1.0) * tail * tail
-		if flutter > 0.0:
-			level *= 1.0 + 0.42 * sin(i * TAU / RATE * flutter * (1.0 + 0.15 * tail))
-		samples[offset + i] += (fast - slow) * level
+func advance_siege(delta: float, listener: Vector3, zombies: Array) -> void:
+	if not _siege:
+		return
+	if _dorm:
+		_outside = listener.z < -22 and absf(listener.x) < 18
+		if _wind != float(_outside):
+			_wind = move_toward(_wind, float(_outside), delta * 1.7)
+			_mix_air()
+		if not _outside:
+			_pipe_in -= delta
+			if _pipe_in <= 0:
+				_pipe_in = _rng.randf_range(8, 19)
+				var side := 1 if _rng.randi() % 2 else -1
+				_emit(_pipe, "pipe", listener + Vector3(side * 3.8, 4.1, _rng.randf_range(-6, 6)))
+	if _speaker:
+		if _speaker.dead or not _voice.playing:
+			_voice.stop()
+			_speaker = null
+		else:
+			_voice.position = _speaker.position + Vector3.UP * 1.51
+	_groan_in -= delta
+	_scuff_in -= delta
+	_scan_in -= delta
+	if _scan_in > 0:
+		return
+	_scan_in = 0.1
+	if _strides.size() != zombies.size():
+		_strides.resize(zombies.size())
+	var nearest
+	var foot
+	var voice_range := _voice.max_distance * _voice.max_distance
+	var foot_range := _scuff.max_distance * _scuff.max_distance
+	for i in zombies.size():
+		var zombie = zombies[i]
+		if zombie.dead or zombie.arrival:
+			continue
+		var distance := listener.distance_squared_to(zombie.position)
+		if _groan_in <= 0 and distance < voice_range:
+			nearest = zombie
+			voice_range = distance
+		var step := 1 + floori(zombie.stride / PI)
+		if _strides[i] == step:
+			continue
+		if _strides[i] != 0 and _scuff_in <= 0 and distance < foot_range:
+			foot = zombie
+			foot_range = distance
+		_strides[i] = step
+	if nearest:
+		_speaker = nearest
+		var grunt := voice_range < 16 and _rng.randf() < 0.65
+		_emit(_voice, "grunt" if grunt else "groan", nearest.position + Vector3.UP * 1.51)
+		_groan_in = _rng.randf_range(1.0 if grunt else 2.0, 3.3)
+	if foot:
+		_emit(_scuff, "scuff", foot.position)
+		_scuff_in = _rng.randf_range(0.19, 0.33)
 
-func _synthesize(cue: String) -> AudioStreamWAV:
-	var data = PackedFloat32Array()
-	match cue:
-		"flash":
-			data.resize(RATE / 2)
-			_noise(data, 0, 0.085, 0.86, 900, 9200)
-			_tone(data, 0, 0.09, 0.35, 930, 130)
-			_noise(data, 0.048, 0.078, 0.63, 180, 4700)
-			_tone(data, 0.049, 0.083, 0.24, 570, 270)
-			_tone(data, 0.07, 0.42, 0.084, 1210, 4700, 0.045)
-		"slide":
-			data.resize(RATE / 2)
-			for i in 4:
-				_noise(data, i * 0.024, 0.046, 0.48, 350, 5200)
-			_tone(data, 0, 0.14, 0.21, 340, 620)
-			_tone(data, 0.093, 0.18, 0.38, 250, 85)
-			_tone(data, 0.1, 0.39, 0.17, 1030, 997)
-		"load":
-			data.resize(RATE)
-			_noise(data, 0, 0.13, 0.58, 510, 6400)
-			_tone(data, 0, 0.1, 0.27, 530, 210)
-			_noise(data, 0.16, 0.54, 0.49, 360, 2700, 0.12, 38)
-			_tone(data, 0.14, 0.49, 0.13, 320, 910, 0.09)
-			_noise(data, 0.59, 0.135, 0.7, 650, 5800)
-			_tone(data, 0.59, 0.19, 0.4, 290, 90)
-			_tone(data, 0.7, 0.19, 0.1, 1510, 1510)
-		"step":
-			data.resize(RATE / 3)
-			_tone(data, 0, 0.15, 0.17, 113, 48, 0.009)
-			_noise(data, 0, 0.18, 0.82, 45, 490, 0.008)
-			_noise(data, 0.062, 0.21, 0.17, 470, 2400, 0.017)
-		"crack":
-			data.resize(RATE / 2)
-			_noise(data, 0, 0.14, 0.73, 240, 6800)
-			_tone(data, 0, 0.11, 0.23, 370, 77)
-			for i in 6:
-				var hz = _rng.randf_range(1700, 4800)
-				_tone(data, 0.008 * i * i, 0.27, 0.13, hz, hz * 0.98)
-		"door":
-			data.resize(RATE)
-			_noise(data, 0, 0.17, 0.7, 70, 1800)
-			_tone(data, 0, 0.19, 0.33, 176, 67)
-			_tone(data, 0.09, 0.8, 0.28, 410, 179, 0.12)
-			_tone(data, 0.09, 0.84, 0.14, 815, 350, 0.08)
-			_noise(data, 0.1, 0.81, 0.75, 120, 1150, 0.1, 23)
-		"key":
-			data.resize(RATE)
-			_noise(data, 0, 0.095, 0.26, 1700, 7700)
-			_tone(data, 0, 0.42, 0.2, 1319, 1319)
-			_tone(data, 0.085, 0.72, 0.21, 1976, 1976)
-			_tone(data, 0.087, 0.37, 0.055, 4960, 4960)
-		"hurt":
-			data.resize(RATE / 2)
-			_noise(data, 0, 0.19, 0.9, 40, 1200)
-			_tone(data, 0, 0.25, 0.49, 154, 43)
-			_noise(data, 0.035, 0.44, 0.59, 410, 2100, 0.028, 89)
-			_tone(data, 0.039, 0.33, 0.19, 214, 110, 0.032)
-		"win":
-			data.resize(2 * RATE)
-			var at = 0.0
-			for hz in [392, 493.88, 587.33, 880, 783.99]:
-				_tone(data, at, 1.1, 0.18, hz, hz, 0.012)
-				_tone(data, at, 0.72, 0.09, hz * 0.5, hz * 0.5, 0.02)
-				at += 0.158
-		"loss":
-			data.resize(2 * RATE)
-			_tone(data, 0, 1.87, 0.41, 154, 35, 0.06)
-			_tone(data, 0, 1.94, 0.24, 231, 49, 0.11)
-			_noise(data, 0, 1.9, 0.74, 80, 890, 0.14, 7)
-		"near":
-			data.resize(2 * RATE)
-			_noise(data, 0, 0.76, 0.65, 490, 3300, 0.23, 31)
-			_noise(data, 0.53, 1.35, 1.22, 130, 980, 0.19, 49)
-			_noise(data, 0.6, 1.06, 0.42, 1500, 4600, 0.09, 52)
-			_tone(data, 0.52, 1.14, 0.17, 104, 51, 0.21)
-	assert(not data.is_empty())
-	var bytes = PackedByteArray()
-	bytes.resize(data.size() * 2)
-	for i in data.size():
-		bytes.encode_s16(2 * i, roundi(clampf(data[i], -1, 1) * 32767))
-	var stream = AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.data = bytes
-	return stream
+func _emit(player: AudioStreamPlayer3D, cue: String, position: Vector3) -> void:
+	player.stream = _bank[cue]
+	player.position = position
+	player.pitch_scale = _rng.randf_range(0.84, 1.13)
+	player.play()
