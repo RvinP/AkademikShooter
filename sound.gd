@@ -7,7 +7,7 @@ const SIEGE_DB := {
 	"rifle": -4.0, "marksman": -2.0, "blade": -7.0, "heavy": -5.0, "impact": -9.0,
 	"reload": -8.0, "empty": -8.0, "tile": -12.0, "gravel": -12.0,
 	"roar": -4.0, "stomp": -3.0, "spit": -7.0, "toll": -6.0, "snare": -7.0,
-	"wind": -15.0, "vent": -15.0
+	"wind": -18.0, "vent": -18.0
 }
 static var _bank: Dictionary[String, AudioStreamWAV] = {}
 static var _pitch_state: int
@@ -22,6 +22,8 @@ var _wind: float
 var _voice: AudioStreamPlayer3D
 var _scuff: AudioStreamPlayer3D
 var _pipe: AudioStreamPlayer3D
+var _distant: AudioStreamPlayer
+var _distant_in := 1.6
 var _speaker
 var _strides := PackedInt32Array()
 var _scan_in := 0.0
@@ -30,6 +32,7 @@ var _scuff_in := 0.0
 var _pipe_in := 3.8
 
 func _ready() -> void:
+	set_process(false)
 	_rng.seed = 1987
 	if _bank.is_empty():
 		var samples := Samples.new(_rng)
@@ -59,19 +62,22 @@ func _emitter(reach: float, level: float) -> AudioStreamPlayer3D:
 	add_child(player)
 	return player
 
-func start_siege(indoors: bool) -> void:
+func start_siege(indoors: bool, shipyard := false) -> void:
 	if not _audible:
 		return
 	_siege = true
 	_dorm = indoors
 	_outside = not indoors
 	_wind = float(_outside)
-	if not _bank.has("vent"):
+	var distant := "ward" if indoors else ("hull" if shipyard else "belfry")
+	if not _bank.has(distant):
 		var samples := Samples.new(_rng)
-		for cue in SIEGE_DB:
-			_bank[cue] = samples.synthesize(cue)
-		for cue in ["scuff", "pipe", "groan", "grunt"]:
-			_bank[cue] = samples.synthesize(cue)
+		if not _bank.has("vent"):
+			for cue in SIEGE_DB:
+				_bank[cue] = samples.synthesize(cue)
+			for cue in ["scuff", "pipe", "groan", "grunt"]:
+				_bank[cue] = samples.synthesize(cue)
+		_bank[distant] = samples.synthesize(distant)
 		_rng.state = _pitch_state
 	_bus = StringName("Siege %d" % get_instance_id())
 	var index := AudioServer.bus_count
@@ -82,9 +88,16 @@ func start_siege(indoors: bool) -> void:
 	AudioServer.add_bus_effect(index, limiter)
 	for cue in SIEGE_DB:
 		_player(cue, 4 if cue == "rifle" else 2)
+	_player(distant, 1)
 	for cue in _players:
 		_players[cue].bus = _bus
 		_players[cue].volume_db = SIEGE_DB.get(cue, -5.0)
+	_distant = _players[distant]
+	_distant.volume_db = -21
+	_players.key.pitch_scale = 0.62
+	_players.win.pitch_scale = 0.72
+	if shipyard:
+		_players.wind.pitch_scale = 0.78
 	_voice = _emitter(18, -6)
 	_scuff = _emitter(10, -13)
 	_pipe = _emitter(24, -10)
@@ -92,6 +105,16 @@ func start_siege(indoors: bool) -> void:
 	_players.wind.play()
 	if _dorm:
 		_players.vent.play()
+	set_process(true)
+
+func _process(delta: float) -> void:
+	if _players.wind.stream_paused:
+		return
+	_distant_in -= delta
+	if _distant_in <= 0:
+		_distant.pitch_scale = _rng.randf_range(0.82, 1.04)
+		_distant.play()
+		_distant_in = _distant.stream.get_length() / _distant.pitch_scale + _rng.randf_range(4, 13)
 
 func _exit_tree() -> void:
 	if not _bus.is_empty():
@@ -104,6 +127,7 @@ func play(cue: String) -> void:
 		match cue:
 			"win", "loss":
 				_siege = false
+				set_process(false)
 				for emitter in get_children():
 					emitter.stop()
 			"step":

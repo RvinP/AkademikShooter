@@ -130,6 +130,30 @@ func _siege(cue: String) -> AudioStreamWAV:
 	match cue:
 		"vent", "wind":
 			return _air(cue == "wind")
+		"ward":
+			data.resize(4 * RATE)
+			_noise(data, 0, 3.8, 1.6, 90, 490, 0.68, 6)
+			_tone(data, 0, 3.7, 0.38, 178, 94, 0.83)
+			_tone(data, 0.19, 3.43, 0.16, 337, 185, 0.94)
+			_tone(data, 0.39, 3.6, 0.09, 456, 271, 1.1)
+			_noise(data, 1.48, 2.4, 0.42, 320, 1270, 0.5, 13)
+		"belfry":
+			data.resize(5 * RATE)
+			_noise(data, 0, 1.2, 0.47, 60, 390, 0.15)
+			_tone(data, 0, 5, 0.43, 77, 77, 0.28)
+			_tone(data, 0, 4.8, 0.31, 154, 154, 0.14)
+			_tone(data, 0.04, 4.2, 0.18, 155.3, 155.3, 0.22)
+			_tone(data, 0, 3.7, 0.19, 184, 184, 0.12)
+			_tone(data, 0, 2.4, 0.14, 313, 313, 0.09)
+			_tone(data, 0.56, 4.4, 0.15, 77, 77, 0.48)
+		"hull":
+			data.resize(5 * RATE)
+			_tone(data, 0, 5, 0.63, 54, 41, 0.72)
+			_tone(data, 0, 4.8, 0.37, 109, 81, 0.64)
+			_noise(data, 0.15, 4.7, 2.6, 38, 230, 0.81, 8)
+			_tone(data, 0.61, 4.3, 0.2, 238, 151, 0.78)
+			_tone(data, 0.78, 3.2, 0.09, 437, 382, 0.64)
+			_noise(data, 1.51, 2.8, 0.64, 190, 1300, 0.34, 28)
 		"rifle", "marksman":
 			_report(data, cue == "marksman")
 		"blade", "heavy":
@@ -142,12 +166,17 @@ func _siege(cue: String) -> AudioStreamWAV:
 			_tone(data, arc * 0.23, arc, 0.16, 580, 95, arc * 0.19)
 			_tone(data, arc * 0.35, 0.73, 0.1, ring * 1.03, ring, 0.025)
 			_tone(data, arc * 0.35, 0.39, 0.07, ring * 2.26, ring * 2.21, 0.02)
+			if heavy:
+				_tone(data, 0.09, 0.51, 0.32, 127, 43, 0.054)
+				_noise(data, 0.11, 0.64, 1.8, 44, 380, 0.08)
 		"impact":
 			data.resize(RATE / 2)
 			_noise(data, 0, 0.058, 0.87, 510, 6900)
-			_noise(data, 0.009, 0.21, 2.1, 100, 1450, 0.009, 42)
-			_tone(data, 0.004, 0.17, 0.52, 205, 51)
-			_tone(data, 0.014, 0.43, 0.13, 2340, 2320)
+			_noise(data, 0.009, 0.24, 1.8, 90, 1070, 0.009, 42)
+			_tone(data, 0.004, 0.26, 0.69, 173, 46)
+			_tone(data, 0.017, 0.41, 0.37, 87, 38, 0.007)
+			_noise(data, 0.041, 0.45, 1.37, 57, 310, 0.016)
+			_tone(data, 0.014, 0.29, 0.083, 1340, 1300)
 			_noise(data, 0.08, 0.27, 0.25, 790, 3200, 0.022, 61)
 		"reload", "empty":
 			data.resize(roundi(1.25 * RATE) if cue == "reload" else RATE / 5)
@@ -218,7 +247,9 @@ func _siege(cue: String) -> AudioStreamWAV:
 		"stomp":
 			data.resize(2 * RATE)
 			_noise(data, 0, 0.31, 1.2, 130, 3160)
-			_tone(data, 0.008, 0.89, 0.79, 91, 33, 0.009)
+			_tone(data, 0.008, 0.89, 0.93, 91, 33, 0.009)
+			_tone(data, 0.085, 1.37, 0.53, 65, 36, 0.04)
+			_noise(data, 0.14, 0.61, 1.35, 71, 530, 0.024)
 			_noise(data, 0.025, 1.74, 3.8, 36, 327, 0.064, 14)
 			for at: float in [0.17, 0.25, 0.38, 0.65]:
 				_noise(data, at, 0.19, 0.34 - at * 0.4, 360, 4700)
@@ -238,7 +269,8 @@ func _report(data: PackedFloat32Array, precision: bool) -> void:
 	data.resize(roundi(RATE * decay))
 	_noise(data, 0, 0.024, 1.6, 750, 9700, 0.0002)
 	_noise(data, 0.001, 0.097, 2.3, 170, 3210, 0.0007)
-	_tone(data, 0.002, decay * 0.23, 0.91, 126 if precision else 168, 46, 0.0009)
+	_tone(data, 0.002, decay * 0.29, 1.02, 118 if precision else 152, 46, 0.0009)
+	_tone(data, 0.019, decay * 0.51, 0.43, 83, 39, 0.012)
 	_noise(data, 0.003, decay * 0.37, 3.4, 54, 620)
 	_noise(data, 0.026, decay * 0.94, 1.21, 71, 1060, 0.014)
 	_latch(data, 0.34 if precision else 0.061, 0.45)
@@ -292,14 +324,18 @@ func _air(wind: bool) -> AudioStreamWAV:
 	for i in data.size():
 		var t := TAU * i / rate
 		var noise := _rng.randf_range(-1, 1)
-		rumble += 0.094 * (noise - rumble)
-		hiss += 0.53 * (noise - hiss)
+		rumble += 0.066 * (noise - rumble)
+		hiss += 0.63 * (noise - hiss)
+		var swell := 0.78 + 0.21 * sin(t * 0.14)
+		var drone := 0.116 * sin(43.6 * t) + 0.067 * sin(44.1 * t) + 0.061 * sin(87.2 * t)
 		if wind:
-			var gust := 0.68 + 0.23 * sin(t * 0.206) + 0.16 * sin(t * 0.59)
-			data[i] = (rumble + 0.18 * hiss) * gust + 0.041 * sin(227 * t + sin(t * 0.39)) * gust
+			var gust := 0.58 + 0.23 * sin(t * 0.206) + 0.17 * sin(t * 0.59)
+			var grass := (hiss - rumble) * (0.17 + 0.044 * sin(t * 5.2) + 0.037 * sin(t * 8.6))
+			data[i] = drone * swell + rumble * gust + grass * gust * gust + 0.046 * sin(131 * t + 3 * sin(t * 0.39)) * gust
 		else:
-			var hum := 0.084 * sin(50 * t) + 0.051 * sin(99.7 * t) + 0.017 * sin(149 * t)
-			data[i] = (0.64 * rumble + 0.081 * hiss + hum) * (0.84 + 0.13 * sin(t * 0.31))
+			var hum := 0.064 * sin(50 * t) + 0.04 * sin(99.7 * t) + 0.017 * sin(149 * t)
+			var fan := (0.62 * rumble + 0.074 * hiss) * (0.85 + 0.13 * sin(t * 0.31) + 0.14 * sin(t * 12.6))
+			data[i] = drone * swell + fan + hum
 	for i in overlap:
 		data[i] = lerpf(data[frames + i], data[i], float(i) / overlap)
 	data.resize(frames)

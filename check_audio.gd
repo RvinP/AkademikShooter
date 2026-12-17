@@ -64,7 +64,7 @@ func _run() -> void:
 	var cold := Time.get_ticks_usec() - start
 	for cue in Sound.SIEGE_DB:
 		_check_sample(cue)
-	for cue in ["scuff", "pipe", "groan", "grunt"]:
+	for cue in ["scuff", "pipe", "groan", "grunt", "ward"]:
 		_check_sample(cue)
 	_expect(Sound._bank.marksman.get_length() > Sound._bank.rifle.get_length(), "Dłuższe echo karabinu wyborowego")
 	_expect(Sound._bank.blade.data != Sound._bank.heavy.data, "Różne ostrza")
@@ -94,8 +94,13 @@ func _run() -> void:
 	_expect(audio._voice.playing and audio._voice.global_position.x == zombie.position.x, "Głos po lewej")
 	game._set_state("pause")
 	_expect(audio._voice.stream_paused and players.wind.stream_paused and players.vent.stream_paused, "Pauza przestrzeni i tła")
+	audio._distant_in = 0
+	await process_frame
+	await process_frame
+	_expect(not players.ward.playing, "Podczas pauzy nie rozlega się wycie")
 	game._set_state("play")
-	_expect(not audio._voice.stream_paused and not players.wind.stream_paused, "Wznowienie")
+	await process_frame
+	_expect(not audio._voice.stream_paused and not players.wind.stream_paused and players.ward.playing, "Wznowienie dźwięków szpitala")
 	zombie.position.x = 2
 	zombie.stride += PI
 	audio.advance_siege(0.11, Vector3.ZERO, crowd)
@@ -116,24 +121,48 @@ func _run() -> void:
 	var peak := await _mix(capture)
 	_expect(peak > 0.3 and peak < 1.0, "Szczyt miksu w walce: %f" % peak)
 	audio.play("loss")
-	_expect(players.loss.playing and not players.wind.playing and not players.vent.playing and not audio._pipe.playing, "Porażka ucisza tło")
+	_expect(players.loss.playing and not players.wind.playing and not players.vent.playing and not audio._pipe.playing and not players.ward.playing, "Porażka ucisza tło")
 	game.free()
 	_expect(AudioServer.bus_count == buses, "Powrót do menu zwalnia miks")
-	var campus := Sound.new()
-	root.add_child(campus)
-	campus._audible = true
-	campus.play("step")
-	_expect(campus._players.step.playing, "Po Oblężeniu stary krok działa w pozostałych trybach")
+	var village := Sound.new()
+	root.add_child(village)
+	village._audible = true
+	village.play("step")
+	_expect(village._players.step.playing, "Po Oblężeniu stary krok działa w pozostałych trybach")
+	village.start_siege(false)
+	_check_sample("belfry")
+	village._distant_in = 0
+	await process_frame
+	await process_frame
+	village.play("step")
+	players = village._players
+	_expect(players.gravel.playing and players.wind.playing and players.belfry.playing and not players.vent.playing, "Wieś: żwir, wiatr i odległy dzwon")
+	_expect(players.belfry.volume_db < players.toll.volume_db - 10, "Dzwon wsi nie zagłusza ostrzeżenia Dzwonnika")
+	village.play("win")
+	_expect(players.win.playing and not players.wind.playing and not players.belfry.playing, "Zwycięstwo ucisza wieś")
+	village.free()
+	var shipyard := Sound.new()
+	root.add_child(shipyard)
+	shipyard._audible = true
+	shipyard.start_siege(false, true)
+	_check_sample("hull")
+	shipyard._distant_in = 0
+	await process_frame
+	await process_frame
+	players = shipyard._players
+	_expect(players.wind.playing and players.hull.playing and not players.vent.playing, "Stocznia: wiatr i jęk stali bez hordy")
+	var ambience := await _mix(capture)
+	_expect(ambience > 0.005 and ambience < 0.2, "Poziom tła w stoczni: %f" % ambience)
+	shipyard.free()
+	var restart := Sound.new()
+	root.add_child(restart)
+	restart._audible = true
 	start = Time.get_ticks_usec()
-	campus.start_siege(false)
+	restart.start_siege(true)
 	var warm := Time.get_ticks_usec() - start
-	campus.advance_siege(10, Vector3.ZERO, [])
-	campus.play("step")
-	_expect(campus._players.gravel.playing and campus._players.wind.playing and not campus._players.vent.playing, "Kampus bez wentylacji")
-	campus.play("win")
-	_expect(campus._players.win.playing and not campus._players.wind.playing, "Zwycięstwo ucisza wiatr")
-	campus.free()
+	restart.free()
+	_expect(AudioServer.bus_count == buses, "Zmiana poziomów zwalnia miksy")
 	await _mix(capture)
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
-	print("AUDIO: failed=%d cold_us=%d warm_us=%d peak=%.3f" % [failures, cold, warm, peak])
+	print("AUDIO: failed=%d cold_us=%d warm_us=%d peak=%.3f ambience=%.3f" % [failures, cold, warm, peak, ambience])
 	quit(int(failures > 0))
