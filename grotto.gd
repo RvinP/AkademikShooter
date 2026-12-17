@@ -63,12 +63,12 @@ func _lighting() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("0d0a16")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("a8bad7")
-	env.ambient_light_energy = 0.49
+	env.ambient_light_color = Color("919fb8")
+	env.ambient_light_energy = 0.39
 	env.fog_enabled = true
-	env.fog_light_color = Color("344259")
+	env.fog_light_color = Color("392531")
 	env.fog_light_energy = 0.65
-	env.fog_density = 0.015
+	env.fog_density = 0.022
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)

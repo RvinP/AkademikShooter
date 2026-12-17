@@ -11,7 +11,7 @@ func _play() -> void:
 	_sight(game.nova,551)
 	_evade()
 	_panel(Rect2(1088,24,166,72))
-	_text("NIEUMARLI", 1108, 49, 15, DIM, true)
+	_text("NAPASTNICY", 1108, 49, 15, DIM, true)
 	_text(str(game.swarm.living), 1107, 81, 26, TEXT, true)
 	_condition()
 	_text(str(game.life), 151, 656, 14, MINT if game.life > 40 else RED, true)
@@ -20,8 +20,12 @@ func _play() -> void:
 	var selected: String = game.gear.names[game.slot]
 	if not game.unlocked[game.slot]:
 		selected = "Zbierz sprzęt"
-	elif game.slot == game.Props.SWORD:
-		selected += " +%d   %.1f m" % [game.gear.sword_level,game.Props.reach(game.slot,game.gear.sword_level)]
+	else:
+		var level: int = game.gear.levels[game.slot]
+		if level > 0:
+			selected += " +%d" % level
+		if game.Props.GROWTH[game.slot] > 0:
+			selected += "   %.1f m" % game.Props.reach(game.slot,level)
 	_text("LPM   " + selected, left+20, 656, 17)
 	_text("PPM   Supernowa   %d" % game.charges, left+20, 682, 17, MINT if game.charges else DIM)
 	for i in game.hotbar.size():

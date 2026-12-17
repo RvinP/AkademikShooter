@@ -19,7 +19,7 @@ Na macOS zamiast `godot` możesz też użyć `/Applications/Godot.app/Contents/M
 
 ## Wybór poziomu i testy
 
-W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę albo naciśnij **1** (las), **2** (jaskinia) lub **3** (kraina nad chmurami). **I** zmienia tryb nieśmiertelności w tym menu oraz podczas walki. W jaskini wystrzel **B** czarną dziurę w stronę celownika. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
+W menu wybierz **Wybór poziomu** (**T**). Kliknij nazwę albo naciśnij **1** (las), **2** (jaskinia) lub **3** (kraina nad chmurami). **I** zmienia tryb nieśmiertelności w tym menu oraz podczas walki. W tym trybie **U** ulepsza trzymaną broń za darmo. W jaskini wystrzel **B** czarną dziurę w stronę celownika. Przyciąga hordę, a zapadając się rani także pobliskiego bossa. Nie zajmuje slotu ani nie zużywa amunicji.
 
 Ustawienia testu przechodzą z lasu do jaskini i działają po powtórzeniu walki. **Nowa gra** zawsze rozpoczyna zwykłą kampanię.
 
@@ -27,9 +27,9 @@ Ustawienia testu przechodzą z lasu do jaskini i działają po powtórzeniu walk
 
 **F** rozpoczyna grę, **F1** otwiera pomoc, **Tab** galerię. **Esc** wstrzymuje rozgrywkę. W pauzie możesz wrócić do menu (**M**) albo zamknąć grę (**X**). Poruszaj się **WASD**, rozglądaj myszą, biegnij z **Shift**, skacz **Spacją**. **Q** to unik w kierunku ruchu.
 
-1. **Las.** Po otwarciu kapsuły podążaj za pochodniami i strzałką. Szlak prowadzi przez trzy wioski, wzdłuż dwóch jezior i obok ogromnych strażników. Dalej las gęstnieje, a światło gaśnie. Jaskinia jest dopiero na końcu drogi, ponad 2,4 km od kapsuły. Pod skalnym łukiem wbiegnij w głąb tunelu. Jeśli zostaniesz wśród drzew przez 20 sekund, zobaczysz, kto cię obserwuje. W pauzie możesz pominąć prolog przez **Enter**.
-2. **Jaskinia.** Zbieraj broń w biegu. Pierwsza trafia pod **1**, następna pod **2** i tak do **8**. **LPM** atakuje, **R** przeładowuje, **PPM** odpala zebraną Supernowę. Szpony leczą, każda kopia miecza wydłuża ostrze o 60 cm do +7. **G** odbiera życie widocznym wrogom, nawet bez broni. Po osiągnięciu celu fali pokonaj jej bossa. Po trzecim zapamiętujemy twój ekwipunek i wynik do powtórki od czwartej fali. Wyjście do menu kasuje punkt kontrolny.
-3. **Wyspy.** Po szóstej walce biegnij do światła. Po wyjściu z tunelu możesz latać. Przytrzymaj **Spację**, wzleć powyżej 52 m i leć w stronę złotego znacznika. Puść klawisze, aby zawisnąć. **Shift** przyspiesza, **Ctrl** obniża lot. Wyląduj przed bramą zamku.
+1. **Las.** Po otwarciu kapsuły podążaj za pochodniami i strzałką. W trzech obozach zobaczysz polowanie na mamuta, walkę o ogień i obronę rannego. **E** pozwala interweniować, spłoszyć stado nad jeziorem, odpowiedzieć chórowi, obudzić olbrzymów i zagwizdać u wejścia do jaskini. Kamienie lecą przed ciebie. Gdy niebo zasłoni skrzydlata paszcza, spójrz w górę. W lesie nic cię nie zrani. Dalej las gęstnieje, a światło gaśnie. Jaskinia jest dopiero na końcu drogi, ponad 2,4 km od kapsuły. Pod skalnym łukiem wbiegnij w głąb tunelu. Jeśli zostaniesz wśród drzew przez 20 sekund, zobaczysz, kto cię obserwuje. W pauzie możesz pominąć prolog przez **Enter**.
+2. **Jaskinia.** Zbieraj broń w biegu. Pierwsza trafia pod **1**, następna pod **2** i tak do **8**. **LPM** atakuje, **R** przeładowuje, **PPM** odpala zebraną Supernowę. Walcz z łowcami i ich bestiami. Zbieraj odłamki, również po drugiej i czwartej walce z bossem. **U** wydaje jeden na trzymaną broń. Do +7 zmieniają się jej wygląd i atak: szpony leczą mocniej, miecz rośnie o 60 cm, kotwa łapie drugiego wroga, pistolety rykoszetują, kauter razi szerzej, łańcuch się wydłuża, prąd przeskakuje na więcej celów, a gwoździe lecą coraz szerszym wachlarzem. **G** odbiera życie widocznym wrogom, nawet bez broni. Po osiągnięciu celu fali pokonaj jej bossa. Po trzecim zapamiętujemy twój ekwipunek i wynik do powtórki od czwartej fali. Wyjście do menu kasuje punkt kontrolny.
+3. **Wyspy.** Po szóstej walce biegnij do światła. Po wyjściu z tunelu możesz latać. Wypatruj dwóch olbrzymów po bokach zamku i skrzydeł nad wyspami. Przytrzymaj **Spację**, wzleć powyżej 52 m i leć w stronę złotego znacznika. Puść klawisze, aby zawisnąć. **Shift** przyspiesza, **Ctrl** obniża lot. Wyląduj przed bramą zamku.
 
 ### Jak porównać dwie wersje postaci
 

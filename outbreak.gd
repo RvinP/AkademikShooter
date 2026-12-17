@@ -46,11 +46,11 @@ func setup(wave: int, spawn: Vector3, routes: Routes, cave: Node3D) -> void:
 	var center := spawn + Vector3.UP * 1.65
 	match wave:
 		1:
-			title = "Rzeźnik z głębin"
+			title = "Oprawca rodu Kła"
 			hint = "Unikaj kwasu. Odskocz spod tasaka"
 			radius = 0.9
 		2:
-			title = "Cmentarna Dżdżownica"
+			title = "Pożeracz korzeni"
 			hint = "Wyrwie się spod ziemi. Celuj w głowę"
 			radius = 0.82
 			center.y = -1.35

@@ -40,12 +40,12 @@ func _init(at: Vector3) -> void:
 	add_child(_mist)
 	hide()
 
-func pose(time: float, eye: Vector3) -> void:
+func pose(time: float, eye: Vector3, rush := 0.0) -> void:
 	var gap := eye.distance_squared_to(_center)
 	visible = gap < 92*92
 	if not visible:
 		return
-	position = _center + Vector3(0.56*sin(time*0.52),0.38*sin(time*0.93),0.36*cos(time*0.47))
+	position = _center.lerp(eye,0.72*rush) + Vector3(0.56*sin(time*0.52),0.38*sin(time*0.93),0.36*cos(time*0.47))
 	if absf(eye.x-position.x)+absf(eye.z-position.z) > 0.01:
 		look_at(Vector3(eye.x,position.y,eye.z),Vector3.UP,true)
 	_skin.set_shader_parameter("breath",time)

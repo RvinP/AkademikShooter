@@ -72,11 +72,15 @@ func _aimed(tool: int, eye: Vector3, ray: Vector3, center: Vector3, radius: floa
 	var alignment := ray.dot(offset.normalized())
 	match tool:
 		Props.CLAWS, Props.SWORD, Props.BELLOWS:
-			if alignment < (0.8 if tool == Props.BELLOWS else 0.55):
+			if alignment < (Props.flame_edge(level) if tool == Props.BELLOWS else 0.55):
 				return false
 		_:
 			if tool not in [Props.FLAIL, Props.NOVA] and (alignment <= 0 or offset.cross(ray).length_squared() > radius * radius):
-				return false
+				if tool != Props.STAKE or not level:
+					return false
+				var fork := ray.rotated(Vector3.UP,signf(ray.cross(offset).y)*Props.spread(level))
+				if offset.dot(fork) <= 0 or offset.cross(fork).length_squared() > radius * radius:
+					return false
 	return routes.clear(eye, center)
 
 func strike(tool: int, eye: Vector3, ray: Vector3, level := 0) -> bool:
@@ -87,7 +91,7 @@ func strike(tool: int, eye: Vector3, ray: Vector3, level := 0) -> bool:
 		Props.PISTOLS, Props.CLAWS: power = 2
 		Props.STAKE: power = 6
 		Props.NOVA: power = 5
-	apply_hit(power)
+	apply_hit(power + level / 3)
 	return true
 
 func apply_hit(power: int) -> void:

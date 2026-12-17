@@ -108,7 +108,7 @@ func _run() -> void:
 	if not await _loss():
 		quit(1)
 		return
-	_expect(game.wave == 0 and game.life == 100 and not game.unlocked.has(true) and not game.gear.sword_level and not game.charges, "Porażka przed trzecią falą zeruje sprzęt")
+	_expect(game.wave == 0 and game.life == 100 and not game.unlocked.has(true) and game.gear.levels.count(0) == game.Props.NOVA and not game.charges, "Porażka przed trzecią falą zeruje sprzęt")
 	await _ring(19)
 	_expect(game.wave == 0 and game.swarm.living == 41, "Jeden przed progiem pierwszej fali")
 	_press(KEY_ESCAPE)
@@ -138,7 +138,7 @@ func _run() -> void:
 	if not await _loss():
 		quit(1)
 		return
-	_expect(game.defeated() == saved and game.life == 100 and not game.unlocked[5] and game.unlocked[1] and game.gear.sword_level == 0 and game.swarm.living == 120 and game.wave == 3 and not game.props.exit_light.visible, "Po porażce odtwarzamy czwartą falę i zachowany ekwipunek")
+	_expect(game.defeated() == saved and game.life == 100 and not game.unlocked[5] and game.unlocked[1] and game.gear.levels[game.Props.SWORD] == 0 and game.shards == 1 and game.swarm.living == 120 and game.wave == 3 and not game.props.exit_light.visible, "Po porażce odtwarzamy czwartą falę i zachowany ekwipunek")
 	await _ring(55)
 	await _ring(60)
 	await _ring(69)
@@ -148,7 +148,7 @@ func _run() -> void:
 	print("CHECK_WAVES: cave cells=",cells)
 	_press(KEY_ESCAPE)
 	if await _enter(KEY_M) and await _siege():
-		_expect(not game.checkpoint and not game.unlocked.has(true) and not game.gear.sword_level and not game.charges, "Porzucenie punktu kontrolnego w menu")
+		_expect(not game.checkpoint and not game.unlocked.has(true) and game.gear.levels.count(0) == game.Props.NOVA and not game.charges, "Porzucenie punktu kontrolnego w menu")
 		await _two_actions()
 		change_scene_to_file("res://waves.tscn")
 		await scene_changed

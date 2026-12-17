@@ -130,18 +130,24 @@ func _collect() -> void:
 		sound.play("key")
 	_check_exit(foot)
 
+func _upgrade(kind: int) -> bool:
+	if gear.levels[kind] == Props.MAX_LEVEL:
+		_notice("%s +%d   /   Maksymalny poziom" % [gear.names[kind],Props.MAX_LEVEL])
+		return false
+	gear.levels[kind] += 1
+	_notice("%s +%d   /   %s" % [gear.names[kind],gear.levels[kind],Props.EVOLUTION[kind]])
+	return true
+
 func _pickup(kind: int) -> void:
-	if kind == Props.SWORD and unlocked[kind]:
-		gear.sword_level = mini(Props.MAX_LEVEL,gear.sword_level+1)
-		_notice("%s +%d    /    Zasięg %.1f m" % [gear.names[kind],gear.sword_level,Props.reach(kind,gear.sword_level)])
+	if unlocked[kind]:
+		_upgrade(kind)
 		return
-	if not unlocked[slot]:
+	if hotbar.is_empty():
 		slot = kind
 	unlocked[kind] = true
-	if not hotbar.has(kind):
-		hotbar.append(kind)
+	hotbar.append(kind)
 	gear.visible = true
-	_notice("%d    %s" % [hotbar.find(kind)+1,gear.names[kind]])
+	_notice("%d    %s" % [hotbar.size(),gear.names[kind]])
 
 @abstract func _check_exit(foot: Vector3) -> void
 
@@ -157,7 +163,7 @@ func _attack(tool: int) -> void:
 		_contact(tool)
 
 func _contact(tool: int) -> void:
-	trails.begin(tool,camera)
+	trails.begin(tool,camera,gear.levels[tool])
 	if not trails.ballistic:
 		trails.start = gear.muzzle_world()
 	var hit := _use(tool,camera.global_position,-camera.global_basis.z)
@@ -165,7 +171,7 @@ func _contact(tool: int) -> void:
 	if not hit.is_empty():
 		hit_time = 0.17
 		if tool == Props.CLAWS:
-			life = mini(100,life+4)
+			life = mini(100,life+4+gear.levels[tool])
 		sound.play("crack")
 
 @abstract func _use(tool: int, origin: Vector3, direction: Vector3) -> String

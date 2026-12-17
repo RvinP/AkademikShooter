@@ -7,6 +7,7 @@ const Trail = preload("res://pilgrimage.gd")
 const Forest = preload("res://primeval.gd")
 const Elders = preload("res://forest_elders.gd")
 var elders := Elders.new()
+var echoes := preload("res://trail_echo.gd").new()
 var choir := preload("res://choir.gd").new(Vector3(-24,3.7,-1416))
 var forest := Forest.new()
 const Watcher = preload("res://watcher.gd")
@@ -36,7 +37,10 @@ func _ready() -> void:
 		if foot.z < -100:
 			footprint = Vector3(12,6,19) if foot.x < 0 else Vector3(22,6,29)
 		_box(bounds,foot + Vector3.UP*3,footprint)
+	for foot: Vector3 in echoes.Gods.POSITIONS:
+		_box(bounds,foot + Vector3.UP*3,Vector3(16,6,16))
 	add_child(elders)
+	add_child(echoes)
 	add_child(choir)
 	pod.position.z = 5
 	forest.add_child(pod)
@@ -45,7 +49,7 @@ func _ready() -> void:
 	sound.forest()
 	gear = Node3D.new()
 	_spawn(pod.position)
-	camera.far = 150
+	camera.far = 860
 	hud = preload("res://prologue_hud.gd").new()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -97,7 +101,9 @@ func menu_action(key: Key) -> void:
 		super(key)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if state != "play" or elapsed >= OPEN:
+	if state == "play" and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		echoes.respond(self)
+	elif state != "play" or elapsed >= OPEN:
 		super(event)
 
 func _physics_process(delta: float) -> void:
@@ -105,7 +111,6 @@ func _physics_process(delta: float) -> void:
 		return
 	var last := elapsed
 	elapsed += delta
-	elders.pose(elapsed,camera.global_position)
 	if last < OPEN:
 		_wake(last)
 		forest.follow(player.position)
@@ -121,8 +126,8 @@ func _physics_process(delta: float) -> void:
 			outside = 0
 		if outside >= SILENCE:
 			sound.trail(delta,player.position)
-			choir.pose(outside,camera.global_position)
 			_run_watchers(delta)
+	echoes.advance(delta,self)
 	hud.queue_redraw()
 
 func _wake(last: float) -> void:

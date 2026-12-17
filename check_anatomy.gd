@@ -117,7 +117,7 @@ func _forms() -> void:
 		_expect((strike >= 16) == (kind == Swarm.BRUTE), "Najsilniejszy cios Siłacza")
 		for frame in 18:
 			swarm.advance(DT, Vector3(0, 0, 0.95))
-		_expect((damage > strike) == (kind == Swarm.CONVICT), "Skazaniec szybko ponawia atak")
+		_expect((damage > strike) == (kind == Swarm.CONVICT), "Topornik szybko ponawia atak")
 		z.cooldown = 0
 		damage = 0
 		var arm := Vector3(0.30 * z.width, 1.2, 2)

@@ -12,6 +12,10 @@ func _play() -> void:
 	super()
 	_mission()
 	_blood_meter(remaining)
+	if game.testing or game.shards > 0:
+		var stock_label := "TEST" if game.testing else "Odłamki: %d" % game.shards
+		_panel(Rect2(1016,587,238,36))
+		_text("U   Ulepsz    /    " + stock_label,1030,611,16,GOLD,true)
 	if game.testing:
 		_test_weapon()
 	if game.slot not in game.ammo:
@@ -60,7 +64,7 @@ func _mission() -> void:
 	else:
 		var beaten: int = game.defeated() - game.previous
 		var target: int = game.WAVES[game.wave].target
-		_text("Horda   /   " + game.swarm.TYPES[game.wave], 44, 80, 19, TEXT, true)
+		_text("Klan   /   " + game.swarm.TYPES[game.wave], 44, 80, 19, TEXT, true)
 		_text("%02d  /  %02d" % [beaten,target], 314, 80, 21, MINT, true)
 		_panel(Rect2(26,93,414.0*beaten/target,3), MINT)
 
@@ -89,18 +93,19 @@ func _result() -> void:
 		_center("Jaskinia", 151, 59)
 		if game.testing:
 			_center("TEST    /    B   Czarna dziura     I   Nieśmiertelność: " + ("wł." if game.immortal else "wył."),73,18,GOLD)
-		_center("Odeprzyj hordę i pokonaj bossa. Po szóstej fali wybiegnij na światło.",211,21,MINT)
+		_center("Odeprzyj łowców i ich bestie. Pokonaj bossa. Po szóstej fali wybiegnij na światło.",211,21,MINT)
 		_center("%s   ruch       Shift   sprint       Spacja   skok       Mysz   widok" % Keys.movement(), 262, 19)
 		_center(EVADE_TIP % Keys.label(KEY_Q), 302, 19, MINT)
 		_center("Pierwsza broń trafia pod 1, druga pod 2. Kopia nie zajmuje miejsca.",342,19,GOLD)
 		for row in 2:
 			var items := PackedStringArray()
 			for i in range(4*row,mini(4*row+4,game.hotbar.size())):
-				items.append("%d   %s" % [i+1,game.gear.names[game.hotbar[i]]])
+				var kind: int = game.hotbar[i]
+				items.append("%d   %s +%d" % [i+1,game.gear.names[kind],game.gear.levels[kind]])
 			_center("        ".join(items),378+36*row,18)
 		_center("LPM   atak (przytrzymaj dla serii)       %s   przeładuj       PPM   Supernowa" % Keys.label(KEY_R), 450, 19, MINT)
 		_center("%s   Krwawy żer działa bez broni. Wysysa życie z maks. %d widocznych wrogów do %d m. +%d za cel co %d s." % [Keys.label(KEY_G),game.BLOOD_LIMIT,game.BLOOD_REACH,game.BLOOD_HEAL,game.BLOOD_COOLDOWN],486,18,RED)
-		_center("Szpony leczą przy trafieniu. Każdy kolejny miecz wydłuża ostrze o 60 cm, aż do +7.",522,18,DIM)
+		_center("Kopia wzmacnia broń do +7. U   Wydaj odłamek na trzymaną broń. W trybie testowym za darmo.",522,18,DIM)
 		_center("Po trzeciej fali zachowujesz wynik, sprzęt i zapasy na wypadek porażki.",554,18,MINT)
 		return
 	_center("Dopadli cię",263,57,RED)

@@ -78,6 +78,8 @@ func _ascent() -> void:
 	_event(KEY_W,false)
 	var high: Vector3 = game.player.position
 	_expect(high.y > gate.y,"Lot ponad krawędzią wyspy: %s" % high)
+	await _view(Vector3(-83,83,-132),"Żałobnica")
+	await _view(Vector3(88,84,-121),"Kołyska")
 	await _look(gate,1.2)
 	if not OS.get_cmdline_user_args().has("--film"):
 		_press(KEY_ESCAPE)
@@ -130,14 +132,23 @@ func _prologue() -> bool:
 	await _look(game.watchers[0].position+Vector3.UP*1.63,1.4)
 	await _hold(1.5)
 	_expect(game.life == 100 and game.hurt == 0,"Obserwatorzy nie atakują")
+	await _look(game.player.position+Vector3(0,16,-59),1.0)
+	await _hold(15.1)
 	_event(KEY_SHIFT,true)
 	for i in game.Trail.BENDS.size():
 		var point: Vector2 = game.Trail.BENDS[i]
+		if i in [0,3,17]:
+			var god: Vector3 = game.echoes.Gods.POSITIONS[[0,3,17].find(i)]
+			var z := god.z+42
+			if not await _stride(Vector3(game.Trail.road(z),0,z)):
+				return false
+			await _view(god+Vector3.UP*18,"Pradawny")
 		if i in [2,8,14]:
 			var town: Vector3 = game.Trail.TOWNS[(i-2)/6]
 			if not await _stride(town + Vector3.BACK*16):
 				return false
-			await _view(town + Vector3(-11,5,0),"Osada")
+			await _view(town + Vector3(-11,1.8,0),"Obóz")
+			await _hold(3.2)
 		if i in [4,10]:
 			var lake: Vector3 = game.Trail.LAKES[(i-4)/6]
 			if not await _stride(Vector3(point.x,0,lake.z+10)):
@@ -176,6 +187,8 @@ func _stride(to: Vector3) -> bool:
 
 func _view(at: Vector3, title: String) -> void:
 	await _look(at,1.05)
+	if title in ["Obóz","Olbrzym","Pradawny","Jezioro"]:
+		_press(KEY_E)
 	print("TRAIL: %s | t=%.1f | pozycja=%s" % [title,game.elapsed,game.player.position])
 	await _hold(1.6)
 

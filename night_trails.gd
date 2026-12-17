@@ -11,6 +11,7 @@ var ribbon := ImmediateMesh.new()
 var glow := StandardMaterial3D.new()
 var life := 0.0
 var slot: int
+var level: int
 var frame: Transform3D
 var start: Vector3
 var previous_tip: Vector3
@@ -29,7 +30,8 @@ func _ready() -> void:
 	glow.vertex_color_use_as_albedo = true
 	glow.vertex_color_is_srgb = true
 
-func begin(tool: int, camera: Camera3D) -> void:
+func begin(tool: int, camera: Camera3D, rank: int) -> void:
+	level = rank
 	transform = Transform3D.IDENTITY
 	slot = tool
 	ballistic = slot == Props.PISTOLS or slot == Props.STAKE
@@ -56,8 +58,15 @@ func impact(_index: int, _part: String, point: Vector3, _direction: Vector3, dea
 		Props.COIL:
 			_bolt(start if hits == 1 else _end, point)
 			_end = point
+		Props.PISTOLS, Props.HARPOON:
+			if hits == 1:
+				_end = point
+			elif slot == Props.PISTOLS:
+				_strip(_end,point,frame.basis.y*0.012,GOLD)
+			else:
+				_strip(start,point,frame.basis.y*0.025,STEEL)
 		Props.STAKE:
-			if frame.origin.distance_squared_to(point) > frame.origin.distance_squared_to(_end):
+			if level == 0 and frame.origin.distance_squared_to(point) > frame.origin.distance_squared_to(_end):
 				_end = point
 		Props.BELLOWS:
 			_strip(start, point, frame.basis.y * 0.056, Color(FIRE, 0.48))
@@ -92,11 +101,16 @@ func finish() -> void:
 			_whirl()
 		_:
 			if _end == frame.origin:
-				miss(frame.origin - frame.basis.z * Props.reach(slot), 1)
+				miss(frame.origin - frame.basis.z * Props.reach(slot,level), 1)
 			match slot:
 				Props.PISTOLS:
 					_strip(start, _end, frame.basis.y * 0.0025, GOLD)
 				Props.STAKE:
+					if level > 0:
+						for side in [-1,1]:
+							var fork := -frame.basis.z.rotated(Vector3.UP,side*Props.spread(level))
+							var tip := _contact(frame.origin+fork*Props.reach(slot),1)
+							_strip(start,tip,frame.basis.y*0.01,Color(GOLD,0.7))
 					_strip(start, _end, frame.basis.y * 0.005, Color(GOLD, 0.45))
 					_strip(_end, _end.move_toward(start, 0.65), frame.basis.y * 0.024, Color("a96a41"))
 				Props.HARPOON:
@@ -124,7 +138,7 @@ func _cable() -> void:
 		_strip(_end, back + frame.basis.x * side * 0.09, frame.basis.y * 0.02, STEEL)
 
 func _whirl() -> void:
-	var radius := Props.reach(slot)
+	var radius := Props.reach(slot,level)
 	var center := frame.origin + Vector3.DOWN * 0.48
 	var last := center + Vector3.RIGHT * radius
 	for i in range(1, 57):
@@ -137,9 +151,10 @@ func _whirl() -> void:
 		last = p
 
 func _flames() -> void:
+	var step := tan(acos(Props.flame_edge(level))) / 5
 	for i in range(-5, 6):
-		var ray := frame.basis * Vector3(i * 0.15, _rng.randf_range(-0.15, 0.12), -1).normalized()
-		var tip := _contact(frame.origin + ray * Props.reach(slot), 1)
+		var ray := frame.basis * Vector3(i * step, _rng.randf_range(-0.15, 0.12), -1).normalized()
+		var tip := _contact(frame.origin + ray * Props.reach(slot,level), 1)
 		var last := start
 		for j in range(1, 9):
 			var t := j / 8.0

@@ -16,9 +16,14 @@ func _collect(kind: int) -> void:
 	_expect(false,"Brak przedmiotu %d" % kind)
 
 func _upgrade(level: int) -> void:
-	var reach := Props.reach(Props.SWORD,game.gear.sword_level)
-	_collect(Props.SWORD)
-	_expect(game.gear.sword_level == level and Props.reach(Props.SWORD,game.gear.sword_level) > reach,"Większy zasięg miecza +%d" % level)
+	var reach := Props.reach(Props.SWORD,game.gear.levels[Props.SWORD])
+	if level <= 2:
+		_collect(Props.SWORD)
+	else:
+		_press(KEY_1)
+		_collect(Props.SHARD)
+		_press(KEY_U)
+	_expect(game.gear.levels[Props.SWORD] == level and Props.reach(Props.SWORD,game.gear.levels[Props.SWORD]) > reach,"Większy zasięg miecza +%d" % level)
 
 func _targets() -> void:
 	var swarm := Swarm.new()
@@ -117,11 +122,11 @@ func _run() -> void:
 		return
 	_expect(game.slot == Props.STAKE and game.ammo == stock and game.reload_left == 0,"Do punktu kontrolnego przechodzą naboje, nie niedokończone ładowanie")
 	_collect(Props.PISTOLS)
-	_expect(game.ammo[Props.PISTOLS].reserve == stock[Props.PISTOLS].reserve + 24 and game.hotbar == [Props.SWORD,Props.PISTOLS,Props.STAKE],"Powtórny zestaw pistoletów daje zapas zamiast kolejnego miejsca")
+	_expect(game.ammo[Props.PISTOLS].reserve == stock[Props.PISTOLS].reserve + 24 and game.gear.levels[Props.PISTOLS] == 1 and game.hotbar == [Props.SWORD,Props.PISTOLS,Props.STAKE],"Powtórny zestaw pistoletów daje zapas zamiast kolejnego miejsca")
 	for level in range(5,8):
 		_upgrade(level)
 	game._pickup(Props.SWORD)
-	_expect(game.gear.sword_level == 7,"Maksymalny poziom miecza +7")
+	_expect(game.gear.levels[Props.SWORD] == 7,"Maksymalny poziom miecza +7")
 	_collect(Props.COIL)
 	_press(KEY_4)
 	_click()
@@ -144,8 +149,8 @@ func _run() -> void:
 	if not await _enter(KEY_ENTER):
 		quit(1)
 		return
-	_expect(game.ammo == stock and not game.unlocked[Props.COIL],"Porażka przywraca oba magazynki i oba zapasy z wejścia")
-	_expect(game.gear.sword_level == 4,"Porażka przywraca zasięg miecza sprzed czwartej fali")
+	_expect(game.ammo == stock and not game.unlocked[Props.COIL] and not game.gear.levels[Props.PISTOLS],"Porażka przywraca oba magazynki i oba zapasy z wejścia")
+	_expect(game.gear.levels[Props.SWORD] == 4,"Porażka przywraca zasięg miecza sprzed czwartej fali")
 	_expect(game.hotbar == [Props.SWORD,Props.PISTOLS,Props.STAKE],"Porządek klawiszy po wczytaniu punktu kontrolnego")
 	print("ARSENAL: failed=",failures)
 	quit(int(failures != 0))

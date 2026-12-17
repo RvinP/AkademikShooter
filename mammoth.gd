@@ -30,8 +30,7 @@ func _init() -> void:
 	_rig.add_child(animal)
 	pose(0.0,0.0,0.0,0.0)
 
-static func _hip(i: int) -> Vector3:
-	return Vector3(0.76 * (2 * (i % 2) - 1),2.74,1.29 if i < 2 else HIP.z)
+
 
 func _pivot(at: Vector3, turn: Basis) -> Transform3D:
 	return Transform3D(turn, at - turn * at)
@@ -46,7 +45,7 @@ func _step(i: int, phase: float, speed: float, rise: float, fold: float) -> void
 	var fore := i < 2
 	var stride := phase + PI * (i % 2) + (0.0 if fore else 1.97)
 	var swing := maxf(cos(stride),0.0) * speed
-	var hip := _hip(i)
+	var hip := Pelt.hip(i)
 	var knee := Vector3(hip.x,1.15 if fore else 1.41,hip.z)
 	var foot := Vector3(hip.x,0.24,hip.z)
 	var start := shoulder * hip
@@ -99,6 +98,9 @@ func pose(time: float, speed: float, alarm: float, fall: float) -> void:
 		_rig.set_bone_pose(TRUNK+i,curl)
 
 class Pelt extends SurfaceTool:
+	static func hip(i: int) -> Vector3:
+		return Vector3(0.76 * (2 * (i % 2) - 1),2.74,1.29 if i < 2 else HIP.z)
+
 	enum { ROUND, BARREL, SKULL, SHANK, NOSE }
 	const MANE := Color("8e5c40")
 	const WOOL := Color("633d2c")
@@ -232,7 +234,7 @@ class Pelt extends SurfaceTool:
 			row = swap
 
 	func _leg(i: int) -> void:
-		var at := _hip(i)
+		var at := hip(i)
 		at.y = 0.0
 		var bone := LEG + 3*i
 		var fore := i < 2

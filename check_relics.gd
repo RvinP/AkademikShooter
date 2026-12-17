@@ -28,7 +28,7 @@ func _place(positions: Array[Vector3]) -> void:
 func _cast(slot: int, origin := EYE, direction := Vector3.FORWARD, level := 0) -> String:
 	camera.position = origin
 	camera.look_at(origin + direction)
-	trails.begin(slot, camera)
+	trails.begin(slot, camera, level)
 	var result := swarm.use(slot, origin, direction, level)
 	if trails.ballistic and result.is_empty():
 		trails.miss(origin + direction * Props.reach(slot), 1)
@@ -55,6 +55,7 @@ func _run() -> void:
 	_ranges()
 	_sweeps()
 	_lightning()
+	_evolution()
 	_cover()
 	print("RELICS: failed=", failures)
 	quit(int(failures != 0))
@@ -124,10 +125,37 @@ func _lightning() -> void:
 	_cast(Props.COIL, Vector3(4, EYE.y, -7))
 	_expect(swarm.zombies[0].dead and not swarm.zombies[1].dead, "Łuk nie przeskakuje za róg niewidoczny dla gracza")
 
+func _evolution() -> void:
+	for level in range(1,8):
+		var line: Array[Vector3] = []
+		for i in 15:
+			line.append(Vector3(2*i,0,-4))
+		_place(line)
+		_cast(Props.COIL,CHEST,Vector3.FORWARD,level)
+		_expect(swarm.living == 8-level,"Każdy poziom łuku dokłada jeden cel")
+		for kind in [Props.PISTOLS,Props.HARPOON]:
+			_place([Vector3(0,0,-4),Vector3(0.65+0.55*level,0,-4)])
+			_cast(kind,CHEST,Vector3.FORWARD,level-1)
+			_expect(swarm.zombies[1].right and not swarm.zombies[1].wounds,"Jeszcze poza zasięgiem drugiego trafienia")
+			_cast(kind,CHEST,Vector3.FORWARD,level)
+			_expect(not swarm.zombies[1].right,"Z boku trafia najpierw w ramię sąsiada: %d / %d" % [kind,level])
+			if kind == Props.HARPOON:
+				_expect(swarm.zombies[1].shove.z > 0,"Drugi hak ciągnie w stronę gracza")
+		_place([Vector3(0,0,-5),Vector3(8*tan(level*0.035),0,-8),Vector3(-8*tan(level*0.035),0,-8)])
+		_cast(Props.STAKE,EYE,Vector3.FORWARD,level)
+		_expect(trails.hits == 3 and not swarm.living,"Trzy różne kierunki salwy, cel liczony raz")
+	for kind in [Props.CLAWS,Props.FLAIL,Props.BELLOWS]:
+		var point := Vector3(0,0,-2.8) if kind == Props.CLAWS else Vector3(0,0,6.5)
+		if kind == Props.BELLOWS:
+			point = Vector3(4,0,-3)
+		_place([point])
+		_expect(_cast(kind) == "" and _cast(kind,EYE,Vector3.FORWARD,7) == "head","Nowy zasięg broni %d" % kind)
+
 func _cover() -> void:
 	_place([Vector3(0, 0, -10.8)])
 	for tool in Props.NOVA:
-		_expect(_cast(tool, Vector3(0, EYE.y, -9.2)) == "" and not trails.hits and swarm.living == 1, "Ściana osłania przed bronią: %d" % tool)
+		for level in [0,7]:
+			_expect(_cast(tool,Vector3(0,EYE.y,-9.2),Vector3.FORWARD,level) == "" and not trails.hits and swarm.living == 1,"Ściana osłania przed bronią: %d" % tool)
 	_place([Vector3(0, 0, -8), Vector3(0, 0, -12)])
 	_cast(Props.STAKE, CHEST)
 	_expect(swarm.zombies[0].dead and not swarm.zombies[1].dead, "Kołek przebija ciało, nie mur")

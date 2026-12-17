@@ -63,7 +63,7 @@ func _run() -> void:
 	game._set_state("play")
 	for cue in Sound.SIEGE_DB:
 		_check_sample(cue)
-	for cue in ["scuff", "pipe", "groan", "grunt", "ward"]:
+	for cue in ["scuff", "pipe", "call", "bark", "grunt", "ward"]:
 		_check_sample(cue)
 	_expect(Sound._bank.marksman.get_length() > Sound._bank.rifle.get_length(), "Dłuższe echo karabinu wyborowego")
 	_expect(Sound._bank.blade.data != Sound._bank.heavy.data, "Różne ostrza")
@@ -152,12 +152,12 @@ func _run() -> void:
 	var foot: Vector3 = Sound.Elders.POSITIONS[3]
 	forest._players.wind.stream_paused = true
 	forest.trail(20, town)
-	_expect(not forest._trail.playing, "Podczas pauzy nie rozlega się dzwon we wsi")
+	_expect(not forest._trail.playing, "Podczas pauzy nie rozlega się krzyk w obozie")
 	forest._players.wind.stream_paused = false
 	forest.trail(0.1, town)
 	var tower := forest._trail.position
 	forest.trail(20, lake)
-	_expect(forest._trail.playing and forest._trail.stream == Sound._bank.belfry and forest._trail.position == tower, "Wejście nad jezioro nie ucina ani nie przenosi dzwonu")
+	_expect(forest._trail.playing and forest._trail.stream == Sound._bank.call and forest._trail.position == tower, "Wejście nad jezioro nie ucina ani nie przenosi okrzyku")
 	forest._trail.stop()
 	forest.trail(20, lake + Vector3.RIGHT * 54)
 	_expect(forest._trail.stream == Sound._bank.lapping and forest._trail.position.x == lake.x, "Plusk dobiega z jeziora, nie z drogi")

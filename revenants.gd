@@ -1,12 +1,8 @@
 extends Node3D
 
 enum { HEAD, LEFT, RIGHT, CHEST, LEFT_LEG, RIGHT_LEG }
-const CAST = [
-	{ id = "porter", eyes = Vector4(366, 282, 445, 215), mouth = Vector2(433, 362) },
-	{ id = "cleaner", eyes = Vector4(352, 285, 437, 247), mouth = Vector2(404, 363) },
-	{ id = "regular", eyes = Vector4(333, 265, 420, 230), mouth = Vector2(391, 359) },
-	{ id = "student", eyes = Vector4(346, 319, 448, 290), mouth = Vector2(393, 427) },
-]
+const Pattern = preload("res://clan_hide.gd")
+const CAST := [Pattern.SPEAR,Pattern.HOUND,Pattern.SHAMAN,Pattern.AXE,Pattern.AXE,Pattern.HOUND]
 const Swarm = preload("res://swarm.gd")
 const PARTS := {"head": HEAD, "left": LEFT, "right": RIGHT, "left_leg": LEFT_LEG, "right_leg": RIGHT_LEG}
 const NECK := Vector3(0, 1.53, 0.09)
@@ -21,7 +17,11 @@ class Batch extends MultiMesh:
 		transform_format = TRANSFORM_3D
 		use_custom_data = true
 		mesh = geometry
+		use_colors = geometry is ArrayMesh
 		instance_count = capacity
+		if use_colors:
+			for i in capacity:
+				set_instance_color(i, Color.WHITE)
 		visible_instance_count = 0
 		var group := MultiMeshInstance3D.new()
 		group.multimesh = self
@@ -38,153 +38,15 @@ class Batch extends MultiMesh:
 		visible_instance_count = count
 		count = 0
 
-class Island:
-	var bounds: Rect2
-	var grid: Vector2i
-	var vertices := PackedInt32Array()
-	var errors := PackedFloat32Array()
-
-	func _init(rect: Rect2, resolution: Vector2i) -> void:
-		bounds = rect
-		grid = resolution
-		vertices.resize((grid.x + 1) * (grid.y + 1))
-		errors.resize(vertices.size())
-		errors.fill(INF)
-
-	func sample(i: int, pixel: Vector2) -> void:
-		var p := (pixel - bounds.position) / bounds.size * Vector2(grid)
-		var nearest := p.round()
-		var slot := int(nearest.y) * (grid.x + 1) + int(nearest.x)
-		var error := p.distance_squared_to(nearest)
-		if error < errors[slot]:
-			vertices[slot] = i
-			errors[slot] = error
-
-	func _fingers(positions: PackedVector3Array, normals: PackedVector3Array, uv: PackedVector2Array, indices: PackedInt32Array) -> void:
-		var row := (grid.y - 2) * (grid.x + 1)
-		var palm := (positions[row] + positions[row + grid.x / 2]) * 0.5
-		var side := signf(palm.x)
-		for digit in 5:
-			var thumb := digit == 4
-			var spread := 1.5 - digit
-			var knuckle := palm + Vector3(-side * 0.01, 0.014, 0.021 * spread)
-			var length := 0.121 - 0.009 * absf(1.0 - digit)
-			if thumb:
-				knuckle = palm + Vector3(-side * 0.012, 0.02, 0.025)
-				length = 0.078
-			for t: float in [0.0, 0.48, 0.86, 1.0]:
-				var curl := t * t * (0.034 if thumb else 0.022 + digit * 0.005)
-				var center := knuckle + Vector3(-side * curl, -length * t, t * (0.053 if thumb else 0.017 + spread * 0.011))
-				var radius := (0.014 if thumb else 0.011) * (1.0 - 0.27 * t) * (1.0 - smoothstep(0.86, 1.0, t))
-				var ring := positions.size()
-				for j in 5:
-					var normal := Vector3.RIGHT.rotated(Vector3.UP, j * TAU / 5.0)
-					positions.append(center + normal * radius)
-					normals.append((normal + Vector3.DOWN * (t * t)).normalized())
-					uv.append((bounds.position + Vector2(165.0 + digit * 28.0 + normal.x * 11.0, 849.0 + 92.0 * t)) / 2048.0)
-					if t > 0.0:
-						var a := ring + j
-						var b := ring + (j + 1) % 5
-						indices.append_array(PackedInt32Array([a - 5, b - 5, a, a, b - 5, b]))
-
-	func mesh(source: Array, height_scale: float, step: int, arm: bool) -> ArrayMesh:
-		var positions := PackedVector3Array()
-		var normals := PackedVector3Array()
-		var uv := PackedVector2Array()
-		var indices := PackedInt32Array()
-		var width := 1 + grid.x / step
-		for y in range(0, grid.y + 1, step):
-			for x in range(0, grid.x + 1, step):
-				var slot := y * (grid.x + 1) + x
-				assert(is_finite(errors[slot]), "Missing vertex on costume atlas")
-				var i := vertices[slot]
-				var pos: Vector3 = source[Mesh.ARRAY_VERTEX][i] * height_scale
-				if arm:
-					pos.z += 0.34 * maxf(0.0, 1.12 - pos.y)
-					if step == 1:
-						pos.y += 0.036 * smoothstep(grid.y - 3.0, grid.y, y)
-				positions.append(pos)
-				normals.append(source[Mesh.ARRAY_NORMAL][i])
-				uv.append(source[Mesh.ARRAY_TEX_UV][i])
-				if x and y:
-					var end := positions.size() - 1
-					indices.append_array(PackedInt32Array([end - width - 1, end - width, end - 1, end - 1, end - width, end]))
-		if arm and step == 1:
-			_fingers(positions, normals, uv, indices)
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = positions
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		arrays[Mesh.ARRAY_TEX_UV] = uv
-		arrays[Mesh.ARRAY_INDEX] = indices
-		var geometry := ArrayMesh.new()
-		geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		return geometry
-
-class Pattern:
-	static var mottling: ImageTexture
-	var close: Array[ArrayMesh] = []
-	var distant: Array[ArrayMesh] = []
-	var material := ShaderMaterial.new()
-
-	func _init(model: Dictionary) -> void:
-		var scene: PackedScene = load("res://models/%s.glb" % model.id)
-		var figure := scene.instantiate()
-		var body: MeshInstance3D = figure.find_children("*", "MeshInstance3D")[0]
-		material.shader = preload("res://revenant_skin.gdshader")
-		if not mottling:
-			var noise := FastNoiseLite.new()
-			noise.frequency = 0.067
-			noise.fractal_octaves = 3
-			var image := noise.get_seamless_image(256, 256)
-			image.generate_mipmaps()
-			mottling = ImageTexture.create_from_image(image)
-		material.set_shader_parameter("mottling", mottling)
-		material.set_shader_parameter("costume", body.get_active_material(0).albedo_texture)
-		material.set_shader_parameter("eyes", model.eyes)
-		material.set_shader_parameter("mouth", model.mouth)
-		var source := body.mesh.surface_get_arrays(0)
-		var height_scale := 1.81 / body.mesh.get_aabb().size.y
-		figure.free()
-		var islands: Array[Island] = [
-			Island.new(Rect2(8.5, 8.5, 783, 464), Vector2i(48, 36)),
-			Island.new(Rect2(1563.5, 8.5, 439, 947), Vector2i(18, 24)),
-			Island.new(Rect2(1105.5, 8.5, 439, 947), Vector2i(18, 24)),
-			Island.new(Rect2(8.5, 492.5, 1079, 1519), Vector2i(24, 24)),
-			Island.new(Rect2(1563.5, 977.5, 439, 1019), Vector2i(18, 24)),
-			Island.new(Rect2(1105.5, 977.5, 439, 1019), Vector2i(18, 24)),
-		]
-		var uv: PackedVector2Array = source[Mesh.ARRAY_TEX_UV]
-		for i in uv.size():
-			var px := uv[i] * 2048.0
-			var part: int
-			if px.x < 1100:
-				if px.y < 480 and px.x > 800:
-					continue
-				part = HEAD if px.y < 480 else CHEST
-			elif px.y < 960:
-				part = LEFT if px.x > 1550 else RIGHT
-			else:
-				part = LEFT_LEG if px.x > 1550 else RIGHT_LEG
-			islands[part].sample(i, px)
-		for part in islands.size():
-			var arm := part == LEFT or part == RIGHT
-			var island := islands[part]
-			close.append(island.mesh(source, height_scale, 1, arm))
-			distant.append(island.mesh(source, height_scale, 4 if part == HEAD else 3, arm))
-
 class Costume:
-	static var _patterns := {}
 	var close: Array[Batch] = []
 	var distant: Array[Batch] = []
 	var hem: float
 	var torso_length: float
 	var head_center: Vector3
 
-	func _init(parent: Node3D, model: Dictionary, capacity: int) -> void:
-		if not _patterns.has(model.id):
-			_patterns[model.id] = Pattern.new(model)
-		var pattern: Pattern = _patterns[model.id]
+	func _init(parent: Node3D, model: int, capacity: int) -> void:
+		var pattern: Pattern = Pattern.get_hide(model)
 		hem = pattern.close[CHEST].get_aabb().position.y
 		torso_length = pattern.close[CHEST].get_aabb().size.y
 		head_center = pattern.close[HEAD].get_aabb().get_center()
@@ -242,13 +104,13 @@ var _routes: Routes
 func setup(zombies: Array, routes: Routes, reserve := 0) -> void:
 	_routes = routes
 	var slots := maxi(zombies.size(), reserve)
-	var capacity := ceili(float(slots) / CAST.size())
-	for model: Dictionary in CAST:
-		_costumes.append(Costume.new(self, model, capacity))
+	for model in range(Pattern.SHAMAN+1):
+		_costumes.append(Costume.new(self, model, slots))
 	for i in slots:
 		var actor := Actor.new()
 		actor.joints.resize(RIGHT_LEG + 1)
-		actor.costume = _costumes[(i + i / CAST.size()) % CAST.size()]
+		if i < zombies.size():
+			actor.costume = _costumes[CAST[zombies[i].variant]]
 		actor.seed = fmod(0.36 + i * 0.618034, 1.0)
 		actor.height = 0.974 + 0.061 * fmod(0.5 + i * 0.414214, 1.0)
 		_actors.append(actor)
@@ -291,6 +153,7 @@ func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 	for i in zombies.size():
 		var z: Swarm.Zombie = zombies[i]
 		var actor := _actors[i]
+		actor.costume = _costumes[CAST[z.variant]]
 		actor.foot = z.position
 		if z.dead:
 			if actor.down == 0:
@@ -348,12 +211,14 @@ func pose(delta: float, zombies: Array, viewer: Vector3) -> void:
 			if not (z.left if side == 1 else z.right):
 				continue
 			var arm := LEFT if side == 1 else RIGHT
-			var reach := -0.77 + side * (seed - 0.5) * 1.27 + side * (0.23 * swing - 0.09 * lift) + 0.13 * sway
-			if z.variant == Swarm.ACID:
-				reach -= 0.42
-			elif z.variant == Swarm.RUNNER:
-				reach += 0.50 + side * swing * 0.52
-			reach = lerpf(reach, -1.32, bite)
+			var reach := -0.39 + 0.52*side*swing + 0.09*sway
+			if CAST[z.variant] == Pattern.HOUND:
+				reach = lerpf(reach - 0.43,-1.67,bite)
+			elif side < 0:
+				if CAST[z.variant] == Pattern.AXE:
+					reach = lerpf(-2.11 + 0.19*swing,-0.16,bite)
+				else:
+					reach = lerpf(0.64 + 0.24*swing,-0.34,bite)
 			var flare := side * (0.10 + 0.04 * lift + fall * 0.58 + absf(limp))
 			var shoulder := Basis.from_euler(Vector3(lerpf(reach, 0.0, fall), side * (0.085 * sway - 0.08), flare))
 			actor.joints[arm] = torso * _pivot(Vector3(0.19 * side, 1.43, 0), shoulder)

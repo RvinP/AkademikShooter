@@ -15,31 +15,86 @@ func _run() -> void:
 		_event(KEY_W,false)
 		game.player.position = site
 		game.player.velocity = Vector3.ZERO
-		await _hold(19.65)
+		while game.outside < game.SILENCE:
+			await physics_frame
 		_expect(game.watchers.size() == 7,"Siedem postaci w lesie przy %s" % site)
 		var origins := PackedVector3Array()
 		for hunter in game.watchers:
 			origins.append(hunter.position)
 			_expect(_hidden(hunter.position),"Pień zasłania postać, zanim się wychyli")
-		await _hold(5.0)
-		for i in game.watchers.size():
-			var watcher = game.watchers[i]
-			var motion: Vector3 = watcher.position-origins[i]
-			var side: Vector3 = origins[i] - game.player.position
-			_expect(watcher.visible and not _hidden(watcher.position),"Po wychyleniu można zobaczyć twarz")
-			_expect(motion.length() > 0.4 and motion.length() < 1.7 and absf(motion.dot(side.normalized())) < 0.06,"Łowca wychodzi o krok w bok, nie rusza na gracza")
-			origins[i] = watcher.position
-		game.player.position = Vector3(0,0,3)
-		await _hold(2.0)
-		for i in game.watchers.size():
-			_expect(origins[i].is_equal_approx(game.watchers[i].position),"Obserwator zostaje przy drzewie")
+		var running := 0
+		var seen := 0
+		for sample in 8:
+			await _hold(0.9)
+			for i in game.watchers.size():
+				var hunter = game.watchers[i]
+				if hunter.visible and not _hidden(hunter.position):
+					seen += 1
+				if sample >= 3 and origins[i].distance_to(hunter.position) > 0.9:
+					running += 1
+				origins[i] = hunter.position
+		_expect(seen > 0 and running >= 28,"Widać łowców w ciągłym biegu między drzewami: %d / %d" % [seen,running])
+		var stone = game.echoes.stone
+		_expect(stone.landed == 1 and (stone.target-site).dot(-game.player.basis.z) > 4,"Ostrzeżenie ląduje przed graczem")
 		_expect(game.life == 100,"Nikt nie atakuje")
+	await _encounters()
 	_press(KEY_E)
 	await physics_frame
 	_expect(current_scene == game,"Po spotkaniu E nie przenosi do jaskini")
 	await _approach()
 	print("CHECK_FOREST: failed=",failures)
 	quit(int(failures != 0))
+
+func _encounters() -> void:
+	var echo = game.echoes
+	game.player.position = Vector3(0,0,-103)
+	await _hold(10.3)
+	_expect(echo.sky.visible,"Po przerwie nad drzewami widać olbrzyma")
+	var height: float = echo.sky.position.y
+	_press(KEY_ESCAPE)
+	await _hold(0.5)
+	_expect(echo.sky.position.y == height,"Pauza zatrzymuje nalot")
+	_press(KEY_ESCAPE)
+	await _hold(6.6)
+	_expect(echo.sky.position.y < height-50 and game.life == 100,"Pozorowany atak z nieba")
+	await _hold(4.0)
+	_expect(not echo.sky.visible and game.life == 100,"Istota znika bez obrażeń")
+	for site in game.Trail.TOWNS.size():
+		game.player.position = game.Trail.TOWNS[site]+Vector3.BACK*16
+		await _hold(1.2)
+		_expect(echo.camps.visible and echo.kind == echo.CAMP and echo.index == site,"Aktywna osada %d" % site)
+		var before: Vector3 = echo.camps.tribe[3].position
+		_press(KEY_E)
+		await _hold(2.8)
+		_expect(echo.camps.called >= 0 and before.distance_to(echo.camps.tribe[3].position)>0.3,"Interwencja w polowanie, walkę lub ratunek")
+		if site == 0:
+			_expect(echo.camps.mammoth.position.z < -8,"Mamut wyrwał się z okrążenia")
+	for i in 2:
+		var center: Vector3 = game.Trail.LAKES[i]
+		game.player.position = Vector3(game.Trail.road(center.z),0,center.z)
+		await _hold(1.5)
+		var gap: float = game.choir.position.distance_to(game.player.position)
+		_expect(echo.kind == echo.LAKE,"Brzeg ma własną akcję")
+		_press(KEY_E)
+		await _hold(1.2)
+		_expect(echo.flock.visible if i == 0 else game.choir.position.distance_to(game.player.position)<gap*0.52,"Płoszenie lub wezwanie chóru")
+		await _hold(3.1)
+	for i in echo.GIANTS.size():
+		var point: Vector3 = echo.GIANTS[i]
+		game.player.position = point+Vector3.BACK*26
+		await _hold(0.42)
+		_expect(echo.kind == echo.GIANT and echo.index == i,"Budzenie olbrzyma %d" % i)
+		var chest: Node3D = game.elders._elders[i].chest if i < 6 else echo.gods._gods[i-6].chest
+		var angle := chest.rotation.x
+		_press(KEY_E)
+		await _hold(1.03)
+		_expect(chest.rotation.x > angle+0.12,"Olbrzym pochyla się wskutek zawołania")
+		await _hold(3)
+	game.player.position = game.Trail.Mouth.EXIT+Vector3.BACK*36
+	await _hold(0.5)
+	_press(KEY_E)
+	await _hold(0.6)
+	_expect(echo.flock.visible and game.life == 100,"Jaskinia odpowiada rojem, nie przenosi gracza")
 
 func _approach() -> void:
 	change_scene_to_file("res://prologue.tscn")
@@ -67,7 +122,7 @@ func _approach() -> void:
 			if not space.intersect_ray(wall).is_empty():
 				solid = true
 				break
-		_expect(solid,"We wsi stoi zabudowa: %s" % center)
+		_expect(solid,"W obozie stoją szałasy: %s" % center)
 	for center: Vector3 in game.Trail.LAKES:
 		var bank := Vector3(game.Trail.road(center.z),0.38,center.z)
 		var cast := PhysicsRayQueryParameters3D.create(bank,center+Vector3.UP*0.38,1)

@@ -71,7 +71,7 @@ func setup_menu() -> void:
 	levels.position = Vector2(80,194)
 	levels.add_theme_constant_override("separation",10)
 	add_child(levels)
-	_option(levels,"Las i wioski",KEY_1)
+	_option(levels,"Las i obozy",KEY_1)
 	_option(levels,"Jaskinia",KEY_2)
 	_option(levels,"Kraina nad chmurami",KEY_3)
 	immunity = _option(levels,"",KEY_I)
@@ -165,6 +165,7 @@ func _levels() -> void:
 	_text("W jaskini",80,501,19,GOLD,true)
 	_text("B   Wystrzel czarną dziurę w stronę celownika.",80,538,17)
 	_text("I    Włącz lub wyłącz nieśmiertelność.",80,567,17)
+	_text("U   Ulepsz trzymaną broń bez odłamka.",80,596,17)
 
 func _cover() -> void:
 	if game.state == "help":
@@ -189,7 +190,7 @@ func _help() -> void:
 	_panel(Rect2(0,0,1280,720),INK)
 	_text("Pomoc",78,92,48,TEXT,true)
 	_text("Las",80,161,25,MINT,true)
-	_text("Idź za ogniem przez trzy wsie. Miń dwa",80,199,19)
+	_text("Idź za ogniem przez obozy. Miń dwa",80,199,19)
 	_text("jeziora i wejdź do jaskini na końcu szlaku.",80,227,19)
 	_text("Jaskinia",80,261,25,MINT,true)
 	_text("Zbieraj broń w biegu. Odeprzyj sześć fal",80,299,19)

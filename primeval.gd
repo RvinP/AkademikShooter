@@ -7,6 +7,7 @@ const TILE := 32
 const ROW := TILE + 1
 const RADIUS := 4
 const Elders = preload("res://forest_elders.gd")
+const GIANTS = Elders.POSITIONS + preload("res://old_gods.gd").POSITIONS
 const Mouth = Trail.Mouth
 const WAKE := Vector2(0, 5)
 const CLIFF := Rect2(-21, Mouth.EXIT.z - 17, 42, 24)
@@ -255,7 +256,7 @@ func _reserved(p: Vector3, radius: float) -> bool:
 	var point := Vector2(p.x,p.z)
 	if CLIFF.has_point(point) or point.length_squared() < 100 or _glade(p) < 3.1 + radius or Trail.clear_land(p):
 		return true
-	for base: Vector3 in Elders.POSITIONS:
+	for base: Vector3 in GIANTS:
 		if absf(p.z-base.z) > 102:
 			continue
 		var giant := Vector2(base.x,base.z)

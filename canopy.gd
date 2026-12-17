@@ -9,12 +9,22 @@ var score := 0
 var fight_time := 0.0
 var wings := false
 var manual_view := false
+var mourner := preload("res://castle_mourner.gd").new()
+var cradle := preload("res://castle_cradle.gd").new()
 var choir := preload("res://choir.gd").new(Vector3(-3.3,3.8,2.4))
+var sky := preload("res://sky_devourer.gd").new(21.0)
 
 func _ready() -> void:
 	add_child(preload("res://cloud_sea.gd").new())
 	add_child(Garden.new())
+	mourner.position = Vector3(-83,-18,-132)
+	mourner.rotation.y = 0.77
+	add_child(mourner)
+	cradle.position = Vector3(88,-18,-121)
+	cradle.rotation.y = -0.84
+	add_child(cradle)
 	add_child(choir)
+	add_child(sky)
 	add_child(sound)
 	sound.highland()
 	gear = Node3D.new()
@@ -48,7 +58,11 @@ func _physics_process(delta: float) -> void:
 			player.velocity.y = 0
 			player.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 			sound.play("key")
-	choir.pose(elapsed,camera.global_position)
+	var eye := camera.global_position
+	choir.pose(elapsed,eye)
+	mourner.pose(elapsed,eye)
+	cradle.pose(elapsed,eye)
+	sky.advance(delta,camera,sound)
 	hud.queue_redraw()
 
 func _fly(delta: float) -> void:

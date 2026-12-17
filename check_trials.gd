@@ -31,6 +31,19 @@ func _test_fight() -> void:
 	_expect(game.state == "lost","Wyłączenie ochrony przywraca śmiertelne obrażenia")
 	if await _enter(KEY_ENTER):
 		_expect(game.testing and not game.immortal and not game.hole.visible,"Powtórka zachowuje tryb, ale nie stary wir")
+		_press(KEY_U)
+		_expect(game.hotbar.is_empty(),"Nie można ulepszyć pustej dłoni")
+		for i in game.Props.NOVA:
+			var kind: int = game.Props.NOVA - 1 - i
+			game._pickup(kind)
+			_press(KEY_1+i)
+			_press(KEY_ESCAPE)
+			_press(KEY_U)
+			_press(KEY_ESCAPE)
+			_expect(not game.gear.levels[kind],"Ulepszenia zatrzymane podczas pauzy")
+			for step in 8:
+				_press(KEY_U)
+				_expect(game.gear.levels[kind] == mini(7,step+1) and not game.shards,"Podnoszenie poziomu właściwej broni aż do limitu")
 
 func _run() -> void:
 	change_scene_to_file("res://main.tscn")
@@ -60,6 +73,14 @@ func _run() -> void:
 			await _hold(2.15)
 			_event(KEY_W,false)
 			_expect(game.wings and game.pitch > 0.4,"Wyjście na wyspy odsłania niebo i odblokowuje lot")
+			_event(KEY_SPACE,true)
+			await _hold(3.8)
+			_event(KEY_SPACE,false)
+			var face: Vector3 = game.cradle._skull.rotation
+			await _hold(16.8)
+			_expect(game.cradle._skull.rotation != face and game.sky.visible,"W locie porusza się strażnik, widać nalot")
+			await _hold(9.4)
+			_expect(not game.sky.visible and game.state == "play","Po nalocie lot trwa")
 			_press(KEY_ESCAPE)
 	if await _enter(KEY_M):
 		_press(KEY_T)

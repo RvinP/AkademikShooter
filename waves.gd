@@ -21,7 +21,8 @@ const WAVES := [
 const HALFWAY := 3
 const DROPS := {
 	Props.CLAWS: [Vector3(0,0,27)],
-	Props.SWORD: [Vector3(0,0,24), Vector3(-2.2,0,28), Vector3(-5,0,22), Vector3(5,0,12), Vector3(0,0,3), Vector3(-5,0,-12), Vector3(5,0,-21), Vector3(0,0,-26)],
+	Props.SWORD: [Vector3(0,0,24), Vector3(0,0,3), Vector3(0,0,-26)],
+	Props.SHARD: [Vector3(-2.2,0,28), Vector3(-5,0,22), Vector3(5,0,12), Vector3(-5,0,-12), Vector3(5,0,-21)],
 	Props.PISTOLS: [Vector3(2.2,0,28), Vector3(0,0,20), Vector3(-5,0,0)],
 	Props.BELLOWS: [Vector3(0,0,17)],
 	Props.FLAIL: [Vector3(0,0,14)],
@@ -37,7 +38,8 @@ class Checkpoint:
 	var unlocked: Array[bool]
 	var hotbar: Array[int]
 	var ammo: Dictionary
-	var sword_level: int
+	var levels: PackedByteArray
+	var shards: int
 	var charges: int
 	var slot: int
 	var time: float
@@ -48,7 +50,8 @@ class Checkpoint:
 		unlocked = game.unlocked.duplicate()
 		hotbar = game.hotbar.duplicate()
 		ammo = game.ammo.duplicate(true)
-		sword_level = game.gear.sword_level
+		levels = game.gear.levels.duplicate()
+		shards = game.shards
 		charges = game.charges
 		slot = game.slot
 		time = game.elapsed
@@ -59,6 +62,7 @@ class Checkpoint:
 
 var checkpoint: Checkpoint
 var ammo: Dictionary
+var shards := 0
 var reload_left := 0.0
 var _recoil := 0.0
 var cave := Grotto.new()
@@ -89,7 +93,8 @@ func _setup_level() -> void:
 		unlocked.assign(checkpoint.unlocked)
 		hotbar.assign(checkpoint.hotbar)
 		ammo = checkpoint.ammo.duplicate(true)
-		gear.sword_level = checkpoint.sword_level
+		gear.levels = checkpoint.levels.duplicate()
+		shards = checkpoint.shards
 		charges = checkpoint.charges
 		slot = checkpoint.slot
 		elapsed = checkpoint.time
@@ -116,6 +121,10 @@ func _setup_level() -> void:
 	sound.start_siege()
 
 func _pickup(kind: int) -> void:
+	if kind == Props.SHARD:
+		shards += 1
+		_notice("Krwawy odłamek   /   U   Ulepsz broń w ręku")
+		return
 	if kind == Props.AMMO:
 		for gun in GUNS:
 			ammo[gun].reserve += GUNS[gun].capacity
@@ -124,10 +133,9 @@ func _pickup(kind: int) -> void:
 	if kind in GUNS:
 		if unlocked[kind]:
 			ammo[kind].reserve += GUNS[kind].capacity
-			_notice("%s    +%d" % [gear.names[kind],GUNS[kind].capacity])
-			return
-		ammo[kind].magazine = GUNS[kind].capacity
-		ammo[kind].reserve += 2 * GUNS[kind].capacity
+		else:
+			ammo[kind].magazine = GUNS[kind].capacity
+			ammo[kind].reserve += 2 * GUNS[kind].capacity
 	super(kind)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -145,6 +153,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_reload()
 		elif event.physical_keycode == KEY_G:
 			_use_blood = true
+		elif event.keycode == KEY_U:
+			if not unlocked[slot]:
+				_notice("Najpierw podnieś broń")
+			elif not testing and not shards:
+				_notice("Znajdź czerwony odłamek")
+			elif _upgrade(slot) and not testing:
+				shards -= 1
 		elif testing and event.keycode == KEY_B:
 			hole.queued = true
 		elif testing and event.keycode == KEY_I:
@@ -255,11 +270,11 @@ func _use(tool: int, origin: Vector3, direction: Vector3) -> String:
 		Props.HARPOON: sound.play("snare")
 		Props.BELLOWS: sound.play("spit")
 		Props.COIL: sound.play("flash")
-	var hit: String = swarm.use(tool,origin,direction,gear.sword_level)
+	var hit: String = swarm.use(tool,origin,direction,gear.levels[tool])
 	return "boss" if _strike_boss(tool,origin,direction) else hit
 
 func _strike_boss(tool: int, origin: Vector3, direction: Vector3) -> bool:
-	if not hunt.strike(tool,origin,direction,gear.sword_level):
+	if not hunt.strike(tool,origin,direction,gear.levels[tool]):
 		return false
 	trails.impact(-1,"boss",hunt.impact,direction,false)
 	return true
@@ -274,7 +289,7 @@ func _shoot(tool: int, origin: Vector3, direction: Vector3) -> String:
 	camera.rotation.x = pitch
 	trails.start = gear.shoot(tool,step_phase,elapsed)
 	var limit := hunt.pistol_reach(origin,direction) if tool == Props.PISTOLS else INF
-	var hit: String = swarm.use(tool,origin,direction,0,limit)
+	var hit: String = swarm.use(tool,origin,direction,gear.levels[tool],limit)
 	if (tool == Props.STAKE or hit.is_empty()) and _strike_boss(tool,origin,direction):
 		return "boss"
 	if hit.is_empty():
@@ -311,7 +326,13 @@ func _finish_fight() -> void:
 	var batch: Dictionary = WAVES[wave]
 	swarm.reinforce(batch.count,player.position,wave+1)
 	sound.play("near")
-	_notice("Punkt kontrolny   /   Fala 4" if wave == HALFWAY else "Fala %d    /    +%d    /    %s" % [wave+1,batch.count,swarm.TYPES[wave]])
+	if wave == 2 or wave == 4:
+		shards += 1
+		_notice("Fala %d    /    Odłamek z bossa    /    U   Ulepsz broń" % [wave+1])
+	elif wave == HALFWAY:
+		_notice("Punkt kontrolny   /   Fala 4")
+	else:
+		_notice("Fala %d    /    +%d    /    %s" % [wave+1,batch.count,swarm.TYPES[wave]])
 
 func _check_exit(foot: Vector3) -> void:
 	waypoint = Grotto.GATE

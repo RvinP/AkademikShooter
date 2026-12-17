@@ -2,12 +2,21 @@ extends Node3D
 
 const M = preload("res://masonry.gd")
 const MINT := 0x78ffda
-enum { CLAWS, SWORD, HARPOON, PISTOLS, BELLOWS, FLAIL, COIL, STAKE, NOVA, KIT, AMMO }
+enum { CLAWS, SWORD, HARPOON, PISTOLS, BELLOWS, FLAIL, COIL, STAKE, NOVA, KIT, AMMO, SHARD }
 const REACH := [1.9, 2.4, 30.0, 55.0, 10.0, 4.5, 40.0, 90.0, 5.5]
 const MAX_LEVEL := 7
 
-static func reach(kind: int, sword_level: int = 0) -> float:
-	return REACH[kind] + (sword_level * 0.6 if kind == SWORD else 0.0)
+const GROWTH := [0.15, 0.6, 0.0, 0.0, 0.0, 0.4, 0.0, 0.0, 0.0]
+const EVOLUTION := ["Dłuższe szpony i więcej leczenia", "Dłuższe ostrze", "Szerszy chwyt kotwy", "Dalszy rykoszet", "Szerszy wachlarz ognia", "Większy krąg uderzenia", "Dłuższy łańcuch wyładowań", "Szersza salwa trzech gwoździ"]
+
+static func reach(kind: int, level := 0) -> float:
+	return REACH[kind] + GROWTH[kind] * level
+
+static func flame_edge(level: int) -> float:
+	return 0.8 - level * 0.055
+
+static func spread(level: int) -> float:
+	return 0.035 * level
 
 class Pickup extends Node3D:
 	var kind: int
@@ -25,6 +34,13 @@ func setup(gear: Node3D, gate: Vector3, layout: Dictionary) -> void:
 
 		for pos in layout.get(kind, []):
 			place_weapon(gear,pos,kind)
+	for pos in layout[SHARD]:
+		m.at(_drop(pos, SHARD))
+		var tilt := Basis(Vector3.BACK, PI/4)
+		m.put(Vector3.ZERO, Vector3(0.31,0.31,0.14), 0xff2449, M.GLOW, M.BOX, tilt)
+		for turn in 4:
+			var frame := tilt * Basis(Vector3.BACK, turn*PI/2)
+			m.put(frame.y*0.26, Vector3(0.56,0.038,0.06), M.GOLD, M.GLOW, M.BOX, frame)
 	for pos in layout[NOVA]:
 		m.at(_drop(pos, NOVA))
 		m.put(Vector3.ZERO, Vector3.ONE*0.32, MINT, M.GLOW, M.BALL)

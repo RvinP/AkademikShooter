@@ -79,7 +79,7 @@ class Elder:
 				_attach(right, Regalia.orrery(), Vector3(-0.24, -8.24, 3.7), hide)
 				_attach(chest, Regalia.corona(), Vector3(0, 6.65, -1.65), hide)
 
-	func observe(time: float, viewer: Vector3, distance_squared: float) -> void:
+	func observe(time: float, viewer: Vector3, distance_squared: float, cry: float) -> void:
 		var cycle := time * rate + phase
 		var breath := sin(cycle + 0.26 * sin(1.7 * cycle))
 		var sway := sin(cycle * 0.53 + phase)
@@ -129,6 +129,10 @@ class Elder:
 				left.rotation.z += 0.38 * approach
 				ornaments[0].rotation = Vector3(0.54 * breath, cycle, -0.62 * cycle)
 				ornaments[1].rotation.z = -0.11 * cycle - 0.83 * approach
+		jaw.rotation.x += 0.65*cry
+		chest.rotation.x += 0.26*cry
+		left.rotation.z += 0.77*cry
+		right.rotation.z -= 0.77*cry
 
 var _elders: Array[Elder] = []
 
@@ -146,11 +150,11 @@ func _init() -> void:
 	_elders.append(Elder.new(trail.get_node("Brood"), MOTH, hide))
 	_elders.append(Elder.new(trail.get_node("Pilgrim"), PILGRIM, hide))
 
-func pose(time: float, viewer: Vector3) -> void:
+func pose(time: float, viewer: Vector3, called := -1, reaction := 0.0) -> void:
 	for elder in _elders:
 		var distance_squared := elder.base.position.distance_squared_to(viewer)
 		var nearby := distance_squared < 280.0 * 280.0
 		if elder.base.visible != nearby:
 			elder.base.visible = nearby
 		if nearby:
-			elder.observe(time, viewer, distance_squared)
+			elder.observe(time, viewer, distance_squared, reaction if called == elder.encounter else 0.0)

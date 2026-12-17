@@ -213,7 +213,7 @@ func _hunger(god: God) -> void:
 			_hook(Vector3(s*0.95,0,1.28),Vector3(s*1.81,-0.54,3.71),Vector3(s*1.33,-2.54,4.41),0.52,SCAR,HORN)
 		_skin.attach(jaw)
 
-func pose(time: float, viewer: Vector3) -> void:
+func pose(time: float, viewer: Vector3, called := -1, reaction := 0.0) -> void:
 	for i in _gods.size():
 		var god := _gods[i]
 		var distance := god.position.distance_to(viewer)
@@ -223,10 +223,11 @@ func pose(time: float, viewer: Vector3) -> void:
 		var cycle := time*(0.74-0.09*i)+i*2.7
 		var breath := sin(cycle+0.29*sin(cycle*1.8))
 		var lean := sin(cycle*0.53)
-		var near := 1.0-smoothstep(25.0,79.0,distance)
+		var cry := reaction if i == called else 0.0
+		var near := 1.0-smoothstep(25.0,79.0,distance)+cry
 		var target := god.to_local(viewer)
 		var turn := atan2(target.x,maxf(8.0,target.z))
-		god.chest.rotation = Vector3(0.037*breath+near*(0.04+0.07*i),0.19*turn,0.056*lean)
+		god.chest.rotation = Vector3(0.037*breath+0.29*cry+near*(0.04+0.07*i),0.19*turn,0.056*lean)
 		god.chest.scale = Vector3(1.0+0.021*breath,1.0+0.026*breath,1.0+0.033*breath)
 		var gaze := god.chest.to_local(viewer)-god.head.position
 		var pitch := -atan2(gaze.y,Vector2(gaze.x,gaze.z).length())

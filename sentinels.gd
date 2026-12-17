@@ -10,9 +10,9 @@ const RAM := 4
 const BELL := 5
 const WEAVER := 6
 const KINDS := {
-	RAM: {title = "Taran", hint = "Zejdź z toru szarży", cue = "stomp", reach = 14.0, speed = 6.8, warning = 1.05, radius = 0.78},
-	BELL: {title = "Dzwonnik", hint = "Przeskocz falę dzwonu", cue = "toll", reach = 12.0, speed = 7.0, warning = 0.95, radius = 0.74},
-	WEAVER: {title = "Tkaczka", hint = "Stań między nićmi", cue = "snare", reach = 14.0, speed = 7.6, warning = 1.15, radius = 0.68}
+	RAM: {title = "Taran rodu Kości", hint = "Zejdź z toru szarży", cue = "stomp", reach = 14.0, speed = 6.8, warning = 1.05, radius = 0.78},
+	BELL: {title = "Wieszcz Popiołu", hint = "Przeskocz falę dzwonu", cue = "toll", reach = 12.0, speed = 7.0, warning = 0.95, radius = 0.74},
+	WEAVER: {title = "Tkaczka podziemi", hint = "Stań między nićmi", cue = "snare", reach = 14.0, speed = 7.6, warning = 1.15, radius = 0.68}
 }
 const RUSH := 18.0
 const RING := 17.0

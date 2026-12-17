@@ -16,7 +16,7 @@ const CHEST := AABB(Vector3(-0.215, 0.75, -0.16), Vector3(0.43, 0.70, 0.32))
 const LEG := AABB(Vector3(0, 0, -0.105), Vector3(0.21, 0.76, 0.25))
 const HIP := Vector3(0, 0.88, 0)
 enum { STRAY, RUNNER, ACID, BRUTE, CONVICT, ASH }
-const TYPES := ["Zbłąkany", "Sprinter", "Żrący", "Siłacz", "Skazaniec", "Popielnik"]
+const TYPES := ["Łowca Kła", "Ogar szczelin", "Szaman jadu", "Łamacz kości", "Topornik", "Ogar popiołu"]
 
 class Zombie:
 	var position: Vector3

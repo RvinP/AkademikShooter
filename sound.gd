@@ -1,6 +1,7 @@
 extends Node
 
 const Samples = preload("res://sound_samples.gd")
+const Swarm = preload("res://swarm.gd")
 const Pilgrimage = preload("res://pilgrimage.gd")
 const Elders = preload("res://forest_elders.gd")
 const RATE = Samples.RATE
@@ -27,6 +28,7 @@ var _voice: AudioStreamPlayer3D
 var _scuff: AudioStreamPlayer3D
 var _pipe: AudioStreamPlayer3D
 var _trail: AudioStreamPlayer3D
+var _echo: AudioStreamPlayer3D
 var _trail_in := 0.0
 var _village_turn := 0
 var _distant: AudioStreamPlayer
@@ -83,7 +85,7 @@ func forest() -> void:
 	if not _audible:
 		return
 	var samples := Samples.new(_rng)
-	for cue in ["wind", "scuff", "call", "belfry", "pipe", "bark", "lapping", "bough", "elder"]:
+	for cue in ["wind", "scuff", "call", "impact", "roar", "pipe", "bark", "lapping", "bough", "elder"]:
 		if not _bank.has(cue):
 			_bank[cue] = samples.synthesize(cue)
 	_player("wind",1)
@@ -95,6 +97,12 @@ func forest() -> void:
 	_scuff = _emitter(29,-6)
 	_trail = _emitter(130, -12)
 	_trail.unit_size = 45
+	_echo = _emitter(185, -5)
+	_echo.unit_size = 36
+
+func echo(cue: String, origin: Vector3) -> void:
+	if _audible:
+		_emit(_echo,cue,origin)
 
 func trail(delta: float, listener: Vector3) -> void:
 	if not _audible or _players.wind.stream_paused or _trail.playing:
@@ -105,7 +113,7 @@ func trail(delta: float, listener: Vector3) -> void:
 	for town: Vector3 in Pilgrimage.TOWNS:
 		if listener.distance_squared_to(town) < 84 * 84:
 			match _village_turn:
-				0: _emit(_trail, "belfry", town + Vector3.UP * 12)
+				0: _emit(_trail, "call", town + Vector3.UP * 2)
 				1: _emit(_trail, "pipe", town + Vector3(-16, 2, 4))
 				2: _emit(_trail, "bark", town + Vector3(19, 1, -14))
 			_village_turn = (_village_turn + 1) % 3
@@ -163,7 +171,7 @@ func start_siege() -> void:
 		for cue in SIEGE_DB:
 			if not _bank.has(cue):
 				_bank[cue] = samples.synthesize(cue)
-		for cue in ["scuff", "pipe", "groan", "grunt", "ward"]:
+		for cue in ["scuff", "pipe", "call", "bark", "grunt", "ward"]:
 			if not _bank.has(cue):
 				_bank[cue] = samples.synthesize(cue)
 		_rng.state = _pitch_state
@@ -283,7 +291,8 @@ func advance_siege(delta: float, listener: Vector3, zombies: Array) -> void:
 	if nearest:
 		_speaker = nearest
 		var grunt := voice_range < 16 and _rng.randf() < 0.65
-		_emit(_voice, "grunt" if grunt else "groan", nearest.position + Vector3.UP * 1.51)
+		var cry := "bark" if nearest.variant == Swarm.RUNNER or nearest.variant == Swarm.ASH else "call"
+		_emit(_voice, "grunt" if grunt else cry, nearest.position + Vector3.UP * 1.51)
 		_groan_in = _rng.randf_range(1.0 if grunt else 2.0, 3.3)
 	if foot:
 		_emit(_scuff, "scuff", foot.position)

@@ -17,7 +17,7 @@ const BENDS := [
 	Vector2(36,-2150), Vector2(36,-2230), Vector2(0,-2340),
 	Vector2(0,Mouth.EXIT.z + 12)
 ]
-const PLACES := ["Bór Popielny", "Smolniki", "Jezioro Szeptów", "Rogaty Dzwonnik", "Młyniska", "Martwa Woda", "Ćma Rozlewisk", "Ostatnie Domy", "Pątnik Zaćmienia", "Próg Jaskini"]
+const PLACES := ["Bór Popielny", "Ród Kła", "Jezioro Szeptów", "Rogaty Dzwonnik", "Ognisko Kości", "Martwa Woda", "Ćma Rozlewisk", "Obóz Popiołu", "Pątnik Zaćmienia", "Próg Jaskini"]
 
 static func turn(z: float) -> int:
 	for i in BENDS.size():
