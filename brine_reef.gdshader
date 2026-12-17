@@ -27,7 +27,11 @@ void fragment() {
 	float mineral = 0.17 + 0.34 * silt.b + 0.61 * flakes.r + 0.37 * plane;
 	vec3 rock_color = COLOR.rgb * mineral;
 	ALBEDO = rock_color * (0.63 + caustic);
-	ROUGHNESS = 0.46 + 0.4 * flakes.g;
+	ROUGHNESS = 0.24 + 0.51 * flakes.g;
+	SPECULAR = 0.28 + 0.35 * seam;
 	float pulse = sin(rock.y * 0.18 + silt.r * 3.0 - age) * 0.22 + 0.78;
-	EMISSION = rock_color * (0.08 + COLOR.a * pulse * (0.32 + seam + rim)) + bloom * (0.057 * rim + 0.14 * caustic) * mineral;
+	float relief = 1.0 - smoothstep(31.0, 157.0, length(VERTEX));
+	float glimmer = COLOR.a * pulse * (0.32 + seam + rim);
+	EMISSION = rock_color * (0.026 + glimmer * (0.18 + 0.82 * relief));
+	EMISSION += bloom * (0.057 * rim + 0.14 * caustic) * mineral * relief;
 }

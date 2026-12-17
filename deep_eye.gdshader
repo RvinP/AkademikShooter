@@ -1,5 +1,4 @@
 shader_type spatial;
-render_mode unshaded;
 
 uniform sampler2D patina : repeat_enable, filter_linear_mipmap;
 uniform vec2 pupil;
@@ -58,9 +57,14 @@ void fragment() {
 	hide += vec3(0.03, 0.08, 0.09) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float socket = 1.0 - smoothstep(17.0, 36.0, length(p));
 	hide += vec3(1.0, 0.26, 0.08) * flare * socket * (0.48 * veins + exp(-abs(lid - 0.53) * 1.8));
+	float exposed = 0.0;
 	if (lid < 0.0 && skin.z > 0.0) {
 		vec3 lens = iris(p, grit) * (0.25 + 0.75 * smoothstep(0.0, 3.4, -lid));
-		hide = mix(hide, lens, smoothstep(0.0, 0.36, -lid));
+		exposed = smoothstep(0.0, 0.36, -lid);
+		hide = mix(hide, lens, exposed);
 	}
-	ALBEDO = hide;
+	ALBEDO = hide * (0.84 - 0.73 * exposed);
+	EMISSION = hide * (0.44 + 0.52 * exposed);
+	ROUGHNESS = 0.24 + 0.23 * grit.r;
+	SPECULAR = (0.19 + 0.29 * scales.r) * (1.0 - exposed);
 }

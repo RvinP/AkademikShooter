@@ -1,25 +1,32 @@
 shader_type spatial;
 render_mode unshaded, cull_front, fog_disabled, depth_draw_never;
 
-uniform sampler2D patina : repeat_enable, filter_linear_mipmap;
+uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform float age;
-uniform float daylight = 1.0;
+uniform float daylight;
 uniform vec3 abyss : source_color;
 
 void fragment() {
 	vec3 ray = mat3(INV_VIEW_MATRIX) * -VIEW;
-	vec2 uv = ray.xz / (0.48 + max(0.0, ray.y));
-	vec3 mist = texture(patina, uv * 0.38 + vec2(-age * 0.007, age * 0.014)).rgb;
+	vec3 far_water = ray + CAMERA_POSITION_WORLD * 0.003;
+	vec2 flow = age * vec2(-0.003, 0.004);
+	vec2 uv = far_water.xy + far_water.z * vec2(0.72, -0.34);
+	float cloud = texture(grain, uv * 0.24 + flow).r;
+	float veil = texture(grain, uv * 0.68 - flow * 1.9 + cloud * 0.08).r;
+	float height = smoothstep(-0.68, 0.85, ray.y + 0.14 * (cloud - 0.5));
 	vec2 slant = ray.xz - ray.y * vec2(-0.37, 0.12);
-	float column = atan(slant.y, slant.x) / TAU + 0.004 * mist.g;
-	float beam = texture(patina, vec2(column * 6.0, age * 0.018)).r;
-	float shafts = smoothstep(0.32, 0.8, beam) * smoothstep(-0.31, 0.94, ray.y);
-	float surface = texture(patina, uv * vec2(0.79, 1.61) + mist.r * 0.045 - age * 0.015).b;
-	float glint = exp(-30.0 * abs(surface - 0.54)) * smoothstep(0.28, 1.0, ray.y);
-	float sun = exp(-2.8 * length(slant)) * smoothstep(0.0, 0.83, ray.y);
-	vec3 ink = mix(vec3(0.003, 0.012, 0.025), vec3(0.084, 0.29, 0.34), smoothstep(-0.67, 0.72, ray.y));
-	ink *= 0.68 + mist.r * 0.31 + mist.b * 0.28;
-	ink += vec3(0.14, 0.32, 0.31) * (shafts * 0.65 + sun * (0.34 + surface) + 0.25 * glint);
-	float haze = 0.39 + 0.5 * mist.b + 0.2 * mist.r + 0.11 * ray.y;
-	ALBEDO = mix(abyss * haze, ink, daylight);
+	float angle = atan(slant.y, slant.x) / TAU;
+	float bands = texture(grain, vec2(3.0 * angle + 0.014 * veil, age * 0.006)).r;
+	float shafts = smoothstep(0.32, 0.84, bands) * smoothstep(-0.34, 0.91, ray.y);
+	float sun = exp(-3.1 * length(slant)) * smoothstep(0.0, 0.82, ray.y);
+	vec3 ink = abyss * mix(0.16, 1.46, height) * (0.39 + 0.86 * cloud + 0.4 * veil);
+	ink += vec3(0.015, 0.055, 0.067) * (shafts + sun * 0.71);
+	if (daylight > 0.0) {
+		vec2 swell = ray.xz / (0.46 + max(0.0, ray.y));
+		float surface = texture(grain, swell * vec2(0.97, 1.76) + veil * 0.08 - flow * 4.0).r;
+		float glint = exp(-31.0 * abs(surface - 0.54)) * smoothstep(0.28, 1.0, ray.y);
+		ink += vec3(0.072, 0.19, 0.24) * daylight * height * (0.44 + cloud);
+		ink += vec3(0.17, 0.36, 0.34) * daylight * (shafts * 0.76 + sun * (0.34 + surface) + 0.25 * glint);
+	}
+	ALBEDO = ink;
 }
