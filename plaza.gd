@@ -1,67 +1,42 @@
 extends "res://runner.gd"
 
-const LEAD := 2.0
-const PERIOD := 12.0
-const WINDUP := 8.0
-const REFUGES := [
-	Vector3(-6,0,-9), Vector3(11,0,0), Vector3(-10,0,7), Vector3(6,0,-10),
-	Vector3(-13,0,-3), Vector3(6,0,11), Vector3(1,0,-2)
-]
+const RADIUS := 100.0
+const STRIKE_RADIUS := 7.0
 
+var ground := preload("res://plaza_paving.gd").new()
 var basilica := preload("res://basilica.gd").new()
 var herald := preload("res://last_trumpet.gd").new()
 var queen := preload("res://judgement.gd").new()
-var duel := false
-var peal := 1
-var refuge: Vector3 = REFUGES[0]
-var radius := 5.0
-var warning := 0.0
+var peal := 0
+var strike_point := Vector3.ZERO
 var surge := 0.0
 var flood := 0.0
-var until_impact := LEAD + WINDUP
-var to_circle: float:
-	get:
-		var distance := Vector3(player.position.x,0,player.position.z).distance_to(refuge)
-		return 0.0 if is_equal_approx(distance,radius) else distance-radius
 
 func _ready() -> void:
+	add_child(ground)
 	add_child(basilica)
 	add_child(herald)
-	queen.hide()
 	add_child(queen)
 	add_child(sound)
 	sound.start_plaza()
 	gear = preload("res://thurible.gd").new()
-	gear.hide()
-	_spawn(REFUGES.back() if duel else Vector3(0,0,9))
+	_spawn(Vector3(1,0,-2))
+	player.floor_snap_length = 0.4
+	player.floor_constant_speed = true
 	camera.far = 1000
+	pitch = 0.22
+	camera.rotation.x = pitch
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = preload("res://plaza_hud.gd").new()
 	hud.game = self
 	layer.add_child(hud)
 	_set_state("play")
-	if duel:
-		peal = REFUGES.size()
-		refuge = REFUGES.back()
-		elapsed = LEAD+(peal-1)*PERIOD+WINDUP
-		until_impact = 0
-		pitch = 0.22
-		camera.rotation.x = pitch
-		queen.awaken(self)
+	queen.awaken(self)
 	_scenery()
 
 func _restart() -> void:
-	var level = load(scene_file_path).instantiate()
-	level.duel = duel
-	_continue_to(level)
-
-func menu_action(key: Key) -> void:
-	if key == KEY_N and testing and state == "pause" and not duel:
-		duel = true
-		_restart()
-	else:
-		super(key)
+	_continue_to(load(scene_file_path).instantiate())
 
 func _unhandled_input(event: InputEvent) -> void:
 	super(event)
@@ -73,22 +48,23 @@ func _physics_process(delta: float) -> void:
 		return
 	_move(delta)
 	var foot := Vector2(player.position.x,player.position.z)
-	if foot.length_squared() > 22*22:
-		foot = foot.limit_length(22)
+	if foot.length_squared() > RADIUS*RADIUS:
+		foot = foot.limit_length(RADIUS)
 		player.position = Vector3(foot.x,player.position.y,foot.y)
 	hurt = maxf(0,hurt-delta)
 	hit_time = maxf(0,hit_time-delta)
-	var previous := elapsed
 	elapsed += delta
-	if duel:
-		surge = maxf(0,surge-delta/1.6)
-		queen.advance_fight(self,delta)
-		if queen.fallen > 1.4:
-			if flood == 0:
-				sound.play("deluge")
-			flood = minf(1,(queen.fallen-1.4)/4.0)
-	else:
-		_trumpets(previous)
+	surge = maxf(0,surge-delta/1.6)
+	ground.advance(delta)
+	queen.advance_fight(self,delta)
+	var reached := floori(7.0*(queen.HEALTH-queen.health)/queen.HEALTH)
+	if reached > peal:
+		peal = reached
+		_trumpet()
+	if queen.fallen > 1.4:
+		if flood == 0:
+			sound.play("deluge")
+		flood = minf(1,(queen.fallen-1.4)/4.0)
 	click_slot = -1
 	_scenery()
 	hud.queue_redraw()
@@ -96,29 +72,20 @@ func _physics_process(delta: float) -> void:
 		_continue_to(load("res://ocean.tscn").instantiate())
 
 func _scenery() -> void:
-	basilica.advance(elapsed,peal,refuge,0.0 if duel else radius,warning,surge,flood)
-	herald.advance(elapsed,peal,warning,surge,flood,queen.rush,queen.origin,queen.target)
+	basilica.advance(elapsed,surge,flood)
+	herald.advance(elapsed,peal,0.0,surge,flood,queen.rush,queen.origin,queen.target)
 
-func _trumpets(previous: float) -> void:
-	var start := LEAD + (peal-1)*PERIOD
-	if elapsed >= start+PERIOD and peal < REFUGES.size():
-		peal += 1
-		start += PERIOD
-		refuge = REFUGES[peal-1]
-		radius = 5.0 - (peal-1)/3.0
-	if previous < start and elapsed >= start:
-		sound.trumpet(peal)
-	var impact := start + WINDUP
-	until_impact = impact - elapsed
-	if until_impact > 0:
-		warning = maxf(0,1.0-until_impact/WINDUP)
-		return
-	warning = 0.0
-	surge = maxf(0,1.0+until_impact/1.6)
-	if previous < impact:
-		sound.judgement(peal)
-		if to_circle > 0:
-			_hurt(34 + (peal-1)*2)
-		if peal == REFUGES.size() and state == "play":
-			duel = true
-			queen.awaken(self)
+func _trumpet() -> void:
+	surge = 1.0
+	sound.trumpet(peal)
+	sound.judgement(peal)
+	var ahead := player.position - player.basis.z*(25.0-2.0*peal)
+	ahead.y = 0
+	var flank := player.basis.x*(10.0 if peal%2 == 1 else -10.0)
+	var limit := RADIUS-STRIKE_RADIUS
+	if (ahead+flank).length_squared() > limit*limit and ahead.dot(flank) > 0:
+		flank = -flank
+	strike_point = (ahead+flank).limit_length(limit)
+	strike_point.y = ground.height_at(strike_point)
+	basilica.smite(strike_point)
+	ground.strike(strike_point,STRIKE_RADIUS)
