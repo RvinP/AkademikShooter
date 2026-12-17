@@ -370,8 +370,6 @@ func _fight(encounter: int) -> bool:
 			else:
 				await _evade(encounter,dodges == 0)
 				dodges += 1
-				if encounter == 0 and dodges % 2 == 0:
-					await _hold(0.65)
 			continue
 		if dodges < (1 if game.leaking else 2) or not game.stage.vulnerable or game.reload_left > 0:
 			continue
@@ -382,6 +380,8 @@ func _fight(encounter: int) -> bool:
 			target.x += 12
 		await _look(target,1.0/60)
 		if not game.stage.vulnerable or game.stage.danger > 0:
+			continue
+		if encounter == 0 and game.stage._lash.is_visible_in_tree():
 			continue
 		var health: int = game.stage.health
 		var origin: Vector3 = game.camera.global_position
@@ -561,8 +561,10 @@ func _finale() -> bool:
 	await _hold(2.8)
 	_expect(game.stage.phase == 2 and not game.stage.vulnerable,"Cisza po śmierci kolosa")
 	_frame("7-hush")
-	if smite:
-		await _blocked()
+	var waiting: int = game.stage.health
+	_click()
+	await physics_frame
+	_expect(game.stage.phase == 2 and game.reload_left == 0 and game.stage.health == waiting and game.transition == 0,"W ciemności nie pada strzał i TO nie traci zdrowia")
 	for tick in 240:
 		if game.stage.phase != 2:
 			break
