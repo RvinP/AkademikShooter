@@ -1,5 +1,7 @@
 extends "res://horde_replay.gd"
 
+const Keys = preload("res://bindings.gd")
+
 var frames := OS.get_cmdline_user_args().has("--frames")
 var saved_frames := 0
 var skip_loot := OS.get_cmdline_user_args().has("--skip-loot")
@@ -95,7 +97,7 @@ func _retry(encounter: int) -> bool:
 				break
 		_expect(game.air > 0,"Bez uników zabija cios, a nie brak tlenu")
 	if game.state != "lost" or game.life != 0:
-		_expect(false,"Brak porażki w starciu %d" % (encounter+1))
+		_expect(false,"Brak porażki w starciu %d: życie=%d stan=%s nieśmiertelność=%s" % [encounter+1,game.life,game.state,game.immortal])
 		return false
 	if not await _enter(KEY_ENTER):
 		return false
@@ -183,6 +185,14 @@ func _evade(encounter: int, first: bool) -> void:
 		key = KEY_NONE
 	elif encounter == 2:
 		key = KEY_CTRL if eye.y > 3 else KEY_SPACE
+	elif skip_loot and first and encounter in [3,4]:
+		await _look(eye + Vector3.LEFT*signf(eye.x),1.0/60)
+		var course: String = game.hud.escape_course()
+		key = KEY_NONE
+		for option: Key in [KEY_W,KEY_S]:
+			if course == Keys.label(option):
+				key = option
+		_expect(key != KEY_NONE,"Wskazówka po obrocie w starciu %d: %s" % [encounter+1,course])
 	elif encounter == 5:
 		await _look(eye + Vector3.FORWARD,1.0/60)
 		key = KEY_D if eye.x < game.stage.gap_x else KEY_A
@@ -206,6 +216,15 @@ func _fight(encounter: int) -> bool:
 	_expect(game.weapon == kind and game.inventory == range(kind+1),"Broń z wraku gotowa na kolejną walkę")
 	await _look(game.stage.aim,0.15)
 	_frame("%d-open" % (encounter+1))
+	if skip_loot and encounter in [3,4]:
+		var side := KEY_D if encounter == 3 else KEY_A
+		await _look(game.camera.global_position + Vector3.FORWARD,1.0/60)
+		_event(KEY_SHIFT,true)
+		_event(side,true)
+		await _hold(2.5)
+		_event(side,false)
+		_event(KEY_SHIFT,false)
+		_expect(absf(game.camera.global_position.x) > 28,"Przed ostrzeżeniem dopływam do brzegu areny")
 	if encounter == 3 and not skip_loot:
 		await _leak()
 	var dodges := 0
