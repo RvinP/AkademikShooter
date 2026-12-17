@@ -113,6 +113,10 @@ func synthesize(cue: String) -> AudioStreamWAV:
 			return _judgement(cue)
 		"deluge":
 			return _deluge()
+		"dirge":
+			return _dirge()
+		"salvo", "chitin", "brood", "sting", "hive", "shatter":
+			return _battle(cue)
 		_:
 			return _siege(cue)
 	return _wav(data, RATE)
@@ -439,6 +443,83 @@ func _judgement(cue: String) -> AudioStreamWAV:
 				var at := i * 0.107
 				_tone(data, at, 0.41, 0.27, 1420 - i * 87, 120)
 				_noise(data, at, 0.62, 1.7, 130, 1360)
+	return _normalized(data)
+
+func _dirge() -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	data.resize(8 * RATE)
+	var bells := [130.81, 196.0, 138.59, 98.0]
+	for bar in bells.size():
+		var start := 2.0 * bar
+		var hz: float = bells[bar]
+		_tone(data, start, 1.97, 0.33, hz, hz, 0.041)
+		_tone(data, start, 1.94, 0.23, hz * 2.03, hz * 2.01, 0.09)
+		_tone(data, start, 1.77, 0.12, hz * 3.74, hz * 3.74, 0.016)
+		for beat: float in [0.0, 0.75, 1.5]:
+			var at := start + beat
+			var weight := 1.0 if beat == 0 else 0.64
+			_noise(data, at, 0.29, weight * 1.3, 73, 810)
+			_tone(data, at, 0.48, weight, 94, 42, 0.008)
+			_tone(data, at + 0.13, 0.34, weight * 0.51, 72, 39)
+	for i in data.size():
+		data[i] = 0.86 * tanh(data[i])
+	return _loop(data, RATE, data.size())
+
+func _battle(cue: String) -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	match cue:
+		"salvo":
+			_report(data, false)
+			_tone(data, 0.001, 0.18, 0.79, 125, 43)
+			_noise(data, 0.006, 0.26, 1.62, 42, 330, 0.007)
+			_latch(data, 0.097, 0.62)
+			_tone(data, 0.098, 0.31, 0.14, 748, 729)
+		"chitin":
+			data.resize(RATE / 4)
+			for at: float in [0.029, 0.043, 0.069]:
+				_noise(data, at, 0.048, 0.91, 1350, 8600, 0.0007)
+				_tone(data, at, 0.12, 0.36, 3210 - at * 21000, 716)
+			_tone(data, 0.039, 0.21, 0.47, 520, 97)
+			_noise(data, 0.051, 0.18, 1.21, 260, 1830, 0.01, 74)
+		"brood":
+			data.resize(3 * RATE)
+			_throat(data, 0, 2.94, 64)
+			_throat(data, 0.17, 1.91, 294)
+			_throat(data, 0.23, 1.84, 307)
+			_noise(data, 0.18, 2.36, 1.32, 810, 4100, 0.27, 38)
+			_tone(data, 0.47, 2.49, 0.67, 157, 41, 0.17)
+		"sting":
+			data.resize(roundi(1.34 * RATE))
+			for i in 12:
+				var at := i * (0.13 - 0.004 * i)
+				var hz := 490 + 94 * i
+				_tone(data, at, 0.24, 0.32, hz, hz * 1.19)
+				_noise(data, at, 0.06, 0.58, 510, 6400)
+			_noise(data, 0.72, 0.58, 1.24, 720, 4700, 0.23)
+			_tone(data, 1, 0.33, 0.83, 242, 43)
+			_noise(data, 1, 0.29, 1.21, 190, 3100)
+		"hive":
+			data.resize(roundi(1.31 * RATE))
+			for hz: float in [157, 174, 193, 224, 251]:
+				var phase := 0.0
+				for i in data.size():
+					var t := float(i) / RATE
+					var drift := sin(t * hz * 0.34)
+					phase += TAU * hz / RATE * (0.79 + 0.38 * t + 0.053 * drift)
+					var rush := minf(1, t * 26) * (0.31 + t * t) * minf(1, (1.31 - t) * 5)
+					data[i] += rush * sin(phase) / (1.0 - 0.88 * cos(phase))
+			_noise(data, 0.83, 0.47, 6.4, 540, 4500, 0.16, 77)
+		"shatter":
+			data.resize(3 * RATE)
+			_throat(data, 0, 1.38, 188)
+			_noise(data, 0, 0.35, 1.46, 290, 7600)
+			_tone(data, 0, 2.94, 0.81, 98, 29)
+			_noise(data, 0.18, 2.68, 3.5, 37, 410, 0.12)
+			for i in 21:
+				var at := 0.004 * i * i
+				var hz := _rng.randf_range(470, 3400)
+				_noise(data, at, 0.18, 0.64, 810, 5300)
+				_tone(data, at, 1.32, 0.17, hz, hz * 0.986)
 	return _normalized(data)
 
 func _deluge() -> AudioStreamWAV:

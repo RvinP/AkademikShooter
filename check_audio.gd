@@ -24,9 +24,9 @@ func _check_sample(cue: String) -> void:
 		if i > wave.mix_rate * 0.5:
 			tail = maxi(tail, amplitude)
 	_expect(peak > 4000 and peak < 32000, "Cisza lub przester: " + cue)
-	if cue == "rifle" or cue == "marksman":
+	if cue in ["rifle", "marksman", "salvo"]:
 		_expect(tail > 700 and tail < peak, "Wybrzmienie: " + cue)
-	if cue in ["wind", "vent", "leak"]:
+	if cue in ["wind", "vent", "leak", "dirge"]:
 		_expect(wave.loop_mode == AudioStreamWAV.LOOP_FORWARD and wave.loop_end * 2 == bytes.size(), "Pętla: " + cue)
 		_expect(absi(bytes.decode_s16(0) - bytes.decode_s16(bytes.size() - 2)) < 8000, "Trzask pętli: " + cue)
 
@@ -243,9 +243,25 @@ func _plaza(capture: AudioEffectCapture) -> void:
 			var expected := peal == 7 or peal == i + 1 or peal == i + 4
 			_expect(players[hazard].playing == expected, "Rodzaj uderzenia %d: %s" % [peal, hazard])
 			players[hazard].stop()
-		_expect(players.deluge.playing == (peal == 7), "Zalanie tylko po siódmej trąbie")
-	for cue in hazards + ["deluge"]:
+		_expect(not players.deluge.playing, "Trąba %d nie rozpoczyna potopu" % peal)
+	for cue in hazards + ["dirge", "salvo", "chitin", "brood", "sting", "hive", "shatter", "deluge"]:
 		_check_sample(cue)
+	audio.play("brood")
+	audio.play("sting")
+	audio.play("hive")
+	audio.play("salvo")
+	audio.play("chitin")
+	var battle := await _mix(capture)
+	_expect(players.dirge.playing and players.brood.playing and audio._music.playing and not players.deluge.playing, "Królowa wchodzi przy dźwięku bębnów i chóru, bez potopu")
+	_expect(battle > 0.12 and battle < 1, "Poziom salwy i ataku królowej: %f" % battle)
+	game._set_state("pause")
+	_expect(players.dirge.stream_paused and players.sting.stream_paused and players.hive.stream_paused, "Pauza bębnów, żądła i roju")
+	game._set_state("play")
+	_expect(await _mix(capture) > 0.01, "Po pauzie walka znów jest słyszalna")
+	audio.play("shatter")
+	_expect(not players.dirge.playing and not players.hive.playing and not players.sting.playing, "Śmierć królowej ucisza bębny i ostrzeżenia")
+	audio.play("deluge")
+	_expect(players.shatter.playing and players.deluge.playing, "Potop narasta po pęknięciu pancerza")
 	var flood := Sound._bank.deluge
 	var bytes := flood.data
 	var early := 0

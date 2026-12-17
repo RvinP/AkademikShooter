@@ -14,6 +14,10 @@ const SIEGE_DB := {
 }
 
 const JUDGEMENTS := ["fissure", "shockwave", "firefall"]
+const PLAZA_DB := {
+	"deluge": -1.5, "wind": -17.0, "step": -10.0, "dirge": -11.0,
+	"salvo": -7.0, "chitin": -8.0, "brood": -3.0, "sting": -4.0, "hive": -4.0, "shatter": -3.0
+}
 const OCEAN_DB := {
 	"wind": -14.0, "vent": -17.0, "lapping": -10.0, "abyss": -4.0, "dive": -4.0,
 	"pulse": -6.0, "marksman": -7.0, "snare": -10.0, "impact": -7.0, "toll": -6.0, "slide": -12.0,
@@ -256,17 +260,20 @@ func start_plaza() -> void:
 	if not _audible:
 		return
 	var samples := Samples.new(_rng)
-	for cue in JUDGEMENTS + ["deluge", "wind"]:
+	for cue in JUDGEMENTS + PLAZA_DB.keys():
 		if not _bank.has(cue):
 			_bank[cue] = samples.synthesize(cue)
-		_player(cue, 1)
+		if not _players.has(cue):
+			_player(cue, 1)
+	_players.salvo.max_polyphony = 5
+	_players.chitin.max_polyphony = 2
 	for peal in range(1, 8):
 		var cue := "trumpet%d" % peal
 		if not _bank.has(cue):
 			_bank[cue] = samples.trumpet(peal)
 		_player(cue, 1)
 	_rng.state = _pitch_state
-	_combat_mix({"wind": -17.0, "step": -10.0, "deluge": -1.5})
+	_combat_mix(PLAZA_DB)
 	_players.wind.play()
 	score(0.0, preload("res://antiphon.ogg"), -10.0)
 
@@ -280,7 +287,6 @@ func judgement(peal: int) -> void:
 	if peal == 7:
 		for cue in JUDGEMENTS:
 			play(cue)
-		play("deluge")
 	else:
 		play(JUDGEMENTS[(peal - 1) % JUDGEMENTS.size()])
 
@@ -480,6 +486,13 @@ func play(cue: String) -> void:
 		_silence()
 	elif _phase == 2:
 		return
+	elif cue == "brood":
+		_players.dirge.play()
+	elif cue == "shatter":
+		_players.dirge.stop()
+		_players.brood.stop()
+		_players.sting.stop()
+		_players.hive.stop()
 	elif _siege:
 		match cue:
 			"step":
@@ -487,9 +500,9 @@ func play(cue: String) -> void:
 			"crack":
 				cue = "impact"
 	var player := _players[cue]
-	if cue in ["step", "crack", "hurt", "near", "tile", "gravel", "impact", "blade", "heavy", "stomp"]:
+	if cue in ["step", "crack", "hurt", "near", "tile", "gravel", "impact", "blade", "heavy", "stomp", "chitin"]:
 		player.pitch_scale = _rng.randf_range(0.9, 1.1)
-	elif cue == "rifle" or cue == "marksman":
+	elif cue in ["rifle", "marksman", "salvo"]:
 		player.pitch_scale = _rng.randf_range(0.965, 1.035)
 	player.play()
 
