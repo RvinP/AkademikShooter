@@ -1,11 +1,9 @@
 extends Node3D
 
 signal damage(amount: int)
-signal breach(panel: StaticBody3D)
 signal attack(cue: String)
 
 const Routes = preload("res://swarm_routes.gd")
-const Dorm = preload("res://night_dorm.gd")
 const Form = preload("res://outbreak_form.gd")
 const WINDUP := 0.62
 const CLEAVER_REACH := 2.12
@@ -21,17 +19,13 @@ var hint: String
 var radius: float
 var _wave: int
 var _routes: Routes
-var _dorm: Dorm
 var _form := Form.new()
 var _foot: Vector3
 var _time := 0.0
 var _cooldown := 0.45
 var _charge := 0.0
 var _swing := 0.0
-var _window: Vector3
-var _landing: Vector3
-var _through := Vector3.INF
-var _entering := false
+var _emerging := false
 var _worm: Worm
 var _aim: Vector3
 var _mouth: Vector3
@@ -40,45 +34,42 @@ var _pool_life := [0.0, 0.0]
 var _burn := 0.0
 var _sites: Array[Transform3D] = []
 var _roots := 0
-var _growth := 0.0
+var _next_spread := 0.0
+var _planted := 0.0
 var _burst := 0.0
 var _exposed := false
 
-func setup(wave: int, spawn: Vector3, routes: Routes, dorm: Dorm) -> void:
+func setup(wave: int, spawn: Vector3, routes: Routes, cave: Node3D) -> void:
 	_wave = wave
 	_routes = routes
-	_dorm = dorm
 	_foot = spawn
 	var center := spawn + Vector3.UP * 1.65
 	match wave:
 		1:
-			title = "Rzeźnik z chłodni"
+			title = "Rzeźnik z głębin"
 			hint = "Unikaj kwasu. Odskocz spod tasaka"
 			radius = 0.9
 		2:
 			title = "Cmentarna Dżdżownica"
-			hint = "Wypełza z okna na dziedziniec"
+			hint = "Wyrwie się spod ziemi. Celuj w głowę"
 			radius = 0.82
-			_choose_window()
-			center = _window + Vector3.RIGHT * signf(_window.x) * 0.8
-			_entering = true
+			center.y = -1.35
+			_emerging = true
 			_worm = Worm.new(routes, center)
 			_worm.attack.connect(attack.emit)
 		3:
-			title = "Żywa ściana"
+			title = "Żywa skała"
 			hint = "Omijaj macki. Strzelaj w rdzeń"
 			radius = 0.83
 			center.y = 1.45
 			_cooldown = 1.0
-			_find_surfaces()
+			_find_surfaces(cave)
 	add_child(_form)
 	_form.setup(wave, center)
-	if _entering:
-		_form.head.rotation.y = -signf(_window.x) * PI / 2
 	_form.pose(0.0, 0.0, false, 0.0)
 
 func target() -> Vector3:
-	return Vector3.INF if _entering else _form.head.position
+	return Vector3.INF if _form.head.position.y < 0.25 else _form.head.position
 
 func flash() -> void:
 	_form.flash()
@@ -86,23 +77,24 @@ func flash() -> void:
 func advance(delta: float, player: Vector3) -> void:
 	_time += delta
 	if _worm:
-		if _entering:
-			_emerge(delta)
-			_worm.follow(_form.head.position)
+		var harm := 0
+		if _emerging:
+			_emerge(delta, player)
 		else:
-			var harm := _worm.advance(delta, player, _time)
-			var direction := _worm.facing
-			if _worm.head.y - _form.head.position.y > delta * 3.5:
-				direction = (direction + Vector3.UP * 2.5).normalized()
-			_form.head.position = _worm.head
-			var up := Vector3.RIGHT if absf(direction.y) > 0.99 else Vector3.UP
-			var facing := Basis.looking_at(direction, up, true)
-			_form.head.basis = _form.head.basis.slerp(facing, minf(1, delta * 11.0))
-			hint = _worm.hint
-			if harm:
-				damage.emit(harm)
+			harm = _worm.advance(delta, player, _time)
+		var direction := _worm.facing
+		if _worm.head.y - _form.head.position.y > delta * 3.5:
+			direction = (direction + Vector3.UP * 2.5).normalized()
+		_form.head.position = _worm.head
+		var up := Vector3.RIGHT if absf(direction.y) > 0.99 else Vector3.UP
+		var facing := Basis.looking_at(direction, up, true)
+		_form.head.basis = _form.head.basis.slerp(facing, minf(1, delta * 11.0))
 		_form.coil(_worm.spine, _worm.barbs, _time)
-		_form.pose(delta, _time, true, 0.72 if _entering else _worm.charge)
+		_form.pose(delta, _time, true, 0.72 if _emerging else _worm.charge)
+		if not _emerging:
+			hint = _worm.hint
+		if harm:
+			damage.emit(harm)
 		return
 	_cooldown -= delta
 	var ground := Vector3(player.x, 0, player.z)
@@ -112,7 +104,7 @@ func advance(delta: float, player: Vector3) -> void:
 	var moving := not locked and (not clear or distance > 1.55)
 	var direction := ground - _foot
 	if moving:
-		_routes.chase_ground(player)
+		_routes.chase(player)
 		var step := _routes.towards(_foot, ground) - _foot
 		var speed := 11.6 if distance > 12.0 else 6.8
 		if _wave == 1:
@@ -214,82 +206,51 @@ func _fly(delta: float, player: Vector3) -> void:
 	spit.look_at(next, Vector3.RIGHT if is_equal_approx(_mouth.x, _aim.x) else Vector3.UP, true)
 	spit.position = next
 
-func _choose_window() -> void:
-	var door := Vector3(0, 0, -22)
-	if not _dorm.panels.is_empty():
-		door = _dorm.panels.front().position
-	var gap := INF
-	for window in _dorm.windows:
-		var d := window.distance_squared_to(door)
-		if d < gap:
-			gap = d
-			_window = window + Vector3.UP * 1.05
-	_landing = Vector3(door.x, 1, door.z - 1.18)
+func _emerge(delta: float, player: Vector3) -> void:
+	var point := _worm.head
+	var offset := Vector3(player.x - point.x, 0, player.z - point.z)
+	if offset.length_squared() > 0.0001:
+		_worm.facing = offset.normalized()
+	if _time > 0.42 and offset.length_squared() > 4.0:
+		point = _routes.slide(point, _worm.facing * (4.5 * delta))
+	point.y = lerpf(-1.35, 2.45, smoothstep(0.0, 0.52, _time)) - 1.45 * smoothstep(0.56, 1.0, _time)
+	_worm.follow(point)
+	_emerging = _time < 1.0
 
-func _emerge(delta: float) -> void:
-	var head := _form.head
-	var old := head.position
-	if _time < 0.25:
-		head.position = _window + Vector3.RIGHT * signf(_window.x) * (0.8 - 9.0 * _time)
-	elif _time < 1.1:
-		var t := (_time - 0.25) / 0.85
-		var start := _window - Vector3.RIGHT * signf(_window.x) * 1.45
-		head.position = start.lerp(_landing, t) + Vector3.UP * (2.2 * t * (1.0 - t))
-	elif _through.is_finite():
-		head.position = head.position.move_toward(_through, 14.0 * delta)
-		_entering = head.position != _through
-	else:
-		if not _dorm.panels.is_empty():
-			_landing.x = _dorm.panels.front().position.x
-		head.position = head.position.move_toward(_landing, 22.0 * delta)
-		if head.position == _landing:
-			if _dorm.panels.is_empty():
-				_entering = false
-			else:
-				_through = _landing + Vector3.BACK * 2.4
-				breach.emit(_dorm.panels.front())
-	if not old.is_equal_approx(head.position):
-		head.look_at(head.position + (head.position - old), Vector3.UP, true)
-	if not _entering:
-		hint = _worm.hint
-
-func _find_surfaces() -> void:
-	for collision: CollisionShape3D in _dorm.find_children("*", "CollisionShape3D", true, false):
+func _find_surfaces(cave: Node3D) -> void:
+	for collision: CollisionShape3D in cave.find_children("*", "CollisionShape3D", true, false):
 		var box: BoxShape3D = collision.shape
 		var bounds := collision.global_transform * AABB(-box.size * 0.5, box.size)
-		if bounds.position.y > 0.05 or bounds.end.y < 2.6 or collision.get_parent() in _dorm.panels:
+		if bounds.position.y > 0.05 or bounds.end.y < 2.6:
 			continue
-		var along_x := bounds.size.x > bounds.size.z
-		var width := maxf(bounds.size.x, bounds.size.z)
-		var depth := minf(bounds.size.x, bounds.size.z)
-		if width < 1.45:
-			continue
-		var count := maxi(1, floori(width / 2.2))
-		for side in [-1, 1]:
-			var normal := (Vector3.BACK if along_x else Vector3.RIGHT) * float(side)
+		for normal: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT]:
 			var face := Basis.looking_at(normal, Vector3.UP, true)
-			var center := bounds.get_center() + normal * (depth * 0.5 + 0.04)
+			var width := absf(bounds.size.dot(face.x))
+			if width < 1.45:
+				continue
+			var count := maxi(1, floori(width / 2.2))
+			var center := bounds.get_center() + normal * (absf(bounds.size.dot(normal)) * 0.5 + 0.04)
 			center.y = 1.32
 			for i in count:
 				var p := center + face.x * (width * ((i + 0.5) / count - 0.5))
 				_sites.append(Transform3D(face, p))
 
 func _spread(player: Vector3) -> void:
-	var best := INF
+	var best := 14.0 * 14.0
 	var chosen := -1
+	var torso := player + Vector3.UP
 	for i in _sites.size():
 		var site := _sites[i]
-		var offset := target() - site.origin
-		if offset.length_squared() > 196.0 or offset.dot(site.basis.z) < 0:
-			continue
-		var score := site.origin.distance_squared_to(player)
-		if score < best and _routes.clear(target(), site.origin):
+		var offset := torso - site.origin
+		var score := offset.length_squared()
+		if score < best and offset.dot(site.basis.z) > 0 and _routes.clear(torso, site.origin):
 			best = score
 			chosen = i
 	if chosen >= 0:
 		var root := _form.growths[_roots]
 		root.transform = _sites[chosen]
 		root.show()
+		_planted = _time
 		_sites.remove_at(chosen)
 		_roots += 1
 
@@ -303,9 +264,8 @@ func _can_lash(point: Vector3) -> bool:
 func _infect(delta: float, player: Vector3) -> void:
 	if _burst <= 0 and _charge <= 0:
 		_form.head.position.y = 1.4 + sin(_time * 2.9) * 0.17
-	_growth -= delta
-	if _growth <= 0 and _roots < _form.growths.size() and _burst <= 0 and _cooldown >= 0.8:
-		_growth = 1.23
+	if _time >= _next_spread and _roots < _form.growths.size() and _burst <= 0 and _cooldown >= 0.8:
+		_next_spread = _time + 1.23
 		_spread(player)
 	if _burst > 0:
 		_burst += delta
@@ -325,7 +285,7 @@ func _infect(delta: float, player: Vector3) -> void:
 		var source := target()
 		if i > 0:
 			var root := _form.growths[i - 1]
-			var size := 1.0 if i < _roots else maxf(0.01, smoothstep(0.0, 0.87, 1.23 - _growth))
+			var size := 1.0 if i < _roots else maxf(0.01, smoothstep(0.0, 0.87, _time - _planted))
 			var pulse := sin(_time * 5.8 - i * 1.7)
 			var breadth := 1.0 + _charge * 0.12 + pulse * 0.044
 			var depth := 1.0 + 0.18 * pulse + 0.45 * _charge

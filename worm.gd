@@ -7,7 +7,6 @@ const LENGTH := 22
 const WINDUP := 0.87
 const STRIKE := 0.29
 const RECOVER := 1.12
-const OPENINGS := [Vector3(38, 0, 31), Vector3(33.9, 0, 43.5), Vector3(38, 0, 54)]
 
 var head: Vector3
 var facing := Vector3.BACK
@@ -37,7 +36,7 @@ func _init(routes: Routes, start: Vector3) -> void:
 	_trail.resize(96)
 	_trail.fill(start)
 	spine.resize(LENGTH)
-	_side = -signf(start.x)
+	_side = -1.0 if start.x > 0 else 1.0
 	follow(start)
 
 static func girth(i: int) -> float:
@@ -68,31 +67,18 @@ func follow(point: Vector3) -> void:
 			spine[i] = spine[i - 1] if i > 0 else head
 			continue
 		var center := p
-		if j >= 0:
+		if j >= 0 and center.y > 0.54 * size:
 			center.y = maxf(0.54 * size, center.y - minf(i * 0.095, 0.54 + 0.56 * (1.0 - size)))
 		spine[i] = center
 
 func _walkable(a: Vector3, b: Vector3) -> bool:
 	return _routes.clear(a, b) and _routes.clear(a - Vector3.UP * 0.82, b - Vector3.UP * 0.82)
 
-func _opening(player: Vector3) -> Vector3:
-	var chosen := Vector3.INF
-	for point: Vector3 in OPENINGS:
-		point.x *= signf(player.x)
-		var base := point + Vector3.UP
-		var top := point + Vector3.UP * 6.46
-		if base.distance_squared_to(player) < chosen.distance_squared_to(player) and _walkable(head, base) and _routes.clear(base, top) and _routes.clear(top, player + Vector3.UP * 1.36):
-			chosen = base
-	return chosen
-
-func _plan(player: Vector3, center: Vector3) -> void:
+func _plan(center: Vector3) -> void:
 	_station = Vector3.INF
 	_flank = Vector3.INF
 	_predicted = center
 	_plan_in = 0.24
-	if player.y > 3.5:
-		_station = _opening(player)
-		return
 	var intercept := _routes.landing(center, center + (_velocity * 0.56).limit_length(2.6))
 	var retreat := head.direction_to(intercept)
 	var lateral := retreat.cross(Vector3.UP) * _side
@@ -132,17 +118,14 @@ func _stalk(delta: float, player: Vector3, center: Vector3, time: float) -> void
 		_circling = 0.0
 	if _plan_in <= 0 and (not _station.is_finite() or _predicted.distance_squared_to(center) > 6.25):
 		if distance < 18.0 or _walkable(head, center):
-			_plan(player, center)
+			_plan(center)
 		else:
 			_plan_in = 0.36
 			_station = Vector3.INF
 			_flank = Vector3.INF
-	var high := player.y > 3.5
-	var ready := head.distance_squared_to(_station) < (0.004 if high else 0.16)
-	ready = ready or (not high and _circling > 1.25 and distance < 5.35)
-	if ready:
-		var peak := Vector3(head.x, 6.46 if high else 1.56, head.z)
-		var aim := player + Vector3.UP * (1.36 if high else 0.95)
+	if head.distance_squared_to(_station) < 0.16 or (_circling > 1.25 and distance < 5.35):
+		var peak := Vector3(head.x, 1.56, head.z)
+		var aim := player + Vector3.UP * 0.95
 		if _routes.clear(head, peak) and _routes.clear(peak, aim):
 			_anchor = head
 			_peak = peak
@@ -163,7 +146,7 @@ func _stalk(delta: float, player: Vector3, center: Vector3, time: float) -> void
 		else:
 			goal = _flank
 	if not goal.is_finite():
-		_routes.chase_ground(player)
+		_routes.chase(player)
 		goal = _routes.towards(head - Vector3.UP, center - Vector3.UP) + Vector3.UP
 	var step := goal - head
 	var speed := 11.6 if distance > 7.0 else 9.0
