@@ -1,0 +1,149 @@
+extends SceneTree
+
+const Boss = preload("res://outbreak.gd")
+const Dorm = preload("res://night_dorm.gd")
+const Routes = preload("res://swarm_routes.gd")
+const DT := 1.0 / 30.0
+
+var dorm: Dorm
+var routes: Routes
+var boss: Boss
+var player: Vector3
+var hits := 0
+var cues: Array[String] = []
+var breaches := 0
+var failures := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _expect(condition: bool, label: String) -> void:
+	if not condition:
+		failures += 1
+		push_error(label)
+
+func _build() -> void:
+	if dorm:
+		dorm.free()
+	dorm = Dorm.new()
+	root.add_child(dorm)
+	routes = Routes.new(dorm, Dorm.BOUNDS)
+
+func _open(panel: StaticBody3D) -> void:
+	var collision: CollisionShape3D = panel.get_child(0)
+	var box: BoxShape3D = collision.shape
+	routes.open_panel(collision.global_transform * AABB(-box.size * 0.5, box.size), player)
+	dorm.break_panel(panel)
+
+func _start(wave: int, spawn: Vector3) -> void:
+	if boss:
+		boss.free()
+	hits = 0
+	cues.clear()
+	breaches = 0
+	boss = Boss.new()
+	root.add_child(boss)
+	boss.damage.connect(func(_amount: int): hits += 1)
+	boss.attack.connect(func(cue: String): cues.append(cue))
+	boss.breach.connect(func(panel: StaticBody3D):
+		_expect(panel in dorm.panels, "Wyłom tylko w zachowanej ścianie")
+		breaches += 1
+		_open(panel))
+	boss.setup(wave, spawn, routes, dorm)
+
+func _tick(count: int) -> void:
+	for frame in count:
+		boss.advance(DT, player)
+
+func _acid() -> void:
+	player = Vector3(2.55, 0, -8)
+	var spot := player
+	_start(1, Vector3(0, 0, -16))
+	_tick(35)
+	var form := boss._form
+	_expect(form.spit.visible and cues == ["spit"] and hits == 0, "Widoczny pocisk przed trafieniem")
+	var pos := form.spit.position
+	var clip := form._figure.animation.current_animation_position
+	await physics_frame
+	await physics_frame
+	_expect(pos == form.spit.position and clip == form._figure.animation.current_animation_position, "Pauza lotu i sylwetki")
+	player = Vector3(4.5, 0, -8)
+	_tick(31)
+	_expect(hits == 0 and not form.spit.visible, "Unik za ścianą chroni przed trafieniem")
+	player = spot
+	_tick(1)
+	_expect(hits == 1, "Powrót w miejsce upadku kwasu parzy")
+	_tick(26)
+	_expect(hits == 2, "Kałuża wciąż niebezpieczna")
+	_start(1, Vector3(0, 0, -16))
+	_tick(65)
+	_expect(hits == 1 and not boss._form.spit.visible, "Kwas trafia nieruchomy cel")
+
+func _worm() -> void:
+	player = Vector3(11, 0, 19)
+	var closed: Vector3 = dorm.panels.back().position
+	_open(dorm.panels.front())
+	_start(2, player)
+	_tick(3)
+	var at_window := false
+	for window in dorm.windows:
+		if boss._form.head.position.distance_to(window + Vector3.UP) < 0.3:
+			at_window = true
+	_expect(at_window and boss.target() == Vector3.INF, "Głowa w otwartym oknie przed wyłomem")
+	_tick(20)
+	_expect(boss._form.head.position.y > 1.5 and boss._form._segments[3].visible, "Dżdżownica opada z ruchomym odwłokiem")
+	_tick(34)
+	_expect(breaches == 1 and dorm.panels.is_empty() and boss.target().is_finite(), "Wyłom przed odsłonięciem głowy")
+	_expect(routes.clear(closed + Vector3.FORWARD, closed + Vector3.BACK), "Trasa otwarta w miejscu wyłomu")
+	var previous := boss.target()
+	for frame in 300:
+		_tick(1)
+		_expect(routes.clear(previous, boss.target()), "Pościg nie przecina ścian")
+		previous = boss.target()
+		if hits > 0:
+			print("OUTBREAK: worm reached far wing after %.2f s" % ((frame + 58) * DT))
+			break
+	_expect(hits == 1 and cues.has("stomp") and previous.distance_to(player + Vector3.UP) < 2.8, "Atak w odległym skrzydle")
+	_start(2, player)
+	_tick(59)
+	_expect(breaches == 0 and boss.target().is_finite(), "Oba skróty otwarte przez gracza")
+	_build()
+	_start(2, player)
+	_tick(32)
+	_open(dorm.panels.front())
+	_tick(27)
+	_expect(breaches == 1 and dorm.panels.is_empty() and boss.target().is_finite(), "Zmiana wyłomu po użyciu runy podczas skoku")
+
+func _plague() -> void:
+	var beside := Vector3(2.4, 0, -8)
+	player = beside
+	_start(3, Vector3(0, 0, -8))
+	_tick(2)
+	var first := boss._form.growths[0]
+	var small := first.scale.x
+	player = Vector3(0, 0, -18)
+	_tick(51)
+	_expect(first.visible and first.scale.x > small and first.position.distance_to(beside + Vector3.UP) < 1.1, "Rozrost na najbliższej ścianie")
+	_expect(not routes.clear(first.position, first.position - first.basis.z * 0.2), "Tkanka przytwierdzona do rzeczywistej przeszkody")
+	player = Vector3(4.48, 0, -8)
+	_tick(21)
+	_expect(cues == ["snare"] and hits == 0, "Ściana zatrzymuje zarodniki")
+	player = Vector3(0, 0, -18)
+	_tick(68)
+	_expect(first.visible and boss._form.growths[1].visible, "Stara narośl trwa po rozsianiu kolejnej")
+	player = beside
+	_tick(11)
+	_expect(hits == 1 and boss.target().distance_to(player) > 3.5, "Zarodniki starej narośli dosięgają gracza z dala od rdzenia")
+	var old: WeakRef = weakref(first)
+	boss.queue_free()
+	await process_frame
+	await process_frame
+	_expect(old.get_ref() == null, "Po zabiciu zarazy narośle znikają")
+
+func _run() -> void:
+	_build()
+	await _acid()
+	_worm()
+	await _plague()
+	print("CHECK_OUTBREAK: failed=", failures)
+	quit(int(failures != 0))
